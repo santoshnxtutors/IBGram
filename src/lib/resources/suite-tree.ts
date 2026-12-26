@@ -102,7 +102,7 @@ export function readSuite(content: unknown): SuiteContent {
       title: str(m.title)!,
       year: year(m.year),
       minutes: Number.isInteger(m.minutes) && (m.minutes as number) > 0 && (m.minutes as number) <= 240 ? (m.minutes as number) : 120,
-      summary: str(m.summary, 300) ?? "",
+      summary: str(m.summary, 400) ?? "",
       tier: m.tier === "standard" || m.tier === "extended" ? m.tier : null,
       elite: m.elite === true,
     }));
@@ -155,6 +155,19 @@ export function sectionExtended(topic: Pick<SuiteTopic, "subtopics">, section: s
 /** Is a mock paper for this holder's tier? Each tier sees its own papers and the shared ones. */
 export function mockInTier(tier: "standard" | "extended" | null, extended: boolean): boolean {
   return tier === null || (tier === "extended") === extended;
+}
+
+/**
+ * Can this holder sit a mock paper? A higher tier includes the lower one, as the syllabus does:
+ * Extended (MYP) / HL (DP) holders sit every paper, Standard / SL holders their own and the shared ones.
+ */
+export function mockOpen(tier: "standard" | "extended" | null, extended: boolean): boolean {
+  return extended || tier !== "extended";
+}
+
+/** Is a mock a lower-tier paper (Standard / SL) open to a higher-tier holder as extra practice? */
+export function mockLower(tier: "standard" | "extended" | null, extended: boolean): boolean {
+  return extended && tier === "standard";
 }
 
 /** Is something tagged with `tagged` (null: both years) open to a holder of `years`? */

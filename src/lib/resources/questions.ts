@@ -45,6 +45,7 @@ const select = {
   pattern: true,
   paper: true,
   intents: true,
+  extended: true,
 } as const;
 
 type Row = Prisma.ResQuestionGetPayload<{ select: typeof select }>;
@@ -97,8 +98,81 @@ export async function questionsOf(
 
 /** Outline only, for screens that list rungs, areas and counts: no stems. */
 export async function outlineOf(productId: string, years?: readonly number[], extended = true) {
+  const rows = await courseOutline(productId);
+  return rows.filter((q) => (!years || q.year === null || years.includes(q.year)) && (extended || !q.extended));
+}
+
+/**
+ * The whole published outline of a course is the same for every student and changes only when
+ * questions are imported, published or edited. Each course page used to read all of it (about
+ * 5,000 rows for a DP course) on every open; now each server keeps one copy per course for up to
+ * OUTLINE_TTL_MS. Admin edits clear it at once (refresh in admin/resources/shared.ts); an import
+ * from the command line shows within OUTLINE_TTL_MS. Marks, attempts and sittings stay live.
+ */
+export const OUTLINE_TTL_MS = 10 * 60_000;
+type OutlineRow = Awaited<ReturnType<typeof readOutline>>[number];
+const outlines = new Map<string, { at: number; rows: Promise<OutlineRow[]> }>();
+
+async function courseOutline(productId: string): Promise<OutlineRow[]> {
+  const hit = outlines.get(productId);
+  if (hit && Date.now() - hit.at < OUTLINE_TTL_MS) return hit.rows;
+  // One read per course however many students open it at once: they share the pending promise.
+  const rows = readOutline(productId);
+  outlines.set(productId, { at: Date.now(), rows });
+  rows.catch(() => {
+    if (outlines.get(productId)?.rows === rows) outlines.delete(productId);
+  });
+  return rows;
+}
+
+/** Forget the stored outline of one course, or of every course. */
+export function clearOutlineCache(productId?: string) {
+  if (productId) {
+    outlines.delete(productId);
+    bankMarks.delete(productId);
+  } else {
+    outlines.clear();
+    bankMarks.clear();
+  }
+}
+
+/**
+ * Each bank question's marks, by criterion (MYP) or objective (DP), for the practice paper maker.
+ * Added up in the database, so no question text is read, and kept like the outline.
+ */
+type BankMarks = Map<string, { marks: number; by: Record<string, number> }>;
+const bankMarks = new Map<string, { at: number; rows: Promise<BankMarks> }>();
+
+export async function bankMarksOf(productId: string): Promise<BankMarks> {
+  const hit = bankMarks.get(productId);
+  if (hit && Date.now() - hit.at < OUTLINE_TTL_MS) return hit.rows;
+  const rows = readBankMarks(productId);
+  bankMarks.set(productId, { at: Date.now(), rows });
+  rows.catch(() => {
+    if (bankMarks.get(productId)?.rows === rows) bankMarks.delete(productId);
+  });
+  return rows;
+}
+
+async function readBankMarks(productId: string): Promise<BankMarks> {
+  const rows = await prisma.$queryRaw<{ id: string; criterion: string | null; marks: number }[]>`
+    SELECT q."id", p->>'criterion' AS "criterion", SUM((p->>'marks')::int)::int AS "marks"
+    FROM "ResQuestion" q, jsonb_array_elements(q."parts") p
+    WHERE q."productId" = ${productId} AND q."status" = 'published' AND q."mode" = 'bank' AND jsonb_typeof(q."parts") = 'array'
+    GROUP BY 1, 2`;
+  const out: BankMarks = new Map();
+  for (const row of rows) {
+    const q = out.get(row.id) ?? { marks: 0, by: {} };
+    q.marks += row.marks;
+    if (row.criterion) q.by[row.criterion] = row.marks;
+    out.set(row.id, q);
+  }
+  return out;
+}
+
+function readOutline(productId: string) {
   return prisma.resQuestion.findMany({
-    where: { productId, status: "published", ...(years && { OR: [{ year: null }, { year: { in: [...years] } }] }), ...(!extended && { extended: false }) },
+    where: { productId, status: "published" },
     orderBy: [{ position: "asc" }],
     select: {
       id: true,
@@ -115,6 +189,7 @@ export async function outlineOf(productId: string, years?: readonly number[], ex
       criteria: true,
       difficulty: true,
       paper: true,
+      extended: true,
     },
   });
 }

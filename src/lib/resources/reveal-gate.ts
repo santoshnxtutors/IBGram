@@ -209,7 +209,7 @@ export async function keepFirstParts(userId: string, questionId: string, memo: Q
     INSERT INTO "ResMark" ("id", "userId", "questionId", "best", "max", "tries", "updatedAt")
     VALUES (${randomUUID()}, ${userId}, ${questionId}, ${got}, ${max}, 1, now())
     ON CONFLICT ("userId", "questionId") DO UPDATE SET
-      "best" = EXCLUDED."best",
+      "best" = GREATEST("ResMark"."best", EXCLUDED."best"),
       "max" = EXCLUDED."max",
       "updatedAt" = now()`;
 }

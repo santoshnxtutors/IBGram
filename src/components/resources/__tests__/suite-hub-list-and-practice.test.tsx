@@ -1,0 +1,170 @@
+import type { ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ListItem } from "@/lib/resources/suite-dashboard";
+import { bankQuestion, dpDashboard, dpMock, mypDashboard } from "./suite-fixtures";
+
+/** The practice paper maker, the MYP mock filter, the command-term filter, Save / Remind me later and My list. */
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+const actions = vi.hoisted(() => ({
+  bankQuestionsAction: vi.fn(),
+  checkSuiteQuestionAction: vi.fn(),
+  listQuestionsAction: vi.fn(),
+  removeItemAction: vi.fn(),
+  reviewItemAction: vi.fn(),
+  saveItemAction: vi.fn(),
+  revealSuitePartAction: vi.fn(),
+  masterySetAction: vi.fn(),
+  rungQuestionsAction: vi.fn(),
+  submitSuiteSetAction: vi.fn(),
+  startMockAction: vi.fn(),
+  saveMockAction: vi.fn(),
+  submitMockAction: vi.fn(),
+}));
+vi.mock("@/app/(dashboard)/student/resources/suite-actions", () => actions);
+vi.mock("@/app/(dashboard)/student/resources/actions", () => ({ saveTicksAction: vi.fn(), reportMistakeAction: vi.fn() }));
+const { SuiteHub } = await import("../suite/SuiteHub");
+
+const part = (text: string) => ({ label: "a", text, marks: 2, kind: "num" as const, criterion: "A" as const, unit: null, hint: null, options: null, html: text, optionsHtml: null });
+const tab = async (name: RegExp) => {
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole("navigation", { name: /sections$/ })).getByRole("button", { name }));
+  });
+};
+const click = async (name: string | RegExp, within_: HTMLElement = document.body) => {
+  await act(async () => {
+    fireEvent.click(within(within_).getByRole("button", { name }));
+  });
+};
+const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+const mistake: ListItem = { kind: "mistake", ref: "b1", title: "Quadratics", detail: "Question bank", remindAt: null, smart: false, step: 0, best: 1, max: 2 };
+
+beforeAll(() => {
+  window.scrollTo = () => undefined;
+  Element.prototype.scrollIntoView = () => undefined;
+});
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  Object.values(actions).forEach((a) => a.mockReset());
+  const questions = [bankQuestion("b1", { parts: [part("Show that x = 2.")] }), bankQuestion("b2", { parts: [part("Find x.")] })];
+  actions.bankQuestionsAction.mockResolvedValue({ ok: true, questions, marks: {}, notice: null, reveal: false });
+  actions.listQuestionsAction.mockResolvedValue({ ok: true, questions: [questions[0]], reveal: false });
+});
+afterEach(cleanup);
+
+describe("Mock exams", () => {
+  it("makes an MYP practice paper by criterion, opening on the weakest", async () => {
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Mock exams/);
+    const open = () => screen.getByRole("link", { name: /Open the paper/ });
+    expect(open()).toHaveAttribute("href", "/exam/m/practice-30-b/");
+    await click("Criterion D");
+    await click("60 min");
+    fireEvent.change(screen.getByLabelText("Topics"), { target: { value: "algebra" } });
+    expect(open()).toHaveAttribute("href", "/exam/m/practice-60-in-algebra-d/");
+  });
+
+  it("makes a DP practice paper by paper: Paper 3 for HL only", async () => {
+    render(<SuiteHub slug="d" title="DP" dash={dpDashboard()} examPath="/exam/d" />);
+    await tab(/Mock exams/);
+    const which = screen.getByRole("group", { name: "Practice paper: which paper" });
+    expect(within(which).getAllByRole("button")).toHaveLength(3);
+    await click("Paper 3", which);
+    expect(screen.getByRole("link", { name: /Open the paper/ })).toHaveAttribute("href", "/exam/d/practice-30-p3/");
+    cleanup();
+    render(<SuiteHub slug="d" title="DP" dash={dpDashboard(false)} examPath="/exam/d" />);
+    await tab(/Mock exams/);
+    expect(within(screen.getByRole("group", { name: "Practice paper: which paper" })).getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("filters MYP mocks by the sort of paper; a full MYP 5 paper is a full paper", async () => {
+    const dash = mypDashboard();
+    const base = dpMock("x", "P1");
+    dash.mocks = [
+      { ...base, key: "mock-1", title: "Mock 1", minutes: 120, year: 5, paper: null },
+      { ...base, key: "criterion-bd-1", title: "Criterion B and D tasks", minutes: 45, paper: null },
+      { ...base, key: "myp4-test-1", title: "MYP 4 test 1", minutes: 90, year: 4, paper: null },
+    ];
+    render(<SuiteHub slug="m" title="MYP" dash={dash} examPath="/exam/m" />);
+    await tab(/Mock exams/);
+    const bar = screen.getByRole("group", { name: "Filter mock papers" });
+    expect(within(bar).getAllByRole("button").map((b) => b.textContent)).toEqual(["All papers3", "Full papers1", "One or two criteria1", "End-of-year tests1"]);
+    await click(/One or two criteria/, bar);
+    expect(screen.getByText("Criterion B and D tasks")).toBeInTheDocument();
+    expect(screen.queryByText("Mock 1")).not.toBeInTheDocument();
+  });
+});
+
+describe("the question bank", () => {
+  it("filters by command term", async () => {
+    await act(async () => void render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />));
+    await tab(/Question bank/);
+    await act(async () => void fireEvent.change(screen.getByLabelText("Command term"), { target: { value: "Show that" } }));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getByRole("article")).toHaveTextContent("Show that x = 2.");
+  });
+
+  it("saves a question with a reminder, and it is on My list", async () => {
+    actions.saveItemAction.mockResolvedValue({ ok: true, saved: { remindAt: new Date(Date.now() + 86_400_000).toISOString(), smart: true, step: 0 } });
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    await act(async () => void fireEvent.click(screen.getAllByRole("button", { name: "Save this question or set a reminder" })[0]));
+    await click(/Let IBGram choose/);
+    expect(actions.saveItemAction).toHaveBeenCalledWith("m", "question", "b1", "smart");
+    expect(screen.getByRole("button", { name: /^Saved question: Back on/ })).toBeInTheDocument();
+    await tab(/My list/);
+    expect(screen.getByRole("button", { name: /^Saved question: Back on/ })).toBeInTheDocument();
+  });
+
+  it("says so when it cannot save", async () => {
+    actions.saveItemAction.mockResolvedValue({ ok: false, error: "Your list is full." });
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    await click("Save this topic or set a reminder");
+    await click("Tomorrow");
+    expect(screen.getByRole("alert")).toHaveTextContent("Your list is full.");
+  });
+});
+
+describe("My list", () => {
+  it("shows what is due on Home, and practises a mistake from a blank answer", async () => {
+    const dash = mypDashboard();
+    dash.list = { saved: [{ kind: "topic", ref: "algebra/surds", title: "Surds", detail: "Topic", remindAt: yesterday, smart: false, step: 0 }], mistakes: [mistake], mistakesTotal: 1 };
+    actions.checkSuiteQuestionAction.mockResolvedValue({
+      ok: true,
+      notice: null,
+      result: { id: "b1", code: "x", got: 2, max: 2, parts: [{ label: "a", kind: "num", got: 2, max: 2, given: "2", correct: true, criterion: "A", note: null, solutionHtml: "s", expectedHtml: "2", scheme: [], claimable: [] }] },
+    });
+    actions.reviewItemAction.mockResolvedValue({ ok: true, done: false, saved: { remindAt: new Date(Date.now() + 3 * 86_400_000).toISOString(), smart: true, step: 1 } });
+    render(<SuiteHub slug="m" title="MYP" dash={dash} examPath="/exam/m" />);
+    expect(screen.getByText("1 thing on your list is ready to review.")).toBeInTheDocument();
+    await click("Review now");
+    expect(screen.getByText("Question bank · 1 of 2 marks")).toBeInTheDocument();
+    await click("Practise it");
+    expect(actions.listQuestionsAction).toHaveBeenCalledWith("m", ["b1"]);
+    expect(screen.queryByRole("button", { name: "Got it" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "2" } });
+    await click(/^Check/);
+    await click("Got it");
+    expect(actions.reviewItemAction).toHaveBeenCalledWith("m", "mistake", "b1", true);
+    await click(/Back to my list/);
+    expect(screen.getByText(/^Back on/)).toBeInTheDocument();
+  });
+
+  it("reviews a due topic and opens it in the bank", async () => {
+    const dash = mypDashboard();
+    dash.list.saved = [{ kind: "topic", ref: "algebra/surds", title: "Surds", detail: "Topic", remindAt: yesterday, smart: false, step: 0 }];
+    render(<SuiteHub slug="m" title="MYP" dash={dash} examPath="/exam/m" />);
+    await tab(/My list/);
+    await act(async () => void fireEvent.click(screen.getAllByRole("button", { name: "Open topic" })[0]));
+    expect(actions.bankQuestionsAction).toHaveBeenCalledWith("m", "algebra/surds");
+  });
+});

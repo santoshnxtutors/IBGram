@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findTopic, inYears, readSuite, skillLeavesOf, topicsOf, yearsLabel } from "../suite-tree";
+import { findTopic, inYears, mockInTier, mockLower, mockOpen, readSuite, skillLeavesOf, topicsOf, yearsLabel } from "../suite-tree";
 
 const raw = {
   branches: [
@@ -29,6 +29,12 @@ describe("suite tree", () => {
     expect(suite.mocks[1].year).toBeNull();
   });
 
+  it("keeps a mock description of up to 400 characters", () => {
+    const of = (summary: string) => readSuite({ ...raw, mocks: [{ key: "mock-1", title: "Mock 1", summary }] }).mocks[0].summary;
+    expect(of("a".repeat(372))).toHaveLength(372);
+    expect(of("a".repeat(400))).toHaveLength(400);
+  });
+
   it("finds topics and skills by path", () => {
     expect(findTopic(suite, "algebra/quadratics")?.topic.year).toBe(5);
     expect(findTopic(suite, "algebra/nope")).toBeNull();
@@ -47,5 +53,19 @@ describe("suite tree", () => {
     expect(inYears(null, [])).toBe(false);
     expect(yearsLabel([5, 4])).toBe("MYP 4–5");
     expect(yearsLabel([4])).toBe("MYP 4");
+  });
+});
+
+describe("a higher tier includes the lower tier's mocks", () => {
+  it("opens every paper to Extended / HL and keeps Standard / SL to their own and the shared ones", () => {
+    expect([mockOpen("standard", true), mockOpen("extended", true), mockOpen(null, true)]).toEqual([true, true, true]);
+    expect([mockOpen("standard", false), mockOpen("extended", false), mockOpen(null, false)]).toEqual([true, false, true]);
+  });
+  it("marks only a lower-tier paper seen by a higher-tier holder as extra practice", () => {
+    expect([mockLower("standard", true), mockLower("extended", true), mockLower(null, true)]).toEqual([true, false, false]);
+    expect([mockLower("standard", false), mockLower("extended", false), mockLower(null, false)]).toEqual([false, false, false]);
+  });
+  it("leaves the tier's own list (public counts) as it was", () => {
+    expect([mockInTier("standard", true), mockInTier("extended", true), mockInTier(null, true)]).toEqual([false, true, true]);
   });
 });

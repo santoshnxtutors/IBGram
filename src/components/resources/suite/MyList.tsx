@@ -1,0 +1,409 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { BellRing, Bookmark, BookmarkCheck, ChevronLeft, Loader2 } from "lucide-react";
+
+import {
+  checkSuiteQuestionAction,
+  listQuestionsAction,
+  removeItemAction,
+  revealSuitePartAction,
+  reviewItemAction,
+  saveItemAction,
+} from "@/app/(dashboard)/student/resources/suite-actions";
+import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
+import { hasReveal } from "@/lib/resources/reveal";
+import { isDue, MAX_REMIND_DAYS, REVIEW_DAYS, type RemindChoice } from "@/lib/resources/review-plan";
+import type { Dashboard, ListItem } from "@/lib/resources/suite-dashboard";
+
+import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
+import { button, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
+
+/**
+ * My list: questions and topics a student keeps, when to be reminded of them, and the mistakes still
+ * to put right. A Save button sits on every bank question and topic; the list has its own tab.
+ */
+
+type Plan = Pick<ListItem, "remindAt" | "smart" | "step">;
+type Place = { kind: "question" | "topic"; ref: string; title: string; detail: string };
+type ListState = {
+  slug: string;
+  saved: ListItem[];
+  mistakes: ListItem[];
+  mistakesTotal: number;
+  /** The time the course page opened: what is due does not flicker while the student works. */
+  now: number;
+  keep: (place: Place, plan: Plan) => void;
+  drop: (kind: ListItem["kind"], ref: string) => void;
+  replan: (item: ListItem, plan: Plan, done: boolean) => void;
+};
+
+const Context = createContext<ListState | null>(null);
+
+export function MyListProvider({ slug, list, children }: { slug: string; list: Dashboard["list"]; children: ReactNode }) {
+  const [saved, setSaved] = useState(list.saved);
+  const [mistakes, setMistakes] = useState(list.mistakes);
+  const [total, setTotal] = useState(list.mistakesTotal);
+  const [now] = useState(() => Date.now());
+  const drop = useCallback((kind: ListItem["kind"], ref: string) => setSaved((all) => all.filter((x) => x.kind !== kind || x.ref !== ref)), []);
+  const keep = useCallback((place: Place, plan: Plan) => {
+    setSaved((all) =>
+      all.some((x) => x.kind === place.kind && x.ref === place.ref)
+        ? all.map((x) => (x.kind === place.kind && x.ref === place.ref ? { ...x, ...plan } : x))
+        : [{ ...place, ...plan }, ...all],
+    );
+  }, []);
+  const replan = useCallback((item: ListItem, plan: Plan, done: boolean) => {
+    const same = (x: ListItem) => x.kind === item.kind && x.ref === item.ref;
+    const change = (all: ListItem[]) => (done ? all.filter((x) => !same(x)) : all.map((x) => (same(x) ? { ...x, ...plan } : x)));
+    if (item.kind === "mistake") {
+      setMistakes(change);
+      if (done) setTotal((n) => Math.max(0, n - 1));
+    } else setSaved(change);
+  }, []);
+  const value = useMemo(() => ({ slug, saved, mistakes, mistakesTotal: total, now, keep, drop, replan }), [slug, saved, mistakes, total, now, keep, drop, replan]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+/** How many saved things and reviewed mistakes are due now, for the tab. */
+export function useDueCount(): number {
+  const list = useContext(Context);
+  return list ? [...list.saved, ...list.mistakes].filter((x) => isDue(x, list.now)).length : 0;
+}
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const planWords = (p: Plan, now: number) => (p.remindAt === null ? "Saved, no reminder" : isDue(p, now) ? "Ready to review" : `Back on ${day(p.remindAt)}`);
+
+const REMIND: { key: Exclude<RemindChoice, object>; label: string; about?: string }[] = [
+  { key: "smart", label: "Let IBGram choose", about: `Back after ${REVIEW_DAYS.slice(0, -1).join(", ")} and ${REVIEW_DAYS.at(-1)} days, for as long as you get it` },
+  { key: "tomorrow", label: "Tomorrow" },
+  { key: "3-days", label: "In 3 days" },
+  { key: "week", label: "In a week" },
+  { key: "none", label: "Just save it, no reminder" },
+];
+
+/** Save / Remind me later, on a question card or a topic. Shows nothing outside a course page. */
+export function SaveButton({ place, noun }: { place: Place; noun: "question" | "topic" }) {
+  const list = useContext(Context);
+  const [open, setOpen] = useState(false);
+  const [toRight, setToRight] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  const box = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  if (!list) return null;
+  const item = list.saved.find((x) => x.kind === place.kind && x.ref === place.ref);
+
+  const save = (remind: RemindChoice) =>
+    start(async () => {
+      setError(null);
+      const res = await saveItemAction(list.slug, place.kind, place.ref, remind);
+      if (!res.ok) return setError(res.error);
+      list.keep(place, res.saved);
+      setOpen(false);
+    });
+  const remove = () =>
+    start(async () => {
+      setError(null);
+      const res = await removeItemAction(list.slug, place.kind, place.ref);
+      if (!res.ok) return setError(res.error);
+      list.drop(place.kind, place.ref);
+      setOpen(false);
+    });
+  const iso = (days: number) => new Date(list.now + days * 86_400_000).toISOString().slice(0, 10);
+
+  return (
+    <span ref={box} className="relative inline-block">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={item ? `Saved ${noun}: ${planWords(item, list.now)}. Change` : `Save this ${noun} or set a reminder`}
+        onClick={() => {
+          // The menu is 256px wide: near the left edge it opens to the right, so it stays on the screen.
+          setToRight((box.current?.getBoundingClientRect().right ?? 0) < 270);
+          setOpen((o) => !o);
+        }}
+        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${item ? "bg-[#e8f5f3] text-[#0b5e54]" : "bg-white text-[#41506b] ring-1 ring-[#cbd5e3] hover:bg-[#f4f8fe]"}`}
+      >
+        {item ? <BookmarkCheck aria-hidden className="size-3.5" /> : <Bookmark aria-hidden className="size-3.5" />}
+        {item ? planWords(item, list.now) : "Save"}
+      </button>
+      {open && (
+        <span role="group" aria-label={`Remind me about this ${noun}`} className={`absolute ${toRight ? "left-0" : "right-0"} top-full z-30 mt-1.5 flex w-64 flex-col gap-0.5 rounded-xl border border-[#e3eaf3] bg-white p-2 text-left shadow-[0_18px_40px_-18px_rgba(11,21,48,.5)]`}>
+          <span className="px-2 pb-1 text-xs font-semibold text-[#5d6b85]">Remind me later</span>
+          {REMIND.map((r) => (
+            <button key={r.key} type="button" disabled={busy} onClick={() => save(r.key)} className="rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-[#0b1530] hover:bg-[#f4f8fe] disabled:opacity-60">
+              {r.label}
+              {r.about && <span className="block text-xs font-normal text-[#5d6b85]">{r.about}</span>}
+            </button>
+          ))}
+          <label className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm font-semibold text-[#0b1530]">
+            On
+            <input
+              type="date"
+              min={iso(1)}
+              max={iso(MAX_REMIND_DAYS - 1)}
+              disabled={busy}
+              onChange={(e) => {
+                // Early on that day, on the student's own clock.
+                if (e.target.value) save({ date: new Date(`${e.target.value}T06:00:00`).toISOString() });
+              }}
+              className="rounded-lg border border-[#cbd5e3] px-2 py-1 font-normal"
+            />
+          </label>
+          {item && (
+            <button type="button" disabled={busy} onClick={remove} className="rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-[#b42318] hover:bg-[#fdecea] disabled:opacity-60">
+              Remove from my list
+            </button>
+          )}
+          {error && (
+            <span role="alert" className="px-2 py-1 text-xs font-semibold text-[#b42318]">
+              {error}
+            </span>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/* ── The tab ───────────────────────────────────────────────────────── */
+
+const AT_ONCE = 10;
+
+export function MyListTab({ openTopic }: { openTopic: (path: string) => void }) {
+  const list = useContext(Context);
+  const [run, setRun] = useState<{ title: string; items: ListItem[] } | null>(null);
+  if (!list) return null;
+  if (run) return <ReviewRun title={run.title} items={run.items} slug={list.slug} onDone={() => setRun(null)} />;
+
+  const { saved, mistakes, mistakesTotal, now } = list;
+  const due = [...saved, ...mistakes].filter((x) => isDue(x, now));
+  const dueQuestions = due.filter((x) => x.kind !== "topic");
+  const ready = mistakes.filter((x) => x.remindAt === null || isDue(x, now));
+  const keptQuestions = saved.filter((x) => x.kind === "question");
+  const practise = (title: string, items: ListItem[]) => setRun({ title, items: items.slice(0, AT_ONCE) });
+  const many = (n: number) => `Practise ${n > AT_ONCE ? `${AT_ONCE} of them` : n === 1 ? "it" : `all ${n}`}`;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <Eyebrow>My list</Eyebrow>
+        <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Come back to what matters</h2>
+        <p className="max-w-2xl text-[#41506b]">
+          Press Save on any question or topic to keep it here, with a reminder if you want one. Questions you lost marks on are added for you.
+        </p>
+      </div>
+
+      <Section title="Ready to review" count={due.length} action={dueQuestions.length > 0 && { label: many(dueQuestions.length), run: () => practise("Ready to review", dueQuestions) }}>
+        {due.length === 0 ? <Quiet>Nothing is due today.</Quiet> : <Items items={due} openTopic={openTopic} />}
+      </Section>
+
+      <Section title="Mistakes to fix" count={mistakesTotal} action={ready.length > 0 && { label: many(ready.length), run: () => practise("Mistakes to fix", ready) }}>
+        <p className="mb-2 text-sm text-[#5d6b85]">Each “Got it” brings a mistake back a little later, until it is fixed for good. “Still tricky” brings it back tomorrow.</p>
+        {mistakes.length === 0 ? <Quiet>No mistakes waiting. Questions you lose marks on appear here.</Quiet> : <Items items={mistakes.slice(0, 20)} openTopic={openTopic} />}
+        {mistakesTotal > 20 && mistakes.length > 20 && <p className="mt-2 text-sm text-[#5d6b85]">{`Showing 20 of ${mistakesTotal}, those ready now first.`}</p>}
+      </Section>
+
+      <Section title="Saved" count={saved.length} action={keptQuestions.length > 0 && { label: many(keptQuestions.length), run: () => practise("Saved questions", keptQuestions) }}>
+        {saved.length === 0 ? <Quiet>Nothing saved yet.</Quiet> : <Items items={saved} openTopic={openTopic} />}
+      </Section>
+    </div>
+  );
+}
+
+function Quiet({ children }: { children: ReactNode }) {
+  return <p className="text-[#41506b]">{children}</p>;
+}
+
+function Section({ title, count, action, children }: { title: string; count: number; action: { label: string; run: () => void } | false; children: ReactNode }) {
+  return (
+    <Panel className="p-5">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h3 className="mr-auto text-lg font-bold text-[#0b1530]">
+          {title} <span className="ml-1 font-mono text-sm font-medium text-[#5d6b85]">{count}</span>
+        </h3>
+        {action && (
+          <button type="button" className={button.navy} onClick={action.run}>
+            {action.label}
+          </button>
+        )}
+      </div>
+      {children}
+    </Panel>
+  );
+}
+
+function Items({ items, openTopic }: { items: ListItem[]; openTopic: (path: string) => void }) {
+  const list = useContext(Context);
+  if (!list) return null;
+  return (
+    <ul className="flex flex-col divide-y divide-[#eef2f8]">
+      {items.map((x) => (
+        <li key={`${x.kind}:${x.ref}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+          <span className="min-w-0 flex-1 basis-60">
+            <span className="block font-semibold text-[#0b1530]">{x.title}</span>
+            <span className="block text-sm text-[#5d6b85]">{x.max ? `${x.detail} · ${x.best} of ${x.max} marks` : x.detail}</span>
+          </span>
+          {x.kind === "mistake" ? (
+            x.remindAt && <span className="text-sm text-[#41506b]">{planWords(x, list.now)}</span>
+          ) : (
+            <SaveButton place={{ kind: x.kind, ref: x.ref, title: x.title, detail: x.detail }} noun={x.kind} />
+          )}
+          {x.kind === "topic" && (
+            <>
+              {isDue(x, list.now) && <Verdict item={x} />}
+              <button type="button" className={button.quiet} onClick={() => openTopic(x.ref)}>
+                Open topic
+              </button>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "Got it" / "Still tricky": the student's own call, since written answers are theirs to judge. */
+function Verdict({ item, onSaid }: { item: ListItem; onSaid?: (got: boolean) => void }) {
+  const list = useContext(Context);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  if (!list) return null;
+  const say = (got: boolean) =>
+    start(async () => {
+      setError(null);
+      const res = await reviewItemAction(list.slug, item.kind, item.ref, got);
+      if (!res.ok) return setError(res.error);
+      list.replan(item, res.saved, res.done);
+      onSaid?.(got);
+    });
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <button type="button" disabled={busy} className={button.quiet} onClick={() => say(false)}>
+        Still tricky
+      </button>
+      <button type="button" disabled={busy} className={button.navy} onClick={() => say(true)}>
+        Got it
+      </button>
+      {error && (
+        <span role="alert" className="text-sm font-semibold text-[#b42318]">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** A few questions from the list, tried again from a blank answer box, each with its verdict. */
+function ReviewRun({ title, items, slug, onDone }: { title: string; items: ListItem[]; slug: string; onDone: () => void }) {
+  const [questions, setQuestions] = useState<ViewQuestion[] | null>(null);
+  const [reveal, setReveal] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [, start] = useTransition();
+  // The set stays as it was opened: a verdict changes the list, not the page being worked on.
+  const [set] = useState(items);
+  useEffect(() => {
+    start(async () => {
+      const res = await listQuestionsAction(slug, set.map((x) => x.ref));
+      if (!res.ok) return setError(res.error);
+      setQuestions(res.questions);
+      setReveal(res.reveal);
+    });
+  }, [slug, set]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <button type="button" className={`${button.quiet} self-start`} onClick={onDone}>
+        <ChevronLeft aria-hidden className="size-4" /> Back to my list
+      </button>
+      <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{title}</h2>
+      {error && <ErrorNote error={error} slug={slug} />}
+      {!questions && !error && (
+        <p className="flex items-center gap-2 text-[#41506b]">
+          <Loader2 aria-hidden className="size-4 animate-spin" /> Loading questions
+        </p>
+      )}
+      {questions?.length === 0 && <Empty title="Nothing to practise here" />}
+      <ol className="flex flex-col gap-4">
+        {questions?.map((q, i) => {
+          const item = set.find((x) => x.ref === q.id);
+          return item ? (
+            <li key={q.id}>
+              <ReviewCard slug={slug} q={q} number={i + 1} item={item} reveal={reveal && q.mode !== "paper"} />
+            </li>
+          ) : null;
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function ReviewCard({ slug, q, number, item, reveal }: { slug: string; q: ViewQuestion; number: number; item: ListItem; reveal: boolean }) {
+  const [answers, setAnswers] = useState<PartAnswers>({});
+  const [ticks, setTicks] = useState<PartTicks>({});
+  const [paper, setPaper] = useState<Record<string, boolean>>({});
+  const [result, setResult] = useState<ViewResult | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [said, setSaid] = useState<boolean | null>(null);
+  const [revealing, setRevealing] = useState<string | null>(null);
+  const [checking, start] = useTransition();
+  const show = (res: { ok: true; result: ViewResult; notice: string | null } | { ok: false; error: string }) => {
+    setNote(res.ok ? res.notice : res.error);
+    if (res.ok) setResult(res.result);
+  };
+  const open = async (label: string, how: "stuck" | "full") => {
+    setRevealing(label);
+    show(await revealSuitePartAction(slug, q.id, { part: label, how, answers, ticks }));
+    setRevealing(null);
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <QuestionCard
+        q={q}
+        number={number}
+        answers={answers}
+        onAnswer={(label, value) => setAnswers((a) => ({ ...a, [label]: value }))}
+        result={result}
+        ticks={ticks}
+        onTick={(label, index, on) => setTicks((t) => ({ ...t, [label]: on ? [...new Set([...(t[label] ?? []), index])] : (t[label] ?? []).filter((x) => x !== index) }))}
+        locked={!!result && !hasReveal(result)}
+        onCheck={() => start(async () => show(await checkSuiteQuestionAction(slug, q.id, answers, ticks, Object.keys(paper).filter((k) => paper[k]))))}
+        checking={checking}
+        reveal={reveal}
+        paper={paper}
+        onPaper={reveal ? (label, on) => setPaper((p) => ({ ...p, [label]: on })) : undefined}
+        onStuck={reveal ? (label) => void open(label, "stuck") : undefined}
+        onShowSolution={(label) => void open(label, "full")}
+        revealing={revealing}
+        note={note}
+        hints
+        aside={<span className="mb-2 block text-sm font-semibold text-[#5d6b85]">{`${item.title} · ${item.detail}`}</span>}
+        reportSlug={slug}
+      />
+      {result && (
+        <Panel as="div" className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <BellRing aria-hidden className="size-4 text-[#dd7006]" />
+          <p role="status" className="mr-auto text-sm font-semibold text-[#0b1530]">
+            {said === null ? "How did it go this time?" : said ? "Good. It comes back later, or leaves your list if it is done." : "It comes back tomorrow."}
+          </p>
+          {said === null && <Verdict item={item} onSaid={setSaid} />}
+        </Panel>
+      )}
+    </div>
+  );
+}

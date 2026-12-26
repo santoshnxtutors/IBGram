@@ -77,6 +77,7 @@ const ORDER = [
   "phase15",
   "phase16",
   "phase17",
+  "resources",
 ];
 
 const WRITE = process.argv.includes("--write");

@@ -1,0 +1,219 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Practice papers and My list through the real actions, against a stand-in database: what is chosen,
+ * what a hand-in shows, who may keep what, when it comes back, and one notice a day.
+ */
+
+type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const store = vi.hoisted(() => ({ questions: [] as Row[], marks: [] as Row[], sittings: [] as Row[], attempts: [] as Row[], saved: [] as Row[], progress: null as unknown, notices: [] as Row[] }));
+const db = vi.hoisted(() => {
+  const sameItem = (r: Row, w: Row) => r.userId === w.userId && r.productId === w.productId && r.kind === w.kind && r.ref === w.ref;
+  const client: Row = {
+    resQuestion: {
+      findMany: async ({ where }: Row) => store.questions.filter((q) => (!where.id || where.id.in.includes(q.id)) && (!where.mode || q.mode === where.mode) && (!where.mock || q.mock === where.mock)),
+    },
+    resMark: {
+      findMany: async ({ where }: Row) => store.marks.filter((m) => !where.questionId || where.questionId.in.includes(m.questionId)),
+      findUnique: async () => null,
+    },
+    resSitting: {
+      findFirst: async ({ where }: Row) => store.sittings.find((s) => (where.id ? s.id === where.id : s.mock === where.mock && !s.submittedAt) && s.userId === where.userId) ?? null,
+      create: async ({ data }: Row) => {
+        const row = { id: `s${store.sittings.length + 1}`, submittedAt: null, attemptId: null, questionIds: null, startedAt: new Date(), ...data };
+        store.sittings.push(row);
+        return row;
+      },
+      update: async ({ where, data }: Row) => Object.assign(store.sittings.find((s) => s.id === where.id)!, data),
+      updateMany: async ({ where, data }: Row) => {
+        const rows = store.sittings.filter((s) => s.id === where.id && !s.submittedAt);
+        rows.forEach((r) => Object.assign(r, data));
+        return { count: rows.length };
+      },
+    },
+    resAttempt: {
+      create: async ({ data }: Row) => {
+        const row = { id: `a${store.attempts.length + 1}`, ...data };
+        store.attempts.push(row);
+        return row;
+      },
+      findFirst: async ({ where }: Row) => store.attempts.find((a) => a.id === where.id) ?? null,
+      findMany: async () => [],
+    },
+    resSaved: {
+      findUnique: async ({ where }: Row) => store.saved.find((r) => sameItem(r, where.userId_productId_kind_ref)) ?? null,
+      count: async () => store.saved.length,
+      upsert: async ({ where, create, update }: Row) => {
+        const row = store.saved.find((r) => sameItem(r, where.userId_productId_kind_ref));
+        if (row) return Object.assign(row, update);
+        store.saved.push({ id: `k${store.saved.length + 1}`, ...create });
+      },
+      deleteMany: async ({ where }: Row) => void (store.saved = store.saved.filter((r) => !sameItem(r, where))),
+      findMany: async ({ where }: Row) => store.saved.filter((r) => r.remindAt && r.remindAt <= where.remindAt.lte && !r.remindedAt && !r.doneAt),
+      updateMany: async ({ where, data }: Row) => {
+        const rows = store.saved.filter((r) => where.id.in.includes(r.id) && !r.remindedAt);
+        rows.forEach((r) => Object.assign(r, data));
+        return { count: rows.length };
+      },
+    },
+    resProgress: {
+      upsert: async ({ create }: Row) => void (store.progress ??= create.state),
+      update: async ({ data }: Row) => void (store.progress = JSON.parse(JSON.stringify(data.state))),
+      findUnique: async () => (store.progress ? { state: store.progress } : null),
+    },
+    resOrg: { findUnique: async () => null },
+    $executeRaw: async () => 1,
+    $queryRaw: async (sql: TemplateStringsArray) =>
+      sql.join("").includes("jsonb_array_elements") ? store.questions.filter((q) => q.mode === "bank").map((q) => ({ id: q.id, criterion: q.parts[0].criterion, marks: q.parts[0].marks })) : [{ state: store.progress }],
+  };
+  client.$transaction = async (fn: (tx: unknown) => unknown) => fn(client);
+  return client;
+});
+vi.mock("@/lib/db", () => ({ prisma: db }));
+vi.mock("@/lib/auth/server", () => ({ getServerUser: vi.fn(async () => ({ id: "u1", accountType: "student" })), isViewingAs: vi.fn(async () => false) }));
+vi.mock("@/lib/rate-limit-shared", () => ({ sharedLimit: () => async () => false }));
+vi.mock("@/lib/notify/user", () => ({
+  notifyUsers: vi.fn(async (draft: Row, ids: string[]) => {
+    const seen = store.notices.some((n) => n.subjectId === draft.subjectId && n.to === ids[0]);
+    if (!seen) store.notices.push({ ...draft, to: ids[0] });
+    return { created: seen ? 0 : 1, duplicates: 0, error: null };
+  }),
+}));
+const course = vi.hoisted(() => ({ years: [4, 5] as number[], extended: true, programme: "MYP" }));
+vi.mock("@/lib/resources/suite", () => ({
+  openSuite: vi.fn(async (_u: string, slug: string) => ({
+    product: { id: "pool", slug, kind: "suite", title: "MYP Maths", status: "published", details: {}, programme: course.programme, code: "AA" },
+    pool: { id: "pool", slug: "pool", title: "MYP Maths", subject: "Mathematics", programme: course.programme, code: "AA", details: {} },
+    suite: { branches: [{ slug: "algebra", title: "Algebra", topics: [{ slug: "one", title: "One", year: null, subtopics: [] }] }], skills: [], mocks: [{ key: "mock-1", title: "Mock 1", minutes: 120, summary: "", year: null, tier: null, elite: false }] },
+    years: course.years,
+    extended: course.extended,
+    until: null,
+    family: [],
+  })),
+}));
+const trial = vi.hoisted(() => ({ scope: null as unknown }));
+vi.mock("@/lib/resources/trial-gate", async (original) => ({ ...(await original<object>()), trialOf: vi.fn(async () => trial.scope), onlyOpened: vi.fn(async () => []) }));
+
+const act = await import("@/app/(dashboard)/student/resources/suite-actions");
+const { clearOutlineCache } = await import("../questions");
+const { sweepReviewReminders } = await import("../review-reminders");
+
+const question = (id: string, extra: Row = {}): Row => ({
+  id, code: id, mode: "bank", section: null, rung: null, angle: null, skill: null, criteria: ["D"], difficulty: 2, calculator: false, stem: "S", steps: null, position: 0,
+  topic: "algebra/one", skillPath: null, mock: null, year: null, pattern: null, paper: null, intents: [], extended: false,
+  parts: [{ label: "a", text: "Find x.", marks: 5, kind: "num", criterion: "D", answer: [6], scheme: ["M1 SECRET-SCHEME", "A4 6"], solution: "SECRET-SOLUTION" }],
+  ...extra,
+});
+const DAY = 86_400_000;
+const inDays = (iso: string | null) => (iso ? Math.round((new Date(iso).getTime() - Date.now()) / DAY) : null);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const good = (res: any) => {
+  expect(res.ok, JSON.stringify(res)).toBe(true);
+  return res;
+};
+
+beforeEach(() => {
+  Object.assign(store, { questions: Array.from({ length: 12 }, (_, i) => question(`q${i}`)), marks: [], sittings: [], attempts: [], saved: [], progress: null, notices: [] });
+  Object.assign(course, { years: [4, 5], extended: true, programme: "MYP" });
+  trial.scope = null;
+  clearOutlineCache();
+});
+
+describe("a practice paper", () => {
+  it("is chosen at Begin, new questions first, kept on the sitting and resumed as it was", async () => {
+    store.marks = Array.from({ length: 5 }, (_, i) => ({ questionId: `q${i}`, best: 5, max: 5 }));
+    const first = good(await act.startMockAction("myp", "practice-30-d"));
+    const ids = first.questions.map((q: Row) => q.id);
+    expect(ids).toHaveLength(5);
+    expect(ids.every((id: string) => Number(id.slice(1)) >= 5)).toBe(true);
+    expect(JSON.stringify(first)).not.toContain("SECRET");
+    expect(store.sittings[0].questionIds).toEqual(ids);
+    const again = good(await act.startMockAction("myp", "practice-30-d"));
+    expect(again.sitting.id).toBe(first.sitting.id);
+    expect(again.questions.map((q: Row) => q.id)).toEqual(ids);
+  });
+
+  it("saves and marks its own questions; a blank part shows no solution", async () => {
+    const { sitting, questions } = good(await act.startMockAction("myp", "practice-30-d"));
+    const right = questions[0].id;
+    good(await act.saveMockAction("myp", sitting.id, { [right]: { a: "6" } }, []));
+    const done = good(await act.submitMockAction("myp", sitting.id, { [right]: { a: "6" } }));
+    expect(done).toMatchObject({ score: 5, max: 25 });
+    expect(done.byCriterion).toEqual({ D: { got: 5, max: 25 } });
+    const blank = done.results.filter((r: Row) => r.id !== right);
+    expect(blank).toHaveLength(4);
+    expect(JSON.stringify(blank)).not.toContain("SECRET");
+    expect(store.attempts[0].detail.mock).toBe("practice-30-d");
+  });
+
+  it("is refused when the key is not in the course, when there are too few questions, and in a trial", async () => {
+    for (const key of ["practice-30-p1", "practice-30-in-geometry-d"]) expect(await act.startMockAction("myp", key)).toMatchObject({ ok: false, error: "That mock is not in your course." });
+    expect(await act.startMockAction("myp", "practice-30-a")).toMatchObject({ ok: false, error: expect.stringContaining("not enough questions") });
+    trial.scope = { productId: "pool", limits: { setsPerHour: 30 }, message: "Trial.", href: "/", paid: null };
+    expect(await act.startMockAction("myp", "practice-30-d")).toMatchObject({ ok: false, error: expect.stringContaining("full course") });
+    expect(store.sittings).toHaveLength(0);
+  });
+
+  it("gives Paper 3 to HL only", async () => {
+    Object.assign(course, { programme: "IB DP", years: [1, 2], extended: false });
+    store.questions = Array.from({ length: 4 }, (_, i) => question(`p${i}`, { paper: "P3", parts: [{ ...question("x").parts[0], marks: 27 }] }));
+    expect(await act.startMockAction("dp", "practice-60-p3")).toMatchObject({ ok: false });
+    course.extended = true;
+    expect(good(await act.startMockAction("dp", "practice-60-p3")).questions).toHaveLength(2);
+  });
+});
+
+describe("My list", () => {
+  it("keeps a question with a reminder, changes it, and lets it go", async () => {
+    expect(inDays(good(await act.saveItemAction("myp", "question", "q1", "3-days")).saved.remindAt)).toBe(3);
+    good(await act.saveItemAction("myp", "question", "q1", "none"));
+    expect(store.saved).toHaveLength(1);
+    expect(store.saved[0]).toMatchObject({ userId: "u1", slug: "myp", remindAt: null });
+    good(await act.removeItemAction("myp", "question", "q1"));
+    expect(store.saved).toHaveLength(0);
+  });
+
+  it("refuses what is not in the course, and a mock question before its paper is handed in", async () => {
+    store.questions.push(question("mq", { mode: "paper", mock: "mock-1" }));
+    for (const [kind, ref] of [["question", "nope"], ["topic", "algebra/two"], ["question", "mq"], ["puzzle", "q1"]] as const) {
+      expect((await act.saveItemAction("myp", kind as "question", ref, "none")).ok).toBe(false);
+    }
+    expect((await act.listQuestionsAction("myp", ["mq"])).ok).toBe(false);
+    expect((await act.checkSuiteQuestionAction("myp", "mq", { a: "1" })).ok).toBe(false);
+    store.marks = [{ questionId: "mq", best: 0, max: 5 }];
+    expect(good(await act.listQuestionsAction("myp", ["mq", "q1"])).questions.map((q: Row) => q.id)).toEqual(["mq", "q1"]);
+    expect(good(await act.checkSuiteQuestionAction("myp", "mq", { a: "6" })).result.got).toBe(5);
+  });
+
+  it("sends a trial only questions it has opened", async () => {
+    trial.scope = { productId: "pool", limits: { setsPerHour: 30 }, message: "Trial.", href: "/", paid: null };
+    expect((await act.listQuestionsAction("myp", ["q1"])).ok).toBe(false);
+    expect((await act.saveItemAction("myp", "question", "q1", "none")).ok).toBe(false);
+  });
+
+  it("spaces a mistake out until it is fixed", async () => {
+    const gaps = [];
+    for (let i = 0; i < 3; i += 1) gaps.push(inDays(good(await act.reviewItemAction("myp", "mistake", "q1", true)).saved.remindAt));
+    expect(gaps).toEqual([3, 7, 21]);
+    expect(good(await act.reviewItemAction("myp", "mistake", "q1", true)).done).toBe(true);
+    expect(store.saved[0].doneAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("the reminder job", () => {
+  const due = (id: string, extra: Row = {}) => ({ id, userId: "u1", productId: "pool", kind: "question", ref: id, slug: "myp", remindAt: new Date(Date.now() - 1000), remindedAt: null, doneAt: null, ...extra });
+
+  it("sends one notice for everything due, once", async () => {
+    store.saved = [due("k1"), due("k2"), due("k3", { remindAt: new Date(Date.now() + DAY) })];
+    expect(await sweepReviewReminders()).toEqual({ due: 2, notices: 1 });
+    expect(store.notices[0]).toMatchObject({ to: "u1", title: "2 things you saved are ready to review", href: "/student/resources/myp/?tab=list" });
+    expect(await sweepReviewReminders()).toEqual({ due: 0, notices: 0 });
+  });
+
+  it("sends nothing about a course that has ended", async () => {
+    course.years = [];
+    store.saved = [due("k1")];
+    expect(await sweepReviewReminders()).toEqual({ due: 1, notices: 0 });
+    expect(store.notices).toHaveLength(0);
+  });
+});

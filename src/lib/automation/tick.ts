@@ -81,6 +81,7 @@ const AUTOMATION_JOBS = [
   "staff-digest",
   "review-requests",
   "licence-renewals",
+  "review-reminders",
 ];
 
 /** One job, recorded; its failure is logged and never stops the tick. */

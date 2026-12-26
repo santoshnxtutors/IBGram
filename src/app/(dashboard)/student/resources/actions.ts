@@ -6,6 +6,7 @@ import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { accessTo } from "@/lib/resources/access";
 import { ladderState, markQuestion, markSet } from "@/lib/resources/marking";
+import { practiceOf } from "@/lib/resources/practice-paper";
 import { questionsOf, toViewResult } from "@/lib/resources/questions";
 import { cleanAnswers, cleanTicks, keepBest } from "@/lib/resources/store";
 import { openSuite } from "@/lib/resources/suite";
@@ -200,13 +201,15 @@ export async function saveTicksAction(slug: string, attemptId: string, rawTicks:
       select: { id: true, kind: true, detail: true },
     });
     if (!attempt) return { ok: false as const, error: "That sitting was not found." };
-    const detail = (attempt.detail ?? {}) as { questionIds?: string[]; answers?: Answers; area?: string | null };
+    const detail = (attempt.detail ?? {}) as { questionIds?: string[]; answers?: Answers; area?: string | null; mock?: string };
+    // A practice paper is made of bank questions, so the bank's rules hold for it.
+    const practice = attempt.kind === "paper" && !!practiceOf(detail.mock);
     const questions = await questionsOf(g.product.id, { ids: detail.questionIds ?? [] });
     const order = new Map((detail.questionIds ?? []).map((id, i) => [id, i]));
     questions.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 
     // A suite's rung or set under "try first, then see": only lines of parts already open may be ticked, and only open parts are shown.
-    const reveal = g.open && (attempt.kind === "rung" || attempt.kind === "mastery") ? await revealOf(g.user, g.open) : null;
+    const reveal = g.open && (attempt.kind === "rung" || attempt.kind === "mastery" || practice) ? await revealOf(g.user, g.open) : null;
     const revealState = reveal ? await revealStateOf(reveal) : null;
     const ticks = revealState ? openTicksAll(cleanTicks(rawTicks, questions), revealState) : cleanTicks(rawTicks, questions);
     const marked = markSet(questions, detail.answers ?? {}, ticks);
@@ -229,7 +232,7 @@ export async function saveTicksAction(slug: string, attemptId: string, rawTicks:
     });
     let results = marked.results.map((r, i) => toViewResult(r, questions[i]));
     // A trial's rung or set: solutions past its share stay closed here too (a mock's come with the mock).
-    const trial = g.open && attempt.kind !== "paper" ? await trialOf(g.user, g.open) : null;
+    const trial = g.open && (attempt.kind !== "paper" || practice) ? await trialOf(g.user, g.open) : null;
     if (reveal && revealState) {
       results = await revealViews(reveal, trial, marked.results, questions, revealState.q);
     } else if (trial) {

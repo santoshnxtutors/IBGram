@@ -2,6 +2,7 @@ import "server-only";
 
 import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 import { RESOURCES_TAG } from "@/lib/resources/catalogue";
+import { clearOutlineCache } from "@/lib/resources/questions";
 
 import { getStaffContext } from "../_lib/access";
 import type { Capability } from "../_lib/capabilities";
@@ -20,6 +21,8 @@ export async function staff(capability: Capability) {
 }
 
 export function refresh(slugs: string[], reason: string) {
+  // Course pages keep each course's question outline in memory (questions.ts): a change shows on the next open.
+  clearOutlineCache();
   applyRevalidationTargets(
     {
       tags: [RESOURCES_TAG],

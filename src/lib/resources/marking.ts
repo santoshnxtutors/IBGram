@@ -401,10 +401,89 @@ function unitAsked(typed: string, unit: string): boolean {
   return t === u || countless(t) === countless(u) || (ALSO_TYPED[u] ?? []).includes(t);
 }
 
+/**
+ * "74.5%" for a probability of 0.745: the same number, so it is read as one. Only where every answer is
+ * between 0 and 1 and the part does not itself ask for a percentage (there 0.5 can mean 0.5%).
+ */
+function percentAsDecimal(part: Part, given: string): string {
+  const answers = part.answer ?? [];
+  if (!given.includes("%") || answers.length === 0 || !answers.every((a) => a > 0 && a < 1) || /%|per\s?cent/i.test(part.text ?? "")) return given;
+  return given.replace(/(\d+(?:\.\d+)?|\.\d+)\s*%/g, "($1/100)");
+}
+
+/**
+ * Several answers asked for in order, one of them left out: "?, 8, 3" or "-, 8, 3" keeps the marks for
+ * the ones given (a skipped one is NaN, which matches nothing). A pair typed as a point, "(-4, 8), 3",
+ * is read without its brackets. Null when neither applies, so the plain reader decides.
+ */
+function orderedBlanks(body: string): number[] | null {
+  const open = body.replace(/\(([^()]*[,;][^()]*)\)/g, "$1");
+  const pieces = open.split(/[,;]/).map((p) => p.trim());
+  const skipped = (p: string) => /^[?_\-–—−]+$/.test(p);
+  if (pieces.length < 2 || (open === body && !pieces.some(skipped)) || pieces.every(skipped)) return null;
+  const out: number[] = [];
+  for (const piece of pieces) {
+    const read = skipped(piece) ? [Number.NaN] : parseNumbers(piece);
+    if (read?.length !== 1) return null;
+    out.push(read[0]);
+  }
+  return out;
+}
+
+export const ROUNDED_NOTE = "This question asks for an exact value, so a rounded decimal loses a mark. Give a root, a fraction, or a form with π, e or ln.";
+
+/** "Find the exact value", "giving exact answers": a verb that asks, then "exact" in the same sentence. */
+const EXACT_ASKED = /\b(?:find|state|calculate|write|determine|give|giving|evaluate|solve|obtain|deduce|work\s+out|express|leave|leaving|compute|hence|what\s+is)\b(?:[^.?!]|\.(?=\d))*?\bexact\b/i;
+/** "Give your answers exactly", "leave it exactly". "Find exactly two values" is a count, not this. */
+const EXACTLY_GIVEN = /\b(?:give|giving|write|leave|leaving|find|state)\b[^.?!]{0,60}\b(?:answers?|values?|coordinates?|solutions?|it|them|each)\s+exactly\b(?!\s+(?:\$?\d|one|two|three|four|once|twice|when|where|half|the|as)\b)/i;
+/** The exact value as something to compare with: "within 0.5% of the exact value", "the error from the exact area". */
+const EXACT_COMPARED = /\b(?:of|with|than|from|against|to|between)\s+(?:the|its|this|that|your|their)\s+exact\b|\b(?:error|difference)\b[^.?!]*\bexact\b/i;
+/** A rounded answer is allowed: "exactly or to 3 significant figures", "to the nearest euro". */
+const MAY_ROUND = /significant\s+fig|decimal|\bs\.?\s?f\b|\bd\.?p\b|\bto\s+the\s+nearest\b(?!\s+point)|\bround(?:ed|ing)?\b|\bcorrect\s+to\b|\bapproximat|\bestimat/i;
+
+/** "Exact" said of everything asked for: "the exact coordinates", "exact values", "in exact form". */
+const EXACT_ALL = /\bexact\s+(?:[\w$\\{}()-]+\s+){0,3}?(?:values|coordinates|solutions|roots|zeros|answers|times|lengths|heights|distances|areas|volumes|proportions|probabilities|fractions|surds|multiples|numbers|intercepts|\$?[xy]\$?-(?:coordinates|intercepts|values)|form)\b/i;
+/** One of the values asked for beside the exact one comes from a calculator or a comparison. */
+const EXACT_BESIDE = /percentage|\btechnology\b|\bGDC\b|calculator|\btrapezoid/i;
+
+/**
+ * Does this part ask for an exact value, and nothing rounded beside it? "Exactly two solutions" does not.
+ * With several answers, "exact" must be said of all of them: in "the exact volume, and the percentage
+ * error" the second may be rounded, so such a part is left alone.
+ */
+export function asksExact(text: string | undefined, answers = 1): boolean {
+  const plain = text ?? "";
+  if (MAY_ROUND.test(plain) || EXACT_COMPARED.test(plain)) return false;
+  if (EXACTLY_GIVEN.test(plain)) return true;
+  if (!EXACT_ASKED.test(plain)) return false;
+  if (answers < 2) return true;
+  return !EXACT_BESIDE.test(plain) && (EXACT_ALL.test(plain) || (plain.replace(/\b(?:Enter|Type)\b[^.]*/g, "").match(/\bexact\b/gi) ?? []).length >= answers);
+}
+
+/** Exact as written: a root, π, e, a logarithm, a trig value, a power or a fraction. "3.2 × 10^5" is a plain number. */
+const EXACT_AS_WRITTEN = /[√∛πℯ/÷^½⅓⅔¼¾⅕⅙⅛⅜⅝⅞]|\\d?frac|(?<![a-z])(?:pi|sqrt\w*|cbrt\w*|root|ln|log\w*|exp|a?(?:rc)?(?:sin|cos|tan)\w*|sec|csc|cosec|cot|e)(?![a-z])/i;
+
+/**
+ * Was a matching value typed as a rounded number ("1.41" for √2)? A decimal that is the whole value
+ * (0.0625 for 1/16) is exact. Each value is judged on what was typed for it.
+ */
+function typedRounded(body: string, values: number[], expected: number[], close: (value: number, target: number) => boolean): boolean {
+  const plain = body.replace(/[×x*]\s*10\s*(?:\^\s*\(?\s*[-+]?\d+\s*\)?|[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/gi, "").replace(/(\d)e[-+]?\d+/gi, "$1");
+  const typed = plain.split(/\s*(?:,(?!\d{3}(?!\d))|;|\band\b|\bor\b|&|\n)\s*/).filter((p) => p.trim());
+  const oneEach = typed.length === values.length;
+  const same = (value: number, target: number) => Math.abs(value - target) <= Math.max(1e-12, Math.abs(target) * 1e-12);
+  return values.some(
+    (value, i) =>
+      !EXACT_AS_WRITTEN.test(oneEach ? typed[i] : plain) &&
+      expected.some((target) => close(value, target)) &&
+      !expected.some((target) => same(value, target)),
+  );
+}
+
 export function markNum(part: Part, given: string): { got: number; correct: boolean; note: string | null } {
   const expected = part.answer ?? [];
   // A unit typed with the answer must be the one asked for: 5 km/h is not 5 m/s.
-  const { unit: typed, body } = part.unit ? typedUnit(given) : { unit: "", body: given };
+  const { unit: typed, body } = part.unit ? typedUnit(given) : { unit: "", body: percentAsDecimal(part, given) };
   let unitNote: string | null = null;
   if (typed && part.unit && !unitAsked(typed, part.unit)) {
     if (unitKey(typed).toLowerCase() !== unitKey(part.unit).toLowerCase()) {
@@ -413,7 +492,7 @@ export function markNum(part: Part, given: string): { got: number; correct: bool
     unitNote = `Write the unit as ${part.unit}: capitals matter in units.`;
   }
   // The right unit, typed: the number is read without it ("3600 cells per mm³").
-  let values = parseNumbers(body);
+  let values = (part.ordered && expected.length > 1 ? orderedBlanks(body) : null) ?? parseNumbers(body);
   // "3.2 kg m/s, 4.1 kg m/s": with several values the unit may follow each one, and a compound unit
   // between two numbers is not one the plain reader can strip. Read each value with its own unit.
   if (!values && part.unit && expected.length > 1) {
@@ -455,6 +534,10 @@ export function markNum(part: Part, given: string): { got: number; correct: bool
 
   const got = Math.max(0, Math.min(part.marks, Math.floor((part.marks * matched) / expected.length) - extras));
   const correct = matched === expected.length && extras === 0;
+  // "Find the exact value": as in the exam, the right number given rounded loses the last mark, once per part.
+  if (matched > 0 && part.tolerance === undefined && asksExact(part.text, expected.length) && typedRounded(body, values, expected, close)) {
+    return { got: Math.max(0, got - 1), correct: false, note: ROUNDED_NOTE };
+  }
   const note =
     correct || matched === 0
       ? correct
@@ -471,14 +554,20 @@ export function markMcq(part: Part, given: string): { got: number; correct: bool
   return { got: correct ? part.marks : 0, correct, note: null };
 }
 
-/** Any lone letter but e is the variable: a student solving for t types t. */
-export function asExpression(input: string): string {
+/**
+ * Any lone letter but e is the variable: a student solving for t types t.
+ * `only`: that letter alone is the variable, and every other letter is held at
+ * a value of its own, so "2x - k/x^2" is not met by "2k - x/k^2".
+ */
+export function asExpression(input: string, only?: string): string {
   return normaliseMaths(input, { words: true })
     .toLowerCase()
     // "y =", "f(x) =", "f'(x) =", "dy/dx =", "u_n =", "S_{n} =", "f^-1(x) =": the left-hand side is not the answer.
     .replace(/^\s*(?:[a-z]\s*(?:\^\s*\(?\s*-\s*1\s*\)?|-\s*1|\s+inverse)\s*(?:\(\s*[a-z]\s*\))?|[a-z]'*\s*\(\s*[a-z]\s*\)|d[a-z]\s*\/\s*d[a-z]|[a-z]_\(?[a-z0-9]+\)?|[a-z])\s*=\s*/, "")
     // A lone letter, even before a bracket ("n(n+3)"); function names are longer than one letter.
-    .replace(/(?<![a-z])[a-df-z](?![a-z])/g, "x");
+    .replace(/(?<![a-z])[a-df-z](?![a-z])/g, (letter) =>
+      only === undefined || letter === only ? "x" : `(${(0.31 + 0.0173 * (letter.charCodeAt(0) - 96)).toFixed(4)})`,
+    );
 }
 
 const isConstant = (node: Node) => {
@@ -604,6 +693,24 @@ export function markChem(part: Part, given: string): { got: number; correct: boo
   return { got: 0, correct: false, note: best.note };
 }
 
+/** True unless the key uses two or more letters and the answer, letter by letter, is a different expression. */
+function lettersAgree(key: string, given: string, upToConstant: boolean): boolean {
+  const lone = (text: string) =>
+    new Set(normaliseMaths(text, { words: true }).toLowerCase().match(/(?<![a-z])[a-df-z](?![a-z])/g) ?? []);
+  const letters = [...lone(key)];
+  if (letters.length < 2) return true;
+  return letters.every((letter) => {
+    try {
+      const expected = parse(asExpression(key, letter));
+      // Too few defined points to judge by this letter alone: the check on all letters together stands.
+      if (SAMPLES.filter((x) => Number.isFinite(evaluate(expected, x))).length < 4) return true;
+      return agree(parse(asExpression(given, letter)), expected, upToConstant).ok;
+    } catch {
+      return false;
+    }
+  });
+}
+
 /**
  * An expression in x. With `constant` (an antiderivative), any answer that
  * differs from the key by a constant is right, and "+ C" is expected: left out,
@@ -634,6 +741,10 @@ export function markExpr(part: Part, given: string): { got: number; correct: boo
   }
 
   const match = agree(student, expected, part.constant === true);
+  // A key in two or more letters ("2k cos 2t"): the student's letters must play the same parts.
+  if (match.ok && !lettersAgree(part.constant ? withoutConstant(part.expr).body : part.expr, part.constant && typed.constant ? typed.body : given, part.constant === true)) {
+    return { got: 0, correct: false, note: "Check the letters: each one must be where the question puts it." };
+  }
   if (!match.ok) {
     if (!part.constant && typed.constant) {
       const bare = read(typed.body);
@@ -723,7 +834,10 @@ function expectedText(part: Part): string | null {
   if (part.kind === "num") {
     // 2.5 stays 2.5; 2.3094010767… reads "≈ 2.31" (the exact form is in the worked solution).
     const short = (v: number) => Math.abs(v * 1e4 - Math.round(v * 1e4)) < 1e-6;
-    return (part.answer ?? []).map((v) => (short(v) ? String(Number(v.toFixed(4))) : `≈ ${Number(v.toPrecision(3))}`)).join(", ");
+    const answers = part.answer ?? [];
+    const shown = answers.map((v) => (short(v) ? String(Number(v.toFixed(4))) : `≈ ${Number(v.toPrecision(3))}`)).join(", ");
+    // A rounded answer loses a mark here, so the answer line must not look like one that would be accepted.
+    return shown.includes("≈") && part.tolerance === undefined && asksExact(part.text, answers.length) ? `${shown} (exact value in the solution)` : shown;
   }
   if (part.kind === "mcq") return part.options?.[part.correct ?? -1] ?? null;
   if (part.kind === "expr") {
@@ -769,12 +883,47 @@ export function markSet(questions: Question[], answers: Answers = {}, ticks: Tic
   };
 }
 
-/** Level 1–4 per criterion, aligned to the MYP bands 1–2, 3–4, 5–6, 7–8. */
-export function levelFor(got: number, max: number): { level: 1 | 2 | 3 | 4; band: string } | null {
+/**
+ * An MYP criterion level 0–8, estimated from the share of marks, with its IB achievement band
+ * (0, 1–2, 3–4, 5–6, 7–8). The IB awards levels by best fit against the criterion descriptors,
+ * so this is always shown as an estimate ("about 6 out of 8").
+ */
+export function levelFor(got: number, max: number): { level: number; band: "0" | "1–2" | "3–4" | "5–6" | "7–8" } | null {
   if (max <= 0) return null;
-  const share = got / max;
-  const level = share < 0.25 ? 1 : share < 0.5 ? 2 : share < 0.75 ? 3 : 4;
-  return { level, band: ["1–2", "3–4", "5–6", "7–8"][level - 1] };
+  const level = Math.max(0, Math.min(8, Math.round((got / max) * 8)));
+  const band = level === 0 ? "0" : (["1–2", "3–4", "5–6", "7–8"] as const)[Math.ceil(level / 2) - 1];
+  return { level, band };
+}
+
+/** The IB's MYP grade boundaries: the four criterion levels added up (0–32) give a grade 1–7. */
+const MYP_GRADE_FROM: readonly [number, number][] = [
+  [28, 7],
+  [24, 6],
+  [19, 5],
+  [15, 4],
+  [10, 3],
+  [6, 2],
+];
+export function mypGradeOf(total: number): number {
+  return MYP_GRADE_FROM.find(([from]) => total >= from)?.[1] ?? 1;
+}
+
+/** Marks of work a criterion needs before the estimated grade counts it: a few questions, not one lucky part. */
+export const GRADE_EVIDENCE_MARKS = 10;
+
+/**
+ * The estimated MYP grade from the four criteria A–D, or null until every one of them has
+ * GRADE_EVIDENCE_MARKS marks of work behind it.
+ */
+export function estimatedMypGrade(criteria: readonly { key: string; got: number; max: number }[]): { grade: number; total: number; levels: Record<string, number> } | null {
+  const levels: Record<string, number> = {};
+  for (const key of ["A", "B", "C", "D"]) {
+    const row = criteria.find((c) => c.key === key);
+    if (!row || row.max < GRADE_EVIDENCE_MARKS) return null;
+    levels[key] = levelFor(row.got, row.max)?.level ?? 0;
+  }
+  const total = Object.values(levels).reduce((a, b) => a + b, 0);
+  return { grade: mypGradeOf(total), total, levels };
 }
 
 export type RungState = { rung: number; name: string; best: number | null; open: boolean; passed: boolean };

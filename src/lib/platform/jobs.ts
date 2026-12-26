@@ -69,6 +69,14 @@ export const PLATFORM_JOBS: readonly PlatformJobDefinition[] = [
     run: async (now) => (await import("@/lib/resources/licence-reminders")).sweepLicenceRenewals(now),
   },
   {
+    key: "review-reminders",
+    label: "Course review reminders",
+    detail: "Tells a student when questions or topics they saved in a course are due for review: one in-app notice per course per day, no email.",
+    href: "/admin/resources",
+    pausable: true,
+    run: async (now) => (await import("@/lib/resources/review-reminders")).sweepReviewReminders(now),
+  },
+  {
     key: "class-reminders",
     label: "Class reminders",
     detail: "Reminds students and tutors of upcoming classes. The notification row is the once-only guard.",

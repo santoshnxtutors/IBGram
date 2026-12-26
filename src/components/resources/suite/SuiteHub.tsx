@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   BookOpenCheck,
@@ -16,6 +16,7 @@ import {
   Maximize2,
   Sigma,
   Atom,
+  Bookmark,
   Minimize2,
   Orbit,
   PanelLeftClose,
@@ -35,7 +36,7 @@ import {
   type MasteryPick,
 } from "@/app/(dashboard)/student/resources/suite-actions";
 import { hasReveal } from "@/lib/resources/reveal";
-import type { RungState } from "@/lib/resources/marking";
+import { GRADE_EVIDENCE_MARKS, type RungState } from "@/lib/resources/marking";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import type { Dashboard, TopicView } from "@/lib/resources/suite-dashboard";
 import type { BankLevel } from "@/lib/resources/levels";
@@ -51,6 +52,7 @@ import {
   type DpCourse,
   type MockSet,
 } from "@/lib/resources/programme";
+import { COMMAND_TERMS, commandTermsIn } from "@/lib/resources/review-plan";
 import type { PaperKey } from "@/lib/resources/types";
 import { profileFor } from "@/lib/resources/subjects";
 import { yearLabel, yearsLabel } from "@/lib/resources/suite-tree";
@@ -62,6 +64,8 @@ import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
 import { GraphTool } from "../GraphTool";
 import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
+import { MyListProvider, MyListTab, SaveButton, useDueCount } from "./MyList";
+import { PracticeMaker } from "./PracticeMaker";
 import { SetRunner } from "./SetRunner";
 
 /**
@@ -72,7 +76,7 @@ import { SetRunner } from "./SetRunner";
  * the full-screen exam room. The calculator floats over every tab (Alt+C).
  */
 
-type Tab = "home" | "bank" | "practice" | "mastery" | "p3" | "mocks";
+type Tab = "home" | "bank" | "practice" | "mastery" | "p3" | "mocks" | "list";
 
 const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "home", label: "Home", icon: Home },
@@ -80,12 +84,24 @@ const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "practice", label: "Practice bank", icon: Layers3 },
   { key: "mastery", label: "Mastery bank", icon: Orbit },
   { key: "mocks", label: "Mock exams", icon: Timer },
+  { key: "list", label: "My list", icon: Bookmark },
 ];
 
 /** DP HL holders: the Paper 3 studio sits before Mock exams. */
-const TABS_HL: typeof TABS = [...TABS.slice(0, 4), { key: "p3", label: "Paper 3 studio", icon: Target }, TABS[4]];
+const TABS_HL: typeof TABS = [...TABS.slice(0, 4), { key: "p3", label: "Paper 3 studio", icon: Target }, ...TABS.slice(4)];
 
-export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title: string; dash: Dashboard; examPath: string }) {
+type HubProps = { slug: string; title: string; dash: Dashboard; examPath: string };
+
+export function SuiteHub(props: HubProps) {
+  return (
+    <MyListProvider slug={props.slug} list={props.dash.list}>
+      <Hub {...props} />
+    </MyListProvider>
+  );
+}
+
+function Hub({ slug, title, dash, examPath }: HubProps) {
+  const due = useDueCount();
   const [tab, setTabState] = useState<Tab>("home");
   const [focusTopic, setFocusTopic] = useState<string | null>(null);
   const [calc, setCalc] = useState(false);
@@ -101,6 +117,11 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
   // Paper 3 is HL only: the studio shows for a DP holder of the HL (extended) tier.
   const studio = labels.dp && dash.extended;
   const tabs = studio ? TABS_HL : TABS;
+  // On a narrow screen the tab bar scrolls sideways: keep the open tab in view.
+  const tabBar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    tabBar.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [tab]);
   // Focus: only the course is left on screen (no site menu, no page header). Esc leaves it.
   const [focus, setFocus] = useState(false);
   useEffect(() => {
@@ -148,14 +169,15 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
     practice: `${dash.topics.length} topics`,
     mastery: "360°",
     mocks: String(dash.mocks.length),
+    ...(due > 0 && { list: `${due} due` }),
     ...(studio && { p3: String(dash.topics.reduce((n, t) => n + (t.p3 ?? 0), 0)) }),
   };
 
   return (
     <SubjectProvider value={dash.subject}>
     <div className="flex flex-col gap-5">
-      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 rounded-2xl border border-[#e3eaf3] bg-white/95 p-1.5 shadow-[0_6px_20px_-16px_rgba(11,21,48,.45)] backdrop-blur">
-        <nav aria-label={`${title} sections`} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-1 min-[2100px]:gap-2 rounded-2xl border border-[#e3eaf3] bg-white/95 p-1.5 shadow-[0_6px_20px_-16px_rgba(11,21,48,.45)] backdrop-blur">
+        <nav ref={tabBar} aria-label={`${title} sections`} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tabs.map(({ key, label, icon: Icon }) => {
             const on = tab === key;
             return (
@@ -164,11 +186,11 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
                 type="button"
                 onClick={() => setTab(key)}
                 aria-current={on ? "page" : undefined}
-                className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${on ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${on ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
               >
-                <Icon aria-hidden className={`size-4 ${on ? "text-[#f6b26b]" : "text-[#7a88a3]"}`} />
+                <Icon aria-hidden className={`hidden size-4 min-[2100px]:block ${on ? "text-[#f6b26b]" : "text-[#7a88a3]"}`} />
                 <span className="whitespace-nowrap">{label}</span>
-                {counts[key] && <span className={`hidden rounded-md px-1.5 font-mono 2xl:inline text-[11px] ${on ? "bg-white/15 text-white" : "bg-[#eef2f8] text-[#5d6b85]"}`}>{counts[key]}</span>}
+                {counts[key] && <span className={`hidden rounded-md px-1.5 font-mono ${key === "list" ? "inline" : "min-[2100px]:inline"} text-[11px] ${on ? "bg-white/15 text-white" : "bg-[#eef2f8] text-[#5d6b85]"}`}>{counts[key]}</span>}
               </button>
             );
           })}
@@ -178,29 +200,30 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
           onClick={() => setFocus((f) => !f)}
           aria-pressed={focus}
           title={focus ? "Leave focus (Esc)" : "Focus: hide the menus, keep only the course"}
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${focus ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${focus ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           {focus ? <Minimize2 aria-hidden className="size-4" /> : <Maximize2 aria-hidden className="size-4 text-[#7a88a3]" />}
-          <span className="whitespace-nowrap">{focus ? "Exit focus" : "Focus"}</span>
+          <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">{focus ? "Exit focus" : "Focus"}</span>
         </button>
         <button
           type="button"
           onClick={() => setCalc((c) => !c)}
           aria-pressed={calc}
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${calc ? "bg-[#fff3e6] text-[#b25a05] ring-1 ring-[#f6b26b]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          title="Calculator"
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${calc ? "bg-[#fff3e6] text-[#b25a05] ring-1 ring-[#f6b26b]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           <Calculator aria-hidden className={`size-4 ${calc ? "text-[#dd7006]" : "text-[#7a88a3]"}`} />
-          <span className="whitespace-nowrap">Calculator</span>
+          <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">Calculator</span>
         </button>
         <button
           type="button"
           onClick={toggleGraph}
           aria-pressed={graph}
           title="Graph (Alt+G)"
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${graph ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${graph ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           <LineChart aria-hidden className={`size-4 ${graph ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
-          <span className="whitespace-nowrap">Graph</span>
+          <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">Graph</span>
         </button>
         {!profileFor(dash.subject).science && (
         <button
@@ -208,10 +231,10 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
           onClick={toggleFormulae}
           aria-pressed={formulae}
           title="Formula booklet (Alt+B)"
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${formulae ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${formulae ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           <Sigma aria-hidden className={`size-4 ${formulae ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
-          <span className="whitespace-nowrap">Formulae</span>
+          <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">Formulae</span>
         </button>
         )}
         {science && (
@@ -220,18 +243,28 @@ export function SuiteHub({ slug, title, dash, examPath }: { slug: string; title:
             onClick={toggleTable}
             aria-pressed={table}
             title="Periodic table (Alt+P)"
-            className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${table ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+            className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${table ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
           >
             <Atom aria-hidden className={`size-4 ${table ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
-            <span className="whitespace-nowrap">Periodic table</span>
+            <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">Periodic table</span>
           </button>
         )}
-        <Link href={`/tutors/?subject=${profileFor(dash.subject).tutorSubject}&programme=${labels.tutorProgramme}`} className="hidden shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#1c47a8] hover:bg-[#f0f4fa] xl:inline-flex">
-          <GraduationCap aria-hidden className="size-4" /> <span className="hidden 2xl:inline">Stuck?</span> Ask a tutor
+        <Link href={`/tutors/?subject=${profileFor(dash.subject).tutorSubject}&programme=${labels.tutorProgramme}`} className="hidden shrink-0 items-center gap-1.5 rounded-xl px-2 py-2 text-sm font-semibold text-[#1c47a8] hover:bg-[#f0f4fa] xl:inline-flex">
+          <GraduationCap aria-hidden className="size-4" /> <span className="hidden min-[2100px]:inline">Stuck?</span> Ask a tutor
         </Link>
       </div>
 
       <div className="min-w-0">
+        {tab === "home" && due > 0 && (
+          <Panel className="mb-6 flex flex-wrap items-center gap-4 p-5">
+            <Bookmark aria-hidden className="size-5 text-[#dd7006]" />
+            <p className="min-w-0 flex-1 font-semibold text-[#0b1530]">{due === 1 ? "1 thing on your list is ready to review." : `${due} things on your list are ready to review.`}</p>
+            <button type="button" className={button.navy} onClick={() => setTab("list")}>
+              Review now
+            </button>
+          </Panel>
+        )}
+        {tab === "list" && <MyListTab openTopic={(path) => setTab("bank", path)} />}
         {tab === "home" && <HomeTab dash={dash} setTab={setTab} labels={labels} />}
         {tab === "bank" && <BankTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} />}
         {tab === "practice" && <PracticeTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} />}
@@ -299,6 +332,7 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
           </h3>
           {weakest && <p className="text-sm text-[#41506b]">{`Weakest: ${labels.objectiveTitle(weakest.key)}`}</p>}
         </div>
+        {!labels.dp && <GradeEstimate dash={dash} />}
         <div className={`grid gap-3 sm:grid-cols-2 ${dash.criteria.length > 4 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>
           {dash.criteria.map((c) => (
             <Panel key={c.key} className="p-4">
@@ -308,8 +342,8 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
               </div>
               <p className="mt-2 font-semibold leading-snug text-[#0b1530]">{c.name}</p>
               <p className="mt-1 text-sm" style={{ color: CRITERION_COLOUR[c.key] }}>
-                {c.level
-                  ? `Level ${c.level} · about band ${c.band}`
+                {c.level !== null
+                  ? `About ${c.level} out of 8 · band ${c.band}`
                   : labels.dp && c.max
                     ? `${Math.round((c.got / c.max) * 100)}% of the marks so far`
                     : "Answer a few questions to see your level"}
@@ -321,6 +355,8 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
           ))}
         </div>
       </section>
+
+      {dash.split && <TierSplit split={dash.split} labels={labels} />}
 
       <section aria-label="Banks" className="grid gap-3 sm:grid-cols-2">
         {[
@@ -384,6 +420,90 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
 }
 
 
+/**
+ * MYP: the estimated grade 1–7 from the four criterion levels, as a school adds them up (out of 32),
+ * or what is still needed before there is one.
+ */
+function GradeEstimate({ dash }: { dash: Dashboard }) {
+  if (!dash.grade) {
+    return (
+      <p className="mb-3 text-sm text-[#5d6b85]">
+        {`Your estimated MYP grade (1–7) appears once each of the four criteria has at least ${GRADE_EVIDENCE_MARKS} marks of work.`}
+      </p>
+    );
+  }
+  const { grade, total, levels } = dash.grade;
+  return (
+    <Panel className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 p-4">
+      <div className="flex items-baseline gap-2">
+        <span className="text-sm font-semibold text-[#41506b]">Estimated MYP grade</span>
+        <span className="text-3xl font-extrabold text-[#0f2350]">{grade}</span>
+        <span className="text-sm text-[#5d6b85]">of 7</span>
+      </div>
+      <p className="font-mono text-sm text-[#41506b]">
+        {`${Object.entries(levels)
+          .map(([k, v]) => `${k} ${v}`)
+          .join(" + ")} = ${total} of 32`}
+      </p>
+      <p className="min-w-0 basis-full text-xs text-[#5d6b85]">
+        An estimate from your recent work, using the IB grade boundaries. Your teacher and the IB award each level by best fit against the criterion descriptors.
+      </p>
+    </Panel>
+  );
+}
+
+/**
+ * Extended / HL holders: the shared (Standard / SL) part of the course and the rest, side by side,
+ * so a student sees at a glance which part needs the work.
+ */
+function TierSplit({ split, labels }: { split: NonNullable<Dashboard["split"]>; labels: CourseLabels }) {
+  const lower = labels.tiers.standard;
+  const higher = labels.dp ? "AHL" : labels.tiers.extended;
+  const share = (n: number, of: number) => (of > 0 ? n / of : null);
+  const sides = [
+    { key: "lower", name: `${lower} part`, about: labels.dp ? "The SL topics: on every HL paper too." : "The Standard topics: on every Extended paper too.", p: split.lower, colour: "#1c47a8" },
+    { key: "higher", name: `${higher} part`, about: labels.dp ? "The AHL topics and Paper 3." : "The Extended-only topics and questions.", p: split.higher, colour: "#dd7006" },
+  ];
+  return (
+    <section aria-labelledby="split-h">
+      <h3 id="split-h" className="mb-3 text-lg font-bold text-[#0b1530]">
+        {`Where you stand: ${lower} and ${higher}`}
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {sides.map(({ key, name, about, p, colour }) => {
+          const rows = [
+            { label: "Question bank", n: p.bank.done, of: p.bank.total, unit: "questions tried" },
+            { label: "Practice ladder", n: p.ladder.passed, of: p.ladder.total, unit: "rungs passed" },
+            { label: "Mastery", n: p.mastery.mastered, of: p.mastery.total, unit: "sets mastered" },
+          ].filter((r) => r.of > 0);
+          const parts = rows.map((r) => share(r.n, r.of) ?? 0);
+          const overall = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : 0;
+          return (
+            <Panel key={key} className="p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="font-bold text-[#0b1530]">{name}</p>
+                <p className="font-mono text-sm font-bold" style={{ color: colour }}>{`${Math.round(overall * 100)}% done`}</p>
+              </div>
+              <p className="text-sm text-[#5d6b85]">{about}</p>
+              <ul className="mt-3 flex flex-col gap-2.5">
+                {rows.map((r) => (
+                  <li key={r.label}>
+                    <div className="mb-1 flex justify-between gap-2 text-sm">
+                      <span className="text-[#0b1530]">{r.label}</span>
+                      <span className="font-mono text-xs text-[#5d6b85]">{`${r.n.toLocaleString("en")} of ${r.of.toLocaleString("en")} ${r.unit}`}</span>
+                    </div>
+                    <Bar value={share(r.n, r.of) ?? 0} colour={colour} label={`${name}: ${r.label}`} />
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 /* ── Topic picker shared by bank and practice ──────────────────────── */
 
 /** A yes/no remembered on this device (the topic list's slim mode). */
@@ -420,6 +540,7 @@ function TopicLayout({
   meta,
   children,
   badge = "EXT",
+  lower,
 }: {
   topics: TopicView[];
   current: string | null;
@@ -428,6 +549,8 @@ function TopicLayout({
   children: React.ReactNode;
   /** The tag on extended-only topics: "EXT" (MYP Extended), "HL" (DP). */
   badge?: string;
+  /** Extended / HL holders: the "SL topics only" / "Standard topics only" switch. */
+  lower?: LowerSwitch;
 }) {
   const [slim, setSlim] = useStoredFlag("ibg_topics_small");
   const now = topics.find((t) => t.path === current);
@@ -446,19 +569,22 @@ function TopicLayout({
         </button>
       ) : (
         <Panel className="p-3 lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
-          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} onSlim={() => setSlim(true)} badge={badge} />
+          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} onSlim={() => setSlim(true)} badge={badge} lower={lower} />
         </Panel>
       )}
       {/* On small screens the rail is always the full list, above the work. */}
       {slim && (
         <Panel className="p-3 lg:hidden">
-          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} badge={badge} />
+          <TopicList topics={topics} current={current} onPick={onPick} meta={meta} badge={badge} lower={lower} />
         </Panel>
       )}
       <div className="flex min-w-0 flex-col gap-4">{children}</div>
     </div>
   );
 }
+
+/** The lower-tier switch: on, the topic list and the bank keep only the Standard / SL part of the course. */
+type LowerSwitch = { label: string; on: boolean; set: (on: boolean) => void };
 
 function TopicList({
   topics,
@@ -467,6 +593,7 @@ function TopicList({
   meta,
   onSlim,
   badge,
+  lower,
 }: {
   topics: TopicView[];
   current: string | null;
@@ -474,6 +601,7 @@ function TopicList({
   meta: (t: TopicView) => string;
   onSlim?: () => void;
   badge: string;
+  lower?: LowerSwitch;
 }) {
   const [q, setQ] = useState("");
   const words = q.trim().toLowerCase();
@@ -498,6 +626,17 @@ function TopicList({
           </button>
         )}
       </div>
+      {lower && (
+        <button
+          type="button"
+          aria-pressed={lower.on}
+          onClick={() => lower.set(!lower.on)}
+          title={lower.on ? "Show the whole course again" : `Keep only the ${lower.label} part of the course`}
+          className={`self-start rounded-full px-3 py-1 text-xs font-semibold ${lower.on ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+        >
+          {`${lower.label} topics only`}
+        </button>
+      )}
       {shown.length === 0 && <p className="px-1 text-sm text-[#5d6b85]">No topic matches “{q}”.</p>}
       {branches.map((b) => (
         <div key={b}>
@@ -553,9 +692,16 @@ function BankTab({
   const [onSection, setOnSection] = useState<"all" | "A" | "B">("all");
   const filterPapers = labels.dp && !paper ? labels.papers : [];
   const course: DpCourse | null = labels.dp ? dash.course : null;
-  const allBank = paper ? dash.topics.filter((t) => (t.p3 ?? 0) > 0) : dash.topics.filter((t) => t.bank.total > 0);
+  // Extended / HL holders may keep only the lower tier's part (the syllabus nests it): its topics, and its questions in shared topics.
+  const [lowerOnly, setLowerOnly] = useStoredFlag("ibg_lower_only");
+  const canLower = !paper && dash.extended && dash.topics.some((t) => t.extended) && dash.topics.some((t) => !t.extended && (t.lowerBank?.total ?? 0) > 0);
+  const lowerOn = canLower && lowerOnly;
+  const bankOf = (t: TopicView) => (lowerOn && t.lowerBank ? t.lowerBank : t.bank);
+  const allBank = paper ? dash.topics.filter((t) => (t.p3 ?? 0) > 0) : dash.topics.filter((t) => (lowerOn ? !t.extended : true) && bankOf(t).total > 0);
   const withBank = paper || onPaper === "all" ? allBank : allBank.filter((t) => onPaperOf(t, onPaper).total > 0);
-  const [topic, setTopic] = useState<string | null>(initialTopic && withBank.some((t) => t.path === initialTopic) ? initialTopic : (withBank[0]?.path ?? null));
+  const [picked, setTopic] = useState<string | null>(initialTopic && withBank.some((t) => t.path === initialTopic) ? initialTopic : (withBank[0]?.path ?? null));
+  // When a switch hides the open topic, the first topic still shown opens instead.
+  const topic = picked && withBank.some((t) => t.path === picked) ? picked : (withBank[0]?.path ?? null);
   const [questions, setQuestions] = useState<ViewQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
   const [ticks, setTicks] = useState<Record<string, PartTicks>>({});
@@ -565,6 +711,8 @@ function BankTab({
   const [level, setLevel] = useState<string>("all");
   // DP only: by what the question asks.
   const [intent, setIntent] = useState<string>("all");
+  // By command term: "Show that", "Justify"…
+  const [term, setTerm] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
   // A trial: part of this topic stayed closed.
   const [notice, setNotice] = useState<string | null>(null);
@@ -601,13 +749,18 @@ function BankTab({
   const levelOf = labels.levelOf;
   const levelInfo = (key: string) => levelsShown.find((l) => l.key === key) ?? null;
   const sectioned = course === "AA" && (onPaper === "P1" || onPaper === "P2");
-  const onThisPaper = (questions ?? []).filter((q) => onPaper === "all" || q.paper === onPaper);
+  const onThisPaper = (questions ?? []).filter((q) => (onPaper === "all" || q.paper === onPaper) && !(lowerOn && q.extended));
   const bySection = (k: "A" | "B") => onThisPaper.filter((q) => bankSectionOf(q.marks) === k);
   const byPaper = sectioned && onSection !== "all" ? bySection(onSection) : onThisPaper;
   // Section chips count what the question-type and AO filters let through, so a chip never promises questions the list will not show.
-  const passesFilters = (q: (typeof onThisPaper)[number]) => (intent === "all" || (q.intents ?? []).includes(intent)) && (criterion === "all" || q.criteria.includes(criterion));
+  const passesFilters = (q: (typeof onThisPaper)[number]) => (term === "all" || commandTermsIn(q.parts).some((t) => t === term)) && (intent === "all" || (q.intents ?? []).includes(intent)) && (criterion === "all" || q.criteria.includes(criterion));
   const byIntent = byPaper.filter((q) => intent === "all" || (q.intents ?? []).includes(intent));
-  const byCriterion = byIntent.filter((q) => criterion === "all" || q.criteria.includes(criterion));
+  const beforeTerm = byIntent.filter((q) => criterion === "all" || q.criteria.includes(criterion));
+  const termsOf = new Map((questions ?? []).map((q) => [q.id, commandTermsIn(q.parts)]));
+  const withTerm = (t: string) => beforeTerm.filter((q) => (termsOf.get(q.id) as string[] | undefined)?.includes(t));
+  // The chosen term stays listed when this topic has none, so the filter can always be seen and cleared.
+  const filterTerms = COMMAND_TERMS.filter((t) => t === term || withTerm(t).length > 0);
+  const byCriterion = term === "all" ? beforeTerm : withTerm(term);
   const shown = byCriterion.filter((q) => level === "all" || levelOf(q.difficulty) === level);
   const perLevel = (key: string) => byCriterion.filter((q) => levelOf(q.difficulty) === key).length;
   const filterIntents = labels.dp ? labels.intents.filter((i) => byPaper.some((q) => (q.intents ?? []).includes(i.key))) : [];
@@ -697,16 +850,18 @@ function BankTab({
       onPick={setTopic}
       meta={(t) => {
         if (paper) return `${t.p3 ?? 0}`;
-        const b = onPaperOf(t, onPaper);
+        const b = lowerOn && onPaper === "all" ? bankOf(t) : onPaperOf(t, onPaper);
         return `${b.done}/${b.total}`;
       }}
       badge={labels.tiers.badge}
+      lower={canLower ? { label: labels.tiers.standard, on: lowerOnly, set: setLowerOnly } : undefined}
     >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <Eyebrow>{paper ? "Paper 3 studio" : "Question bank"}{current?.year ? ` · ${yearLabel(current.year)}` : ""}</Eyebrow>
             <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{current?.title}</h2>
             {current?.keyIdeas && <p className="text-[#41506b]">{current.keyIdeas}</p>}
+            {current && <span className="mt-2 inline-block"><SaveButton key={current.path} place={{ kind: "topic", ref: current.path, title: current.title, detail: "Topic" }} noun="topic" /></span>}
           </div>
           <div role="group" aria-label={`Filter by ${labels.objectiveWord}`} className={labels.objectives.length > 4 ? "flex flex-wrap gap-1.5" : "flex gap-1.5"}>
             {["all", ...labels.objectives.map((o) => o.key)].map((k) => (
@@ -723,7 +878,7 @@ function BankTab({
             ))}
           </div>
         </div>
-        {questions && questions.length > 0 && (sectioned || filterIntents.length > 0) && (
+        {questions && questions.length > 0 && (sectioned || filterIntents.length > 0 || filterTerms.length > 0) && (
           <div className="flex flex-wrap items-center gap-3">
             {sectioned && (
               <div role="group" aria-label="Filter by section" className="flex flex-wrap gap-1.5">
@@ -756,6 +911,19 @@ function BankTab({
                   {filterIntents.map((i) => (
                     <option key={i.key} value={i.key}>
                       {i.name} ({byPaper.filter((q) => (q.intents ?? []).includes(i.key)).length})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {filterTerms.length > 0 && (
+              <label className="flex items-center gap-2 text-sm font-semibold text-[#41506b]">
+                Command term
+                <select value={term} onChange={(e) => setTerm(e.target.value)} className="rounded-lg border border-[#cbd5e3] bg-white px-2 py-1 font-normal text-[#0b1530]">
+                  <option value="all">Every term</option>
+                  {filterTerms.map((t) => (
+                    <option key={t} value={t}>
+                      {t} ({withTerm(t).length})
                     </option>
                   ))}
                 </select>
@@ -797,7 +965,7 @@ function BankTab({
                       {extra && <Sparkles aria-hidden className="size-3.5" />}
                       {info ? info.name : "All levels"}
                     </span>
-                    <span className={`font-mono text-xs ${on ? "text-white/80" : "text-[#5d6b85]"}`}>{count}</span>
+                    <span className={`shrink-0 whitespace-nowrap font-mono text-xs ${on ? "text-white/80" : "text-[#5d6b85]"}`}>{count}</span>
                   </span>
                   <span className={`text-xs ${on ? "text-white/80" : extra ? "text-[#7a5a00]" : "text-[#5d6b85]"}`}>{info ? info.band : labels.levelRange}</span>
                 </button>
@@ -878,6 +1046,9 @@ function BankTab({
                     {q.criteria.map((k) => (
                       <CriterionChip key={k} k={k} />
                     ))}
+                    <span className="ml-auto">
+                      <SaveButton place={{ kind: "question", ref: q.id, title: current?.title ?? "Question", detail: "Question bank" }} noun="question" />
+                    </span>
                   </span>
                 }
                 reportSlug={slug}
@@ -1108,13 +1279,16 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
         </div>
       ) : (
         <div className="grid gap-3 xl:grid-cols-2">
-          {dash.skills.map((k) => (
+          {/* Skills with no questions in this course or tier are hidden, not shown as "Coming soon". */}
+          {dash.skills
+            .filter((k) => k.subs.some((s) => s.leaves.some((l) => l.total)))
+            .map((k) => (
             <Panel key={k.slug} className="p-4">
               <p className="mb-2 font-bold text-[#0b1530]">{k.title}</p>
-              {k.subs.map((s) => (
+              {k.subs.filter((s) => s.leaves.some((l) => l.total)).map((s) => (
                 <div key={s.slug} className="mb-2">
                   <p className="px-2 text-xs font-semibold uppercase tracking-wide text-[#5d6b85]">{s.title}</p>
-                  {s.leaves.map((l) => (
+                  {s.leaves.filter((l) => l.total).map((l) => (
                     <label key={l.path} className={`flex items-center gap-3 rounded-lg px-2 py-1 ${l.total ? "cursor-pointer hover:bg-[#f4f8fe]" : "opacity-60"}`}>
                       <input type="checkbox" disabled={!l.total} checked={skills.has(l.path)} onChange={() => toggleSkill(l.path)} className="size-3.5 accent-[#0f2350]" />
                       <span className="min-w-0 flex-1 text-sm text-[#0b1530]">{l.title}</span>
@@ -1191,8 +1365,17 @@ function Paper3Tab({
 function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: string; labels: CourseLabels }) {
   // DP: 25 sets of two or three papers each. One card per set, a row per paper; the filter keeps the sets that have that paper.
   const [onPaper, setOnPaper] = useState<"all" | PaperKey>("all");
-  const mocks = dash.mocks.filter((m) => onPaper === "all" || m.paper === onPaper);
+  // MYP: full papers, one-criterion papers, one-year papers, Level up.
+  const [mockKind, setMockKind] = useState<string>("all");
+  const kinds = labels.dp ? [] : mockKinds(dash.mocks);
+  const onThisPaper = dash.mocks.filter((m) => (onPaper === "all" || m.paper === onPaper) && (mockKind === "all" || mockKindOf(m) === mockKind));
+  // Extended / HL holders also sit every Standard / SL paper: those come last, in their own group.
+  const mocks = onThisPaper.filter((m) => !m.lower);
+  const lower = onThisPaper.filter((m) => m.lower);
   const sets = labels.dp ? mockSets(mocks) : [];
+  const lowerSets = labels.dp ? mockSets(lower) : [];
+  const std = labels.tiers.standard;
+  const ext = labels.tiers.extended;
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -1200,6 +1383,7 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
         <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Sit it like the real thing</h2>
         <p className="max-w-2xl text-[#41506b]">{labels.mocksIntro}</p>
       </div>
+      <PracticeMaker dash={dash} examPath={examPath} labels={labels} />
       {dash.mocks.length === 0 && (
         <p role="status" className="max-w-2xl rounded-2xl bg-white p-5 text-[#41506b] ring-1 ring-[#e3eaf3]">
           Mock exams are coming soon. They are included in your course at no extra cost and will appear here as soon as they are ready.
@@ -1216,6 +1400,22 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
               className={`rounded-full px-3 py-1 text-sm font-semibold ${onPaper === k ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
             >
               {k === "all" ? "All papers" : `Paper ${k.slice(1)}`}
+            </button>
+          ))}
+        </div>
+      )}
+      {kinds.length > 1 && (
+        <div role="group" aria-label="Filter mock papers" className="flex flex-wrap gap-1.5">
+          {[{ key: "all", name: "All papers", count: dash.mocks.length }, ...kinds].map((k) => (
+            <button
+              key={k.key}
+              type="button"
+              aria-pressed={mockKind === k.key}
+              onClick={() => setMockKind(k.key)}
+              className={`rounded-full px-3 py-1 text-sm font-semibold ${mockKind === k.key ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+            >
+              {k.name}
+              <span className={`ml-1.5 font-mono text-[11px] ${mockKind === k.key ? "text-white/75" : "text-[#7a88a3]"}`}>{k.count}</span>
             </button>
           ))}
         </div>
@@ -1241,8 +1441,53 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
           )}
         </section>
       )}
+      {lower.length > 0 && (
+        <section aria-labelledby="lower-mocks" className="mt-4 flex flex-col gap-4 rounded-2xl border border-[#e3eaf3] bg-[#f8fafd] p-5 sm:p-6">
+          <div>
+            <Eyebrow>{`Included with ${ext}`}</Eyebrow>
+            <h2 id="lower-mocks" className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">
+              {`${std} papers: extra practice`}
+            </h2>
+            <p className="max-w-2xl text-[#41506b]">
+              {`Your ${ext} course includes every ${std} paper. They cover ${std} topics only${labels.dp ? " and are shorter than the HL papers" : ""}: good for warm-ups and for revising the part of the course ${std} and ${ext} share. Your ${ext} papers above stay your real exam practice.`}
+            </p>
+          </div>
+          {labels.dp ? (
+            <>
+              <MockSetGrid sets={lowerSets.filter((s) => !s.elite)} examPath={examPath} course={dash.course} allYears={labels.allYears} />
+              {lowerSets.some((s) => s.elite) && <MockSetGrid sets={lowerSets.filter((s) => s.elite)} examPath={examPath} course={dash.course} allYears={labels.allYears} elite />}
+            </>
+          ) : (
+            <>
+              <MockGrid mocks={lower.filter((m) => !m.elite)} examPath={examPath} allYears={labels.allYears} />
+              {lower.some((m) => m.elite) && <MockGrid mocks={lower.filter((m) => m.elite)} examPath={examPath} allYears={labels.allYears} elite />}
+            </>
+          )}
+        </section>
+      )}
     </div>
   );
+}
+
+const MOCK_KINDS = [
+  { key: "full", name: "Full papers" },
+  { key: "criterion", name: "One or two criteria" },
+  { key: "year", name: "End-of-year tests" },
+  { key: "short", name: "Short papers" },
+  { key: "elite", name: "Level up" },
+] as const;
+
+/** What sort of MYP paper a mock is: from its flags, its title ("Criterion B and D…"), then its length. */
+function mockKindOf(m: Dashboard["mocks"][number]): string {
+  if (m.elite) return "elite";
+  if (/\bcriteri(?:on|a)\b/i.test(m.title) || /criterion/.test(m.key)) return "criterion";
+  // Full papers are tagged with a year too (MYP 5), so length decides first.
+  if (m.minutes >= 100) return "full";
+  return m.year !== null ? "year" : "short";
+}
+
+function mockKinds(mocks: Dashboard["mocks"]) {
+  return MOCK_KINDS.map((k) => ({ ...k, count: mocks.filter((m) => mockKindOf(m) === k.key).length })).filter((k) => k.count > 0);
 }
 
 /** A mock's best score so far, as a share of its marks; null before the first sitting. */
