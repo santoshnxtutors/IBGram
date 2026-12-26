@@ -86,6 +86,7 @@ const REMIND: { key: Exclude<RemindChoice, object>; label: string; about?: strin
 export function SaveButton({ place, noun }: { place: Place; noun: "question" | "topic" }) {
   const list = useContext(Context);
   const [open, setOpen] = useState(false);
+  const [toRight, setToRight] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const box = useRef<HTMLSpanElement | null>(null);
@@ -131,14 +132,18 @@ export function SaveButton({ place, noun }: { place: Place; noun: "question" | "
         type="button"
         aria-expanded={open}
         aria-label={item ? `Saved ${noun}: ${planWords(item, list.now)}. Change` : `Save this ${noun} or set a reminder`}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          // The menu is 256px wide: near the left edge it opens to the right, so it stays on the screen.
+          setToRight((box.current?.getBoundingClientRect().right ?? 0) < 270);
+          setOpen((o) => !o);
+        }}
         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${item ? "bg-[#e8f5f3] text-[#0b5e54]" : "bg-white text-[#41506b] ring-1 ring-[#cbd5e3] hover:bg-[#f4f8fe]"}`}
       >
         {item ? <BookmarkCheck aria-hidden className="size-3.5" /> : <Bookmark aria-hidden className="size-3.5" />}
         {item ? planWords(item, list.now) : "Save"}
       </button>
       {open && (
-        <span role="group" aria-label={`Remind me about this ${noun}`} className="absolute right-0 top-full z-30 mt-1.5 flex w-64 flex-col gap-0.5 rounded-xl border border-[#e3eaf3] bg-white p-2 text-left shadow-[0_18px_40px_-18px_rgba(11,21,48,.5)]">
+        <span role="group" aria-label={`Remind me about this ${noun}`} className={`absolute ${toRight ? "left-0" : "right-0"} top-full z-30 mt-1.5 flex w-64 flex-col gap-0.5 rounded-xl border border-[#e3eaf3] bg-white p-2 text-left shadow-[0_18px_40px_-18px_rgba(11,21,48,.5)]`}>
           <span className="px-2 pb-1 text-xs font-semibold text-[#5d6b85]">Remind me later</span>
           {REMIND.map((r) => (
             <button key={r.key} type="button" disabled={busy} onClick={() => save(r.key)} className="rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-[#0b1530] hover:bg-[#f4f8fe] disabled:opacity-60">

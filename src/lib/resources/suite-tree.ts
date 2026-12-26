@@ -102,7 +102,7 @@ export function readSuite(content: unknown): SuiteContent {
       title: str(m.title)!,
       year: year(m.year),
       minutes: Number.isInteger(m.minutes) && (m.minutes as number) > 0 && (m.minutes as number) <= 240 ? (m.minutes as number) : 120,
-      summary: str(m.summary, 300) ?? "",
+      summary: str(m.summary, 400) ?? "",
       tier: m.tier === "standard" || m.tier === "extended" ? m.tier : null,
       elite: m.elite === true,
     }));

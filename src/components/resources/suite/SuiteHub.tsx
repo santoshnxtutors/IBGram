@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   BookOpenCheck,
@@ -117,6 +117,11 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
   // Paper 3 is HL only: the studio shows for a DP holder of the HL (extended) tier.
   const studio = labels.dp && dash.extended;
   const tabs = studio ? TABS_HL : TABS;
+  // On a narrow screen the tab bar scrolls sideways: keep the open tab in view.
+  const tabBar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    tabBar.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [tab]);
   // Focus: only the course is left on screen (no site menu, no page header). Esc leaves it.
   const [focus, setFocus] = useState(false);
   useEffect(() => {
@@ -171,8 +176,8 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
   return (
     <SubjectProvider value={dash.subject}>
     <div className="flex flex-col gap-5">
-      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 rounded-2xl border border-[#e3eaf3] bg-white/95 p-1.5 shadow-[0_6px_20px_-16px_rgba(11,21,48,.45)] backdrop-blur">
-        <nav aria-label={`${title} sections`} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-1 min-[2100px]:gap-2 rounded-2xl border border-[#e3eaf3] bg-white/95 p-1.5 shadow-[0_6px_20px_-16px_rgba(11,21,48,.45)] backdrop-blur">
+        <nav ref={tabBar} aria-label={`${title} sections`} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tabs.map(({ key, label, icon: Icon }) => {
             const on = tab === key;
             return (
@@ -181,11 +186,11 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
                 type="button"
                 onClick={() => setTab(key)}
                 aria-current={on ? "page" : undefined}
-                className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${on ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${on ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
               >
-                <Icon aria-hidden className={`size-4 ${on ? "text-[#f6b26b]" : "text-[#7a88a3]"}`} />
+                <Icon aria-hidden className={`hidden size-4 min-[2100px]:block ${on ? "text-[#f6b26b]" : "text-[#7a88a3]"}`} />
                 <span className="whitespace-nowrap">{label}</span>
-                {counts[key] && <span className={`hidden rounded-md px-1.5 font-mono ${key === "list" ? "inline" : "2xl:inline"} text-[11px] ${on ? "bg-white/15 text-white" : "bg-[#eef2f8] text-[#5d6b85]"}`}>{counts[key]}</span>}
+                {counts[key] && <span className={`hidden rounded-md px-1.5 font-mono ${key === "list" ? "inline" : "min-[2100px]:inline"} text-[11px] ${on ? "bg-white/15 text-white" : "bg-[#eef2f8] text-[#5d6b85]"}`}>{counts[key]}</span>}
               </button>
             );
           })}
@@ -195,29 +200,30 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
           onClick={() => setFocus((f) => !f)}
           aria-pressed={focus}
           title={focus ? "Leave focus (Esc)" : "Focus: hide the menus, keep only the course"}
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${focus ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${focus ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           {focus ? <Minimize2 aria-hidden className="size-4" /> : <Maximize2 aria-hidden className="size-4 text-[#7a88a3]" />}
-          <span className="whitespace-nowrap">{focus ? "Exit focus" : "Focus"}</span>
+          <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">{focus ? "Exit focus" : "Focus"}</span>
         </button>
         <button
           type="button"
           onClick={() => setCalc((c) => !c)}
           aria-pressed={calc}
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${calc ? "bg-[#fff3e6] text-[#b25a05] ring-1 ring-[#f6b26b]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          title="Calculator"
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${calc ? "bg-[#fff3e6] text-[#b25a05] ring-1 ring-[#f6b26b]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           <Calculator aria-hidden className={`size-4 ${calc ? "text-[#dd7006]" : "text-[#7a88a3]"}`} />
-          <span className="whitespace-nowrap">Calculator</span>
+          <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">Calculator</span>
         </button>
         <button
           type="button"
           onClick={toggleGraph}
           aria-pressed={graph}
           title="Graph (Alt+G)"
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${graph ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${graph ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           <LineChart aria-hidden className={`size-4 ${graph ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
-          <span className="whitespace-nowrap">Graph</span>
+          <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">Graph</span>
         </button>
         {!profileFor(dash.subject).science && (
         <button
@@ -225,10 +231,10 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
           onClick={toggleFormulae}
           aria-pressed={formulae}
           title="Formula booklet (Alt+B)"
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${formulae ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${formulae ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           <Sigma aria-hidden className={`size-4 ${formulae ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
-          <span className="whitespace-nowrap">Formulae</span>
+          <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">Formulae</span>
         </button>
         )}
         {science && (
@@ -237,14 +243,14 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
             onClick={toggleTable}
             aria-pressed={table}
             title="Periodic table (Alt+P)"
-            className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${table ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+            className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${table ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
           >
             <Atom aria-hidden className={`size-4 ${table ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
-            <span className="whitespace-nowrap">Periodic table</span>
+            <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">Periodic table</span>
           </button>
         )}
-        <Link href={`/tutors/?subject=${profileFor(dash.subject).tutorSubject}&programme=${labels.tutorProgramme}`} className="hidden shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#1c47a8] hover:bg-[#f0f4fa] xl:inline-flex">
-          <GraduationCap aria-hidden className="size-4" /> <span className="hidden 2xl:inline">Stuck?</span> Ask a tutor
+        <Link href={`/tutors/?subject=${profileFor(dash.subject).tutorSubject}&programme=${labels.tutorProgramme}`} className="hidden shrink-0 items-center gap-1.5 rounded-xl px-2 py-2 text-sm font-semibold text-[#1c47a8] hover:bg-[#f0f4fa] xl:inline-flex">
+          <GraduationCap aria-hidden className="size-4" /> <span className="hidden min-[2100px]:inline">Stuck?</span> Ask a tutor
         </Link>
       </div>
 
@@ -959,7 +965,7 @@ function BankTab({
                       {extra && <Sparkles aria-hidden className="size-3.5" />}
                       {info ? info.name : "All levels"}
                     </span>
-                    <span className={`font-mono text-xs ${on ? "text-white/80" : "text-[#5d6b85]"}`}>{count}</span>
+                    <span className={`shrink-0 whitespace-nowrap font-mono text-xs ${on ? "text-white/80" : "text-[#5d6b85]"}`}>{count}</span>
                   </span>
                   <span className={`text-xs ${on ? "text-white/80" : extra ? "text-[#7a5a00]" : "text-[#5d6b85]"}`}>{info ? info.band : labels.levelRange}</span>
                 </button>

@@ -29,6 +29,12 @@ describe("suite tree", () => {
     expect(suite.mocks[1].year).toBeNull();
   });
 
+  it("keeps a mock description of up to 400 characters", () => {
+    const of = (summary: string) => readSuite({ ...raw, mocks: [{ key: "mock-1", title: "Mock 1", summary }] }).mocks[0].summary;
+    expect(of("a".repeat(372))).toHaveLength(372);
+    expect(of("a".repeat(400))).toHaveLength(400);
+  });
+
   it("finds topics and skills by path", () => {
     expect(findTopic(suite, "algebra/quadratics")?.topic.year).toBe(5);
     expect(findTopic(suite, "algebra/nope")).toBeNull();
