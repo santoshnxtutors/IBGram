@@ -5,7 +5,7 @@ import type { PriceView } from "@/lib/resources/money";
 import { accessSpan, choiceName } from "@/lib/resources/offer";
 import type { CatalogueItem } from "@/lib/resources/types";
 
-import { PriceTag } from "./Catalogue";
+import { PriceTag } from "./PriceTag";
 
 /**
  * The ways to take one course, on each of its pages: DP Maths as Full course

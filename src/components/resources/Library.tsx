@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Atom, BookOpen, BookOpenCheck, Bookmark, ChevronDown, Dna, FlaskConical, Layers3, Sigma, Timer, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Bookmark, ChevronDown, Layers3, Timer, type LucideIcon } from "lucide-react";
 
 import { MetricRail, Timestamp, studentButton, type Metric } from "@/components/student";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import type { StudyTotals } from "@/lib/resources/library-shape";
 import { kindLabelOf, type CatalogueItem } from "@/lib/resources/types";
 
 import { EndsSoon, OwnedCover, bandLine, shortTitle, until } from "./Cover";
+import { SubjectMark } from "./SubjectMark";
 
 /**
  * My Resources, for a student who owns something: the course they were in with
@@ -17,28 +18,6 @@ import { EndsSoon, OwnedCover, bandLine, shortTitle, until } from "./Cover";
 
 const n = (value: number) => value.toLocaleString("en");
 const courseHref = (slug: string, tab?: string) => `/student/resources/${slug}/${tab ? `?tab=${tab}` : ""}`;
-
-/** Each subject keeps one mark and one colour wherever its course appears. Every ink is 5:1 or better on its tint. */
-const SUBJECTS: Record<string, { icon: LucideIcon; ink: string; tint: string }> = {
-  Mathematics: { icon: Sigma, ink: "#1c47a8", tint: "#eaf1ff" },
-  Biology: { icon: Dna, ink: "#14683a", tint: "#e6f6ec" },
-  Chemistry: { icon: FlaskConical, ink: "#74389c", tint: "#f5ecfb" },
-  Physics: { icon: Atom, ink: "#0b6173", tint: "#e2f4f7" },
-};
-const OTHER_SUBJECT = { icon: BookOpen, ink: "#1c47a8", tint: "#eaf1ff" };
-
-export function SubjectMark({ item, large = false }: { item: CatalogueItem; large?: boolean }) {
-  const { icon: Icon, ink, tint } = SUBJECTS[item.subject ?? ""] ?? OTHER_SUBJECT;
-  return (
-    <span
-      aria-hidden
-      className={cn("grid shrink-0 place-items-center rounded-[var(--ac-radius-sm)]", large ? "size-13" : "size-11")}
-      style={{ background: tint, color: ink }}
-    >
-      <Icon className={large ? "size-6" : "size-5"} />
-    </span>
-  );
-}
 
 /** "142 of 6,614 questions tried", or what is waiting when nothing has been tried yet. */
 function progressLine({ tried, total }: CourseProgress): string {

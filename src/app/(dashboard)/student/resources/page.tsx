@@ -4,7 +4,7 @@ import { ArrowRight, FolderOpen, Library as LibraryIcon } from "lucide-react";
 
 import "@/components/resources/resources.css";
 import { EmptyInvite, NotMigrated, PageTitle, Section, Timestamp, TrackMeter, studentButton } from "@/components/student";
-import { PriceTag } from "@/components/resources/Catalogue";
+import { PriceTag } from "@/components/resources/PriceTag";
 import { EndsSoon, MarkCircle, OwnedCover, ShelfCover, bandLine, paperFacts, shortTitle } from "@/components/resources/Cover";
 import { ContinueCourse, CourseCard, RepeatsList, StudyFigures } from "@/components/resources/Library";
 import { getServerUser } from "@/lib/auth/server";

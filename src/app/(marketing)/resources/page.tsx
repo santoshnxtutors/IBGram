@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, Minus } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Minus } from "lucide-react";
 
 import "katex/dist/katex.min.css";
 import "@/components/resources/resources.css";
 
 import { JsonLd } from "@/components/seo-city/JsonLd";
-import { toCard } from "@/components/resources/Booklet";
-import { Catalogue } from "@/components/resources/Catalogue";
 import { MarkerDemo } from "@/components/resources/MarkerDemo";
 import { ResourceFaq } from "@/components/resources/Faq";
-import { listCatalogue } from "@/lib/resources/catalogue";
+import { PriceTag } from "@/components/resources/PriceTag";
+import { Storefront } from "@/components/resources/Storefront";
+import { courseCounts, listCatalogue } from "@/lib/resources/catalogue";
 import type { PriceView } from "@/lib/resources/money";
-import { accessSpan, onSale, shelfOf } from "@/lib/resources/offer";
+import { accessLine, onSale, shelfOf } from "@/lib/resources/offer";
 import { offeredPricesFor, payableCurrencies } from "@/lib/resources/pricing";
 import { renderRich } from "@/lib/resources/rich";
+import { dpCourses, mypOffers } from "@/lib/resources/storefront";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import { resolvePageTitle } from "@/lib/seo/page-title";
 import { absoluteUrl } from "@/lib/seo/slug-utils";
@@ -23,8 +24,9 @@ import { absoluteUrl } from "@/lib/seo/slug-utils";
  * https://www.ibgram.com/resources/ — the Resources hub.
  *
  * One page that has to do three jobs: rank for the practice-material searches
- * students and parents make worldwide, show the whole shelf, and let a visitor
- * feel the product before paying (the live marker in the hero marks the
+ * students and parents make worldwide, lead a family to the one course that fits
+ * (`Storefront`, rules in `lib/resources/storefront.ts`), and let a visitor feel
+ * the product before paying (the live marker in the hero marks the
  * homepage's public example exactly the way paid questions are marked).
  *
  * Everything paid stays off this page: it reads the catalogue (titles,
@@ -81,7 +83,7 @@ export const metadata: Metadata = {
 const FAQS: { q: string; a: string }[] = [
   {
     q: "Are these IB or IGCSE past papers?",
-    a: "No. Every paper and question here is original, written by IBGram tutors in the style of the real exam: the same structure, timing, command terms and mark allocations. Past papers are sold or published by the IB and Cambridge themselves; use them too. Original mocks matter because you have not seen them before, so your score tells you something.",
+    a: "No. Every paper and question here is original, written in the style of the real exam: the same structure, timing, command terms and mark allocations. Past papers are sold or published by the IB and Cambridge themselves; use them too. Original mocks matter because you have not seen them before, so your score tells you something.",
   },
   {
     q: "How does the auto-marking work?",
@@ -122,47 +124,27 @@ const FAQS: { q: string; a: string }[] = [
 ];
 
 export default async function ResourcesHubPage() {
-  const items = await listCatalogue();
-  // Each DP course once, MYP both-year courses in front, single years behind "Other options".
+  const [items, counts] = await Promise.all([listCatalogue(), courseCounts()]);
   const { main, other } = shelfOf(items);
   const shelf = [...main, ...other];
-  // The Family Pass replaced the All-Access Pass, which is no longer sold.
   const pass = items.find((item) => item.details.family && onSale(item)) ?? null;
   const [prices, payable] = await Promise.all([
     offeredPricesFor(items).catch((): Record<string, Record<string, PriceView>> => ({})),
     payableCurrencies().catch(() => ["INR", "USD"]),
   ]);
   const questions = shelf.reduce((sum, item) => sum + item.questionCount, 0);
-  const passPrices = pass ? Object.values(prices[pass.slug] ?? {}) : [];
 
-  const shelfItems = main.map(toCard);
-  // The Family Pass lists the courses it opens, as the shelf names them.
-  const passCovers = pass ? main.filter((item) => item.kind !== "bundle" && (pass.details.includes ?? []).includes(item.slug)) : [];
-
-  const byProgramme = (test: (p: string) => boolean) => shelf.filter((item) => test(item.programme));
-  const programmes = [
-    {
-      name: "IB Diploma",
-      blurb:
-        "Full two-year courses in Maths AA and AI, at SL and HL: a question bank on every syllabus statement, practice ladders, and timed mock papers in the exact shape of the real ones, with Paper 3 for HL. Results by topic show whether calculus or trigonometry is costing you the 7.",
-      items: byProgramme((p) => p.includes("IB") && !p.includes("MYP")),
-      more: { href: "/courses/ib/mathematics/", label: "IB Mathematics tutoring" },
-    },
-    {
-      name: "IB MYP",
-      blurb:
-        "Practice built on the four MYP criteria, in maths and the sciences. Every question part is tagged A, B, C or D, so after each sitting you see a level per criterion, aligned to the MYP bands, and the rung or angle to practise next. Ideal before the on-screen eAssessment in MYP 5.",
-      items: byProgramme((p) => p.includes("MYP")),
-      more: { href: "/programmes/myp/", label: "About the MYP" },
-    },
-    {
-      name: "Cambridge IGCSE",
-      blurb:
-        "There is no IGCSE course on the shelf at the moment. From 2025, IGCSE Mathematics 0580 Paper 2 (Extended) is non-calculator, 2 hours and 100 marks, so non-calculator fluency is worth practising on its own; an IGCSE tutor can set and mark that work with you.",
-      items: byProgramme((p) => p.includes("IGCSE")),
-      more: { href: "/courses/igcse/mathematics/", label: "IGCSE Maths tutoring" },
-    },
-  ];
+  const dp = dpCourses(items, counts);
+  const myp = mypOffers(items, counts);
+  // Anything the two programmes do not cover (a new kind of product) still gets its link.
+  const placed = new Set([...dp.flatMap((course) => course.offers), ...myp].map((offer) => offer.slug));
+  const extra = shelf.filter((item) => !placed.has(item.slug) && item !== pass && onSale(item));
+  const facts = [
+    questions > 0 ? [questions.toLocaleString("en"), "original questions"] : null,
+    ["Instant", "marking on your answers"],
+    ["One", "payment, no renewal"],
+    [String(payable.length), "currencies to pay in"],
+  ].filter((fact) => fact !== null);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -203,14 +185,10 @@ export default async function ResourcesHubPage() {
       <JsonLd data={jsonLd} />
 
       {/* ── Hero ─────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden border-b border-border bg-card">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,var(--ac-line)_1px,transparent_1px)] bg-[size:calc(100%/12)_100%] opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]"
-        />
-        <div className="no-accent-cycle mk-container relative grid gap-10 py-12 md:py-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-14 lg:py-20">
+      <section className="border-b border-border bg-card">
+        <div className="no-accent-cycle mk-container grid gap-10 py-10 md:py-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-14">
           <div className="min-w-0">
-            <nav aria-label="Breadcrumb" className="font-mono text-[11px] font-semibold text-muted-foreground">
+            <nav aria-label="Breadcrumb" className="text-[13px] font-semibold text-muted-foreground">
               <Link href="/" className="hover:text-primary">
                 Home
               </Link>
@@ -221,44 +199,39 @@ export default async function ResourcesHubPage() {
                 Resources
               </span>
             </nav>
-            <p className="mt-5 font-mono text-[12px] font-semibold uppercase tracking-[0.16em] text-primary">
-              IBGram Resources · MYP · IB Diploma · IGCSE
-            </p>
-            <h1 className="mt-3 text-[clamp(2.4rem,1.3rem+4.2vw,4.4rem)] font-extrabold leading-[0.98] tracking-[-0.045em] text-foreground text-balance">
+            <h1 className="mt-5 text-[clamp(2.3rem,1.3rem+3.6vw,4rem)] font-extrabold leading-[1] tracking-[-0.04em] text-foreground text-balance">
               IB DP and MYP practice that marks itself
             </h1>
-            <p className="mt-5 max-w-2xl text-[1.08rem] leading-relaxed text-muted-foreground text-pretty">
-              Full IB DP Maths and MYP courses with original question banks, practice ladders and timed mock exams,
-              written by the tutors who teach these courses. Type your answers, get marked the moment you
-              finish, and see exactly which mark-scheme lines you earned.
+            <p className="mt-5 max-w-xl text-[1.08rem] leading-relaxed text-muted-foreground text-pretty">
+              Question banks and timed mock exams for one course at a time. Type your answer, get it marked at once, and
+              see which marks you earned and which you lost.
             </p>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <a
-                href="#shelf"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-secondary px-6 text-[15px] font-extrabold text-secondary-foreground transition-[filter] hover:brightness-105"
-              >
-                Browse the resources <ArrowRight aria-hidden className="size-4" />
-              </a>
-              {pass && (
-                <Link
-                  href={`/resources/${pass.slug}/`}
-                  className="inline-flex h-12 items-center justify-center rounded-xl border border-border bg-background px-6 text-[15px] font-bold text-foreground transition-colors hover:border-primary/50"
-                >
-                  Family Pass: two children
-                </Link>
-              )}
-            </div>
-            <dl className="no-accent-cycle mt-9 grid max-w-2xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-4">
+            <p className="mt-8 text-[15px] font-bold text-foreground">What are you studying?</p>
+            <div className="mt-3 grid max-w-xl gap-3 sm:grid-cols-2">
               {[
-                [String(shelf.length), "resources"],
-                [String(questions), "questions"],
-                [`${payable.length}`, "currencies"],
-                ["1", "payment, no renewal"],
-              ].map(([value, label]) => (
-                <div key={label} className="bg-card px-4 py-3">
-                  <dt className="sr-only">{label}</dt>
-                  <dd className="font-mono text-2xl font-bold tabular-nums tracking-tight text-foreground">{value}</dd>
-                  <dd className="text-[12px] font-semibold text-muted-foreground">{label}</dd>
+                { href: "#ib-diploma", name: "IB Diploma Maths", line: "AA or AI, SL and HL", on: dp.length > 0 },
+                { href: "#myp", name: "MYP 4 and 5", line: "Maths and the sciences", on: myp.length > 0 },
+              ]
+                .filter((way) => way.on)
+                .map((way) => (
+                  <a
+                    key={way.href}
+                    href={way.href}
+                    className="group flex items-center justify-between gap-3 rounded-xl bg-secondary px-5 py-3.5 text-secondary-foreground transition-[filter] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <span>
+                      <span className="block text-[16px] font-extrabold leading-snug">{way.name}</span>
+                      <span className="block text-[13px] font-semibold">{way.line}</span>
+                    </span>
+                    <ArrowRight aria-hidden className="size-5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  </a>
+                ))}
+            </div>
+            <dl className="mt-9 flex max-w-2xl flex-wrap gap-x-9 gap-y-4">
+              {facts.map(([value, label]) => (
+                <div key={label} className="flex flex-col-reverse">
+                  <dt className="text-[13px] font-medium text-muted-foreground">{label}</dt>
+                  <dd className="text-[1.35rem] font-extrabold tabular-nums tracking-[-0.02em] text-foreground">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -270,66 +243,72 @@ export default async function ResourcesHubPage() {
       </section>
 
       {/* ── The shelf ────────────────────────────────────────── */}
-      <section id="shelf" aria-labelledby="shelf-heading" className="scroll-mt-24 py-14 md:py-20">
+      <div id="shelf" className="mk-container scroll-mt-20 py-14 md:py-20">
+        {shelf.length > 0 ? (
+          <Storefront dp={dp} myp={myp} family={pass ? { slug: pass.slug, summary: pass.summary } : null} prices={prices} />
+        ) : (
+          <p className="rounded-2xl border border-dashed border-border bg-card px-6 py-10 text-center text-[15px] font-semibold text-muted-foreground">
+            The courses are not loading right now. Check back in a few minutes.
+          </p>
+        )}
+        {extra.length > 0 ? (
+          <section aria-labelledby="more-heading" className="mt-14">
+            <h2 id="more-heading" className="text-xl font-extrabold tracking-[-0.02em] text-foreground">
+              Also available
+            </h2>
+            <ul className="mt-4 divide-y divide-border overflow-hidden rounded-[1.25rem] border border-border bg-card">
+              {extra.map((item) => (
+                <li key={item.slug}>
+                  <Link href={`/resources/${item.slug}/`} className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-accent/60 sm:px-6">
+                    <span className="min-w-0">
+                      <span className="block text-[15px] font-bold text-foreground">{item.title}</span>
+                      <span className="mt-0.5 block text-[13px] font-medium text-muted-foreground">{accessLine(item)}</span>
+                    </span>
+                    <PriceTag prices={prices[item.slug] ?? {}} usd="below" className="shrink-0 text-right text-[16px] font-extrabold tabular-nums text-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+
+      {/* ── What a buyer needs to know before paying ─────────── */}
+      <section aria-labelledby="terms-heading" className="border-t border-border py-12 md:py-16">
         <div className="mk-container">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.16em] text-primary">The shelf</p>
-              <h2 id="shelf-heading" className="mt-2 text-[clamp(1.9rem,1.2rem+2vw,2.9rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-foreground">
-                One of each, done properly
-              </h2>
-            </div>
-            <p className="max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-              Full DP Maths and MYP courses, each with its question bank, practice and mock exams. Each opens the
-              moment you pay and is yours for the period shown on it. For two children, the Family Pass opens every course.
-            </p>
-          </div>
-          <div className="mt-8">
-            {shelfItems.length > 0 ? (
-              <Catalogue
-                items={shelfItems}
-                others={other.map(toCard)}
-                pass={pass ? toCard(pass) : null}
-                passItems={passCovers.map(toCard)}
-                passAccess={pass ? accessSpan(pass) : undefined}
-                prices={prices}
-              />
-            ) : (
-              <p className="rounded-2xl border border-dashed border-border bg-card px-6 py-10 text-center text-[15px] font-semibold text-muted-foreground">
-                The shelf is being restocked. Check back in a few minutes.
-              </p>
-            )}
-          </div>
+          <h2 id="terms-heading" className="text-[1.4rem] font-extrabold tracking-[-0.025em] text-foreground sm:text-[1.6rem]">
+            Before you pay
+          </h2>
+          <dl className="mt-6 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["You pay once", "Nothing renews and there is nothing to cancel. Access lasts for the time shown on each course."],
+              ["The price you see is the price", "Prices are set in US dollars and shown in your currency. The amount on the page is the amount charged."],
+              ["It opens straight away", "The course is in your account as soon as the payment is confirmed, on your phone, tablet or laptop."],
+              ["The questions are original", "They follow the style of the real exam. IBGram is not affiliated with or endorsed by the IB."],
+            ].map(([title, text]) => (
+              <div key={title}>
+                <dt className="text-[16px] font-bold text-foreground">{title}</dt>
+                <dd className="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">{text}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
       {/* ── How it works ─────────────────────────────────────── */}
       <section aria-labelledby="how-heading" className="border-y border-border bg-card py-14 md:py-20">
         <div className="mk-container">
-          <h2 id="how-heading" className="max-w-3xl text-[clamp(1.9rem,1.2rem+2vw,2.9rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-foreground">
+          <h2 id="how-heading" className="max-w-3xl text-[clamp(1.75rem,1.2rem+1.7vw,2.6rem)] font-extrabold leading-[1.08] tracking-[-0.035em] text-foreground text-balance">
             Sit it. Get marked. Fix the gaps.
           </h2>
-          <ol className="no-accent-cycle mt-10 grid gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-3">
+          <ol className="mt-8 grid gap-x-10 gap-y-7 md:grid-cols-3">
             {[
-              {
-                n: "01",
-                t: "Sit it like the real exam",
-                d: "A visible timer, one question at a time or the whole paper, flag-and-return before you submit. Calculator rules on the start screen.",
-              },
-              {
-                n: "02",
-                t: "Marked the moment you finish",
-                d: "Final answers are marked by the server against the answer key. Working and “show that” parts reveal the scheme line by line: M1, A1, R1. Tick what you earned.",
-              },
-              {
-                n: "03",
-                t: "See exactly where marks went",
-                d: "Results by topic, or by MYP criterion A–D, with your weakest first. Worked solutions for every part, then sit it again or book a tutor for that one topic.",
-              },
+              { t: "1. Sit it like the real exam", d: "A timer on screen, the whole paper or one question at a time, and flags so you can come back before you submit." },
+              { t: "2. Marked when you finish", d: "Final answers are checked against the answer key. For working, you see the mark scheme line by line and tick what you earned." },
+              { t: "3. See where the marks went", d: "Results by topic, or by MYP criterion A to D, weakest first, with a worked solution for every part." },
             ].map((step) => (
-              <li key={step.n} className="bg-card p-6 md:p-8">
-                <span className="font-mono text-[2.4rem] font-bold leading-none tracking-[-0.04em] text-primary/25">{step.n}</span>
-                <h3 className="mt-4 text-lg font-extrabold tracking-[-0.015em] text-foreground">{step.t}</h3>
+              <li key={step.t}>
+                <h3 className="text-[17px] font-extrabold tracking-[-0.015em] text-foreground">{step.t}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{step.d}</p>
               </li>
             ))}
@@ -353,7 +332,7 @@ export default async function ResourcesHubPage() {
               </ul>
             </div>
             <figure className="rounded-[1.25rem] border border-border bg-background p-5 sm:p-6" aria-label="Example results screen">
-              <figcaption className="flex items-center justify-between font-mono text-[11px] font-semibold text-muted-foreground">
+              <figcaption className="flex items-center justify-between text-[12px] font-semibold text-muted-foreground">
                 <span>Example results · AA SL Paper 1</span>
                 <span>illustration</span>
               </figcaption>
@@ -389,41 +368,11 @@ export default async function ResourcesHubPage() {
         </div>
       </section>
 
-      {/* ── By programme ─────────────────────────────────────── */}
-      <section aria-labelledby="programmes-heading" className="py-14 md:py-20">
-        <div className="mk-container">
-          <h2 id="programmes-heading" className="max-w-3xl text-[clamp(1.9rem,1.2rem+2vw,2.9rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-foreground">
-            Practice for the exam you are actually sitting
-          </h2>
-          <div className="no-accent-cycle mt-10 grid gap-4 lg:grid-cols-3">
-            {programmes.map((group) => (
-              <article key={group.name} className="flex flex-col rounded-[1.25rem] border border-border bg-card p-6">
-                <h3 className="text-xl font-extrabold tracking-[-0.02em] text-foreground">{group.name}</h3>
-                <p className="mb-6 mt-3 text-[15px] leading-relaxed text-muted-foreground">{group.blurb}</p>
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-4">
-                  {group.items.length > 0 ? (
-                    <a href="#shelf" className="inline-flex items-center gap-1.5 text-[14px] font-bold text-foreground hover:underline">
-                      {group.items.length} {group.items.length === 1 ? "course" : "courses"} on the shelf
-                      <ArrowRight aria-hidden className="size-4" />
-                    </a>
-                  ) : (
-                    <span className="text-[14px] font-bold text-muted-foreground">No course on the shelf</span>
-                  )}
-                  <Link href={group.more.href} className="text-[13px] font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground">
-                    {group.more.label}
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ── Compared with free PDFs ──────────────────────────── */}
-      <section aria-labelledby="compare-heading" className="border-y border-border bg-card py-14 md:py-20">
+      <section aria-labelledby="compare-heading" className="py-14 md:py-20">
         <div className="no-accent-cycle mk-container grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-start">
           <div>
-            <h2 id="compare-heading" className="text-[clamp(1.9rem,1.2rem+2vw,2.9rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-foreground">
+            <h2 id="compare-heading" className="text-[clamp(1.75rem,1.2rem+1.7vw,2.6rem)] font-extrabold leading-[1.08] tracking-[-0.035em] text-foreground text-balance">
               Why not just download free PDFs?
             </h2>
             <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
@@ -431,9 +380,9 @@ export default async function ResourcesHubPage() {
               keep your best score. That is what you are paying for here.
             </p>
           </div>
-          <div className="overflow-x-auto rounded-2xl border border-border">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card">
             <table className="w-full min-w-[34rem] text-left text-[14px]">
-              <thead className="bg-background font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+              <thead className="bg-background text-[13px] text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-semibold">
                     What you get
@@ -452,9 +401,7 @@ export default async function ResourcesHubPage() {
                   ["Mark scheme you tick line by line", true, "Sometimes"],
                   ["Worked solution for every part", true, "Sometimes"],
                   ["Results by topic or MYP criterion", true, false],
-                  ["Timer and exam conditions on screen", true, false],
                   ["Best marks saved across attempts", true, false],
-                  ["A real tutor one click away", true, false],
                 ].map(([label, ours, theirs]) => (
                   <tr key={label as string}>
                     <th scope="row" className="px-4 py-3 font-semibold text-foreground">
@@ -483,81 +430,68 @@ export default async function ResourcesHubPage() {
         </div>
       </section>
 
-      {/* ── Global pricing ───────────────────────────────────── */}
-      <section aria-labelledby="global-heading" className="py-14 md:py-20">
-        <div className="no-accent-cycle mk-container grid gap-8 lg:grid-cols-2 lg:items-center">
-          <div>
-            <h2 id="global-heading" className="text-[clamp(1.9rem,1.2rem+2vw,2.9rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-foreground">
-              Priced in your currency, wherever you study
-            </h2>
-            <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-              IB and IGCSE students sit the same papers in Mumbai, Dubai, Riyadh, Singapore, Hong Kong, London and
-              New York. Prices are set in US dollars; pay in dollars, or pick your own currency (rupees with UPI) and the
-              price is converted at the day&rsquo;s rate, rounded, and the figure you see is the figure you are charged.
-            </p>
-          </div>
-          {passPrices.length > 0 && pass && (
-            <div className="rounded-[1.25rem] border border-border bg-card p-5 sm:p-6">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                The Family Pass, today
-              </p>
-              <ul className="no-accent-cycle mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {passPrices.slice(0, 9).map((price) => (
-                  <li key={price.currency} className="rounded-xl border border-border bg-background px-3 py-2.5">
-                    <span className="block font-mono text-[11px] font-semibold text-muted-foreground">{price.currency}</span>
-                    <span className="block text-lg font-extrabold tabular-nums tracking-[-0.02em] text-foreground">{price.label}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-4 text-[12px] font-medium text-muted-foreground">
-                And {Math.max(0, payable.length - passPrices.length)} more currencies at checkout.
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-
       {/* ── Guide (long-form) ────────────────────────────────── */}
       <section aria-labelledby="guide-heading" className="border-t border-border bg-card py-14 md:py-20">
         <div className="mk-container">
           <div className="mx-auto max-w-3xl">
-            <h2 id="guide-heading" className="text-[clamp(1.9rem,1.2rem+2vw,2.9rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-foreground">
+            <h2 id="guide-heading" className="text-[clamp(1.75rem,1.2rem+1.7vw,2.6rem)] font-extrabold leading-[1.08] tracking-[-0.035em] text-foreground text-balance">
               How to practise for IB and IGCSE exams, briefly
             </h2>
-            <div className="mt-8 space-y-9 text-[16px] leading-[1.75] text-foreground/85">
-              <div>
-                <h3 className="text-xl font-extrabold tracking-[-0.015em] text-foreground">Practice papers beat rereading</h3>
-                <p className="mt-2">
+            <div className="mt-7 divide-y divide-border border-y border-border text-[16px] leading-[1.7] text-foreground/85">
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  <h3 className="text-[17px] font-bold tracking-[-0.01em] text-foreground">Practice papers beat rereading</h3>
+                  <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="pb-6">
                   The single most reliable revision habit is answering exam-style questions under exam conditions and then
                   checking every mark you dropped. Rereading notes feels productive; retrieving the method from memory, on
                   a timer, is what moves a grade. Start each week with a short practice test, finish it with a full mock,
                   and spend the time in between on the topics your results pointed at.
                 </p>
-              </div>
-              <div>
-                <h3 className="text-xl font-extrabold tracking-[-0.015em] text-foreground">IB Maths AA SL Paper 1 practice</h3>
-                <p className="mt-2">
+              </details>
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  <h3 className="text-[17px] font-bold tracking-[-0.01em] text-foreground">IB Maths AA SL Paper 1 practice</h3>
+                  <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="pb-6">
                   Paper 1 is the non-calculator paper: 90 minutes, 80 marks, a Section A of short questions and a Section B
                   of longer ones that build through a chain of parts. The marks you lose are usually algebra slips under
                   time pressure and “hence” parts you never reach. Sit a full Paper 1 from the{" "}
                   <Link href="/resources/dp-maths-aa-sl/" className="font-bold text-primary underline-offset-4 hover:underline">
                     DP Maths AA SL course mocks
                   </Link>{" "}
-                  against the clock, then redo only the parts you dropped, without looking at the solution first.
+                  against the clock, then redo only the parts you dropped, without looking at the solution first. For help with a
+                  topic, see{" "}
+                  <Link href="/courses/ib/mathematics/" className="font-bold text-primary underline-offset-4 hover:underline">
+                    IB Mathematics tutoring
+                  </Link>
+                  .
                 </p>
-              </div>
-              <div>
-                <h3 className="text-xl font-extrabold tracking-[-0.015em] text-foreground">IGCSE Maths 0580 Paper 2, now without a calculator</h3>
-                <p className="mt-2">
+              </details>
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  <h3 className="text-[17px] font-bold tracking-[-0.01em] text-foreground">IGCSE Maths 0580 Paper 2, now without a calculator</h3>
+                  <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="pb-6">
                   For the 2025–2027 syllabus, Cambridge made Paper 2 (Extended) a non-calculator paper of 2 hours and 100
                   marks. Fractions, surds, standard form and exact trigonometry by hand are now worth practising
                   separately: an hour of exactly that, marked the way Cambridge marks it with M, A and B marks, does more than
-                  another calculator paper.
+                  another calculator paper. There is no IGCSE course here at the moment; an{" "}
+                  <Link href="/courses/igcse/mathematics/" className="font-bold text-primary underline-offset-4 hover:underline">
+                    IGCSE Maths tutor
+                  </Link>{" "}
+                  can set and mark that work with you.
                 </p>
-              </div>
-              <div>
-                <h3 className="text-xl font-extrabold tracking-[-0.015em] text-foreground">MYP mathematics: practise by criterion</h3>
-                <p className="mt-2">
+              </details>
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  <h3 className="text-[17px] font-bold tracking-[-0.01em] text-foreground">MYP mathematics: practise by criterion</h3>
+                  <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="pb-6">
                   MYP maths is assessed against four criteria: knowing and understanding (A), investigating patterns (B),
                   communicating (C) and applying mathematics in real-life contexts (D), each out of 8. Most students
                   practise only A. The{" "}
@@ -565,30 +499,43 @@ export default async function ResourcesHubPage() {
                     MYP Extended Maths course
                   </Link>{" "}
                   tags every part with its criterion, climbs a five-rung ladder from one criterion to all four, and
-                  approaches each idea from six angles, so a weak criterion shows up before the eAssessment does.
+                  approaches each idea from six angles, so a weak criterion shows up before the eAssessment does. Read more{" "}
+                  <Link href="/programmes/myp/" className="font-bold text-primary underline-offset-4 hover:underline">
+                    about the MYP
+                  </Link>
+                  .
                 </p>
-              </div>
-              <div>
-                <h3 className="text-xl font-extrabold tracking-[-0.015em] text-foreground">The IB Maths IA, criterion by criterion</h3>
-                <p className="mt-2">
+              </details>
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  <h3 className="text-[17px] font-bold tracking-[-0.01em] text-foreground">The IB Maths IA, criterion by criterion</h3>
+                  <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="pb-6">
                   The mathematical exploration is worth 20% of the final grade in both AA and AI, marked out of 20 against
                   five criteria: presentation, mathematical communication, personal engagement, reflection and use of
                   mathematics. Most lost marks trace back to a research question that is too broad or too thin. Narrow the
                   question until the mathematics in it is mathematics you understand, then check the draft against each
                   criterion in turn before you submit. Nobody should write the IA for you.
                 </p>
-              </div>
-              <div>
-                <h3 className="text-xl font-extrabold tracking-[-0.015em] text-foreground">A revision timetable that survives contact</h3>
-                <p className="mt-2">
+              </details>
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  <h3 className="text-[17px] font-bold tracking-[-0.01em] text-foreground">A revision timetable that survives contact</h3>
+                  <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="pb-6">
                   Plans fail when they are too detailed to keep. Work backwards from your first exam: close the gaps first,
                   then exam-style practice, then timed mocks, then a light final review. Plan it week by week from your exam
                   date, your subjects and the hours you really have, and tick each week off as you go.
                 </p>
-              </div>
-              <div>
-                <h3 className="text-xl font-extrabold tracking-[-0.015em] text-foreground">When practice is not enough</h3>
-                <p className="mt-2">
+              </details>
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  <h3 className="text-[17px] font-bold tracking-[-0.01em] text-foreground">When practice is not enough</h3>
+                  <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="pb-6">
                   If the same topic keeps costing marks after two attempts, that is the point to get help rather than
                   another paper. IBGram&rsquo;s{" "}
                   <Link href="/tutors/" className="font-bold text-primary underline-offset-4 hover:underline">
@@ -597,7 +544,7 @@ export default async function ResourcesHubPage() {
                   teach these exact courses online, in every time zone, and a single session on one topic is often all it
                   takes.
                 </p>
-              </div>
+              </details>
             </div>
           </div>
         </div>
@@ -616,26 +563,28 @@ export default async function ResourcesHubPage() {
         </div>
       </section>
 
-      {/* ── Pass band ────────────────────────────────────────── */}
-      {pass && (
-        <section aria-labelledby="pass-heading" className="bg-foreground py-14 text-background md:py-16">
-          <div className="mk-container flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-            <div className="max-w-2xl">
-              <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.16em] text-background/60">Family Pass</p>
-              <h2 id="pass-heading" className="mt-2 text-[clamp(1.7rem,1.1rem+1.8vw,2.5rem)] font-extrabold leading-[1.08] tracking-[-0.03em]">
-                Every DP and MYP course, for two children, for {accessSpan(pass)}
-              </h2>
-              <p className="mt-3 text-[15px] leading-relaxed text-background/75">{pass.summary}</p>
+      {/* ── One last way back to the courses ─────────────────── */}
+      {dp.length + myp.length > 0 ? (
+        <section aria-labelledby="choose-heading" className="border-t border-border bg-card py-12 md:py-14">
+          <div className="mk-container flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <h2 id="choose-heading" className="max-w-xl text-[1.6rem] font-extrabold leading-tight tracking-[-0.03em] text-foreground text-balance sm:text-[2rem]">
+              Pick your course and start practising today
+            </h2>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              {dp.length > 0 ? (
+                <a href="#ib-diploma" className="inline-flex h-12 items-center justify-center rounded-xl bg-secondary px-6 text-[15px] font-extrabold text-secondary-foreground transition-[filter] hover:brightness-105">
+                  IB Diploma Maths
+                </a>
+              ) : null}
+              {myp.length > 0 ? (
+                <a href="#myp" className="inline-flex h-12 items-center justify-center rounded-xl border border-input bg-card px-6 text-[15px] font-bold text-foreground transition-colors hover:border-primary/60">
+                  MYP 4 and 5
+                </a>
+              ) : null}
             </div>
-            <Link
-              href={`/resources/${pass.slug}/`}
-              className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-secondary px-6 text-[15px] font-extrabold text-secondary-foreground transition-[filter] hover:brightness-105"
-            >
-              See the Family Pass <ArrowRight aria-hidden className="size-4" />
-            </Link>
           </div>
         </section>
-      )}
+      ) : null}
 
       <p className="mk-container py-8 text-center text-[12px] font-medium text-muted-foreground">
         IB Gram is not affiliated with or endorsed by the International Baccalaureate Organization, Cambridge International
