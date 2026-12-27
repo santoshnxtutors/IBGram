@@ -28,6 +28,7 @@ import {
   WIDTHS,
 } from "./diagram-core";
 import { circuitErrors, type CircuitSpec, drawCircuit } from "./diagram-circuit";
+import { drawRays, raysErrors, type RaysSpec } from "./diagram-rays";
 import { normaliseMaths } from "./marking";
 
 export { DIAGRAM_LIMITS, DiagramError, type DiagramWidth } from "./diagram-core";
@@ -42,7 +43,8 @@ export { DIAGRAM_LIMITS, DiagramError, type DiagramWidth } from "./diagram-core"
  * turned into an SVG string. The maths kinds are here: "network" (graph
  * theory), "plane" (coordinate geometry, function graphs, statistics charts,
  * and plain geometry figures with axes off) and "tree" (probability trees).
- * Each science kind has its own file: "circuit" (`./diagram-circuit`).
+ * Each science kind has its own file: "circuit" (`./diagram-circuit`) and
+ * "rays" (`./diagram-rays`).
  *
  * Pure and deterministic: no DOM, no randomness, no server-only imports, so
  * the importer CLI, the server renderer and a client preview all draw the same
@@ -99,7 +101,7 @@ export type PlaneSpec = Common & {
 export type TreeBranch = { label: string; p?: number | string; outcome?: string; children?: TreeBranch[] };
 export type TreeSpec = Common & { kind: "tree"; branches: TreeBranch[]; outcomes?: boolean };
 
-export type DiagramSpec = NetworkSpec | PlaneSpec | TreeSpec | CircuitSpec;
+export type DiagramSpec = NetworkSpec | PlaneSpec | TreeSpec | CircuitSpec | RaysSpec;
 
 /* ------------------------------------------------------- blocks inside text */
 
@@ -184,6 +186,7 @@ const KINDS: { [K in DiagramSpec["kind"]]: Kind<Extract<DiagramSpec, { kind: K }
   plane: { errors: planeErrors, draw: drawPlane },
   tree: { errors: treeErrors, draw: drawTree },
   circuit: { errors: circuitErrors, draw: drawCircuit },
+  rays: { errors: raysErrors, draw: drawRays },
 };
 
 /** Short, specific reasons a spec cannot be drawn; empty when it can. At most 12. */
