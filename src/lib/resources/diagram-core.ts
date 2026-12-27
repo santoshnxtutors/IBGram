@@ -89,7 +89,8 @@ function labelRuns(text: string): Seg[] {
       const at = m.index ?? 0;
       const before = s.slice(0, at);
       const after = s.slice(at + t.length);
-      const unit = /°\s*$|\d\s+$|\/\s*$/.test(before) || (/(^|\s)\($/.test(before) && /^\)/.test(after));
+      const abbreviation = /^\.[a-z]\./.test(after) || (/[a-z]\.$/.test(before) && after.startsWith(".")); // "d.c.", "a.c."
+      const unit = abbreviation || /°\s*$|\d\s+$|\/\s*$/.test(before) || (/(^|\s)\($/.test(before) && /^\)/.test(after));
       runs.push({ text: t, italic: /^[A-Za-zα-ορ-ωϑϕ]$/.test(t) && !unit, script });
     }
   };
@@ -150,6 +151,9 @@ function spans(text: string, fs: number): string {
 type Anchor = "start" | "middle" | "end";
 export type StrokeOpts = { width?: number; dashed?: boolean; opacity?: number; fill?: string; fillOpacity?: number; cls?: string };
 
+/** left, top, right, bottom */
+export type Box = [number, number, number, number];
+
 /** Collects SVG parts and the box they cover, so the viewBox always fits every label. */
 export class Canvas {
   private parts: string[] = [];
@@ -157,6 +161,8 @@ export class Canvas {
   private y0 = Infinity;
   private x1 = -Infinity;
   private y1 = -Infinity;
+  /** The box of every label drawn so far, for `Labels`. */
+  readonly texts: Box[] = [];
 
   include(x: number, y: number): void {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -208,9 +214,19 @@ export class Canvas {
     const left = anchor === "start" ? x : anchor === "middle" ? x - w / 2 : x - w;
     this.include(left, y - fs * 0.7);
     this.include(left + w, y + fs * 0.7);
+    this.texts.push([left, y - fs * 0.6, left + w, y + fs * 0.6]);
     const size = fs !== FS ? ` font-size="${n(fs)}"` : "";
     const a = anchor !== "start" ? ` text-anchor="${anchor}"` : "";
     this.parts.push(`<text x="${n(x)}" y="${n(y + fs * 0.35)}"${a}${size} fill="currentColor" ${clear ? 'stroke-width="2" style="stroke:var(--ac-surface,#fff);paint-order:stroke"' : 'stroke="none"'}>${spans(label, fs)}</text>`);
+  }
+
+  /** An upright sign or letter that belongs to a symbol (the A of an ammeter, a pole's N), never an italic variable. */
+  letter(x: number, y: number, sign: string, fs = FS): void {
+    const w = [...sign].length * 0.62 * fs;
+    this.include(x - w / 2, y - fs * 0.6);
+    this.include(x + w / 2, y + fs * 0.6);
+    this.texts.push([x - w / 2, y - fs * 0.5, x + w / 2, y + fs * 0.5]);
+    this.parts.push(`<text x="${n(x)}" y="${n(y + fs * 0.35)}" text-anchor="middle"${fs !== FS ? ` font-size="${n(fs)}"` : ""} fill="currentColor" stroke="none">${esc(sign)}</text>`);
   }
 
   /**
@@ -270,6 +286,78 @@ export const COMPASS: Record<string, Pt> = {
   sw: [-0.7071, 0.7071],
 };
 export const POSITIONS = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+
+/** Where a label may go: beside `at`, pushed along `dir` until it clears it by `gap`. A zero `dir` centres it on `at`. */
+export type Spot = { at: Pt; dir: Pt; gap?: number };
+
+const overlaps = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/** True when segment ab passes through the box. */
+function crosses(a: Pt, b: Pt, box: Box): boolean {
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [
+    [a[0] - b[0], a[0] - box[0]],
+    [b[0] - a[0], box[2] - a[0]],
+    [a[1] - b[1], a[1] - box[1]],
+    [b[1] - a[1], box[3] - a[1]],
+  ]) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else if (p < 0) t0 = Math.max(t0, q / p);
+    else t1 = Math.min(t1, q / p);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/**
+ * Labels that keep off the drawing: the kinds say what is drawn where, then
+ * each label takes the first of its spots that touches nothing, or the one
+ * that touches least. Labels are drawn last, in the order they were asked for.
+ */
+export class Labels {
+  private boxes: Box[] = [];
+  private lines: [Pt, Pt][] = [];
+  private waiting: { text: string; spots: Spot[]; fs: number }[] = [];
+
+  constructor(private canvas: Canvas) {}
+
+  /** Something labels must stay off: a symbol, an arrow head. */
+  block(box: Box): void {
+    this.boxes.push(box);
+  }
+
+  /** A line labels should stay off. */
+  line(a: Pt, b: Pt): void {
+    this.lines.push([a, b]);
+  }
+
+  put(text: string | undefined, spots: Spot[], fs = FS): void {
+    if (text?.trim()) this.waiting.push({ text, spots, fs });
+  }
+
+  flush(): void {
+    for (const { text, spots, fs } of this.waiting) {
+      const w = textWidth(text, fs);
+      const h = fs * 1.2;
+      let best: { x: number; y: number; cost: number } | null = null;
+      for (const { at, dir, gap = 5 } of spots) {
+        const push = dir[0] === 0 && dir[1] === 0 ? 0 : gap + Math.abs(dir[0]) * (w / 2) + Math.abs(dir[1]) * (h / 2);
+        const [x, y] = add(at, dir, push);
+        const box: Box = [x - w / 2 - 1, y - h / 2, x + w / 2 + 1, y + h / 2];
+        const cost =
+          4 * this.canvas.texts.filter((b) => overlaps(box, b)).length +
+          3 * this.boxes.filter((b) => overlaps(box, b)).length +
+          this.lines.filter(([a, b]) => crosses(a, b, box)).length;
+        if (!best || cost < best.cost) best = { x, y, cost };
+        if (cost === 0) break;
+      }
+      if (best) this.canvas.text(best.x, best.y, text, "middle", fs, true);
+    }
+    this.waiting = [];
+  }
+}
 
 /** An angle at `o` between the directions of `pf` and `pt` (screen points): an arc, or the square mark, with its label on the bisector. */
 export function drawAngle(c: Canvas, o: Pt, pf: Pt, pt: Pt, label?: string, right?: boolean): void {
