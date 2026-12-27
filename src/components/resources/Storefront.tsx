@@ -9,6 +9,7 @@ import { mypPick, packSaving, stepUp, type DpCourse, type DpOffer, type MathsLev
 import type { ChoiceOption } from "@/lib/resources/types";
 
 import { useBuyerCurrency } from "./BuyCard";
+import { DpDrawing } from "./DpDrawing";
 import { Price } from "./PriceTag";
 import { SubjectMark } from "./SubjectMark";
 
@@ -77,29 +78,6 @@ const DP_WAY: Record<Exclude<ChoiceOption, "full">, { name: string; note: (acces
   "exam-sl": { name: "Exam pass, SL only", note: (access) => `Open ${access}` },
   trial: { name: "7-day trial, SL + HL", note: (_, code) => (code ? `Its price comes off an ${code} course bought within 30 days` : "Its price comes off a course bought within 30 days") },
 };
-
-/** Drawn, not photographed: what each course is about, in one line. */
-function DpDrawing({ code }: { code: string | null }) {
-  return (
-    <svg aria-hidden viewBox="0 0 200 88" className="h-22 w-50 shrink-0 text-white/25" fill="none" stroke="currentColor" strokeWidth="1">
-      <path d="M8 74H194M28 6V84" />
-      {code === "AI" ? (
-        <>
-          {[[44, 62], [60, 66], [74, 50], [92, 54], [106, 40], [124, 44], [140, 28], [158, 32], [176, 16]].map(([x, y]) => (
-            <circle key={x} cx={x} cy={y} r="3" fill="#ffffff" stroke="none" />
-          ))}
-          <path d="M34 70 188 14" stroke="#f7a035" strokeWidth="2.5" strokeLinecap="round" />
-        </>
-      ) : (
-        <>
-          <path d="M34 66C58-14 86-8 108 40S160 92 190 8" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
-          <path d="M40 16.5H104" stroke="#f7a035" strokeWidth="2.5" strokeLinecap="round" />
-          <circle cx="72" cy="16.5" r="3.5" fill="#f7a035" stroke="none" />
-        </>
-      )}
-    </svg>
-  );
-}
 
 function DpCard({ course, price }: { course: DpCourse; price: (slug: string) => PriceView | undefined }) {
   const about = DP_ABOUT[course.code ?? ""];
