@@ -14,6 +14,11 @@ const pass = make("maths-exam", { years: [4, 5], pool: "maths", accessUntil: "20
 const biology = make("biology", { years: [4, 5] });
 const bundle = make("both-bundle", { includes: ["maths", "biology"] }, "bundle");
 
+// As sold: SL sits inside HL, so the library lists HL only, while the passes name both.
+const higher = make("aa-hl", { years: [1, 2], includes: ["aa-sl"] }, "suite", "IB DP");
+const aaPass = make("aa-exam", { includes: ["aa-hl", "aa-sl"], accessUntil: "2027-05-31" }, "bundle", "IB DP");
+const aaSlPass = make("aa-sl-exam", { includes: ["aa-sl"], accessUntil: "2027-05-31" }, "bundle", "IB DP");
+
 const JUNE = new Date("2027-06-01T00:00:00Z");
 const DEC = new Date("2028-12-01T00:00:00Z");
 const slugs = (list: { item: CatalogueItem }[]) => list.map((x) => x.item.slug);
@@ -60,6 +65,15 @@ describe("splitRepeats", () => {
 
   it("keeps a bundle in view when one of its courses is not on the list", () => {
     expect(slugs(splitRepeats([{ item: bundle, until: null }, { item: both, until: null }]).shown)).toEqual(["both-bundle", "maths"]);
+  });
+});
+
+describe("SL inside HL", () => {
+  it("folds away passes that name both, and does not sell them to an HL holder", () => {
+    const { shown, repeats } = splitRepeats([aaPass, higher, aaSlPass].map((item) => ({ item, until: null })));
+    expect(slugs(shown)).toEqual(["aa-hl"]);
+    expect(slugs(repeats)).toEqual(["aa-exam", "aa-sl-exam"]);
+    expect(worthOffering([aaPass, aaSlPass, bundle], [{ item: higher, until: null }])).toEqual([bundle]);
   });
 });
 

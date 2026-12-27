@@ -26,6 +26,9 @@ export function opensAllOf(a: CatalogueItem, b: CatalogueItem): boolean {
   return (higherTier(a) || !higherTier(b)) && yearsOf(b).every((y) => yearsOf(a).includes(y));
 }
 
+/** Everything held, with the courses that come inside another (SL inside HL), which the library does not list on their own. */
+const slugsHeld = (owned: readonly Held[]) => new Set(owned.flatMap(({ item }) => (item.kind === "bundle" ? [item.slug] : [item.slug, ...(item.details.includes ?? [])])));
+
 /** The fullest way into a course first, so the ones after it can be measured against it. */
 function fullestFirst(a: Held, b: Held): number {
   const flag = (x: boolean) => (x ? 1 : 0);
@@ -51,7 +54,7 @@ export function splitRepeats<T extends Held>(owned: T[]): { shown: T[]; repeats:
   for (const entry of owned.filter((x) => x.item.kind !== "bundle").sort(fullestFirst)) {
     if (!kept.some((k) => opensAllOf(k.item, entry.item))) kept.push(entry);
   }
-  const held = new Set(owned.map((x) => x.item.slug));
+  const held = slugsHeld(owned);
   const repeats = (entry: T) => {
     if (entry.item.kind !== "bundle") return !kept.includes(entry);
     const includes = entry.item.details.includes ?? [];
@@ -68,7 +71,7 @@ export function splitRepeats<T extends Held>(owned: T[]): { shown: T[]; repeats:
 export function worthOffering(unowned: CatalogueItem[], owned: Held[]): CatalogueItem[] {
   const full = owned.map((x) => x.item).filter((x) => x.kind === "suite" && !x.details.accessUntil && !x.details.trial);
   const adds = (item: CatalogueItem) => !full.some((x) => opensAllOf(x, item));
-  const nothingNew = new Set([...owned.map((x) => x.item.slug), ...unowned.filter((x) => !adds(x)).map((x) => x.slug)]);
+  const nothingNew = new Set([...slugsHeld(owned), ...unowned.filter((x) => !adds(x)).map((x) => x.slug)]);
   return unowned.filter((item) => {
     if (item.kind !== "bundle" || item.details.family) return adds(item);
     const includes = item.details.includes ?? [];
