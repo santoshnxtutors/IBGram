@@ -251,6 +251,7 @@ export class Canvas {
     this.path(`M${n(tip[0])} ${n(tip[1])}L${n(a[0])} ${n(a[1])}L${n(b[0])} ${n(b[1])}Z`, [tip, a, b], { fill: "currentColor", width: 1 });
   }
 
+  /** The alt text is an aria-label, not a <title>: browsers show a title as a tooltip, and it can hold values the student must read. */
   svg(alt: string, maxWidth: number): string {
     if (!Number.isFinite(this.x0)) {
       this.include(0, 0);
@@ -264,8 +265,8 @@ export class Canvas {
     const max = Math.round(Math.min(w, maxWidth + 120));
     return (
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(w)} ${n(h)}" width="100%" style="max-width:${max}px" ` +
-      `role="img" font-size="${FS}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">` +
-      `<title>${esc(alt)}</title>${this.parts.join("")}</svg>`
+      `role="img" aria-label="${esc(alt)}" font-size="${FS}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">` +
+      `${this.parts.join("")}</svg>`
     );
   }
 }

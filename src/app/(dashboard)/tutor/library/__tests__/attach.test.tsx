@@ -231,7 +231,8 @@ describe("taking an attachment back", () => {
     fireEvent.click(screen.getByRole("button", { name: "Detach" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("not attached");
-    expect(screen.getByRole("button", { name: "Detach" })).toBeEnabled();
+    // The button takes its name back a moment after the refusal appears.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Detach" })).toBeEnabled());
     expect(screen.queryByText(/no longer see it/)).toBeNull();
   });
 });
