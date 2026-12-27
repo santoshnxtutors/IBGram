@@ -87,6 +87,10 @@ describe("DP course hub", () => {
     const levels = screen.getByRole("group", { name: "Filter by level" });
     expect(within(levels).getByText("Tutorial")).toBeInTheDocument();
     expect(within(levels).getByText("Final Boss")).toBeInTheDocument();
+    // The columns follow the room beside the topic list, not the screen: names stay whole.
+    expect(levels.parentElement).toHaveClass("@container");
+    expect(levels).toHaveClass("@xl:grid-cols-4", "@min-[65rem]:grid-cols-8");
+    expect(within(levels).getByText("Unlocked")).toHaveClass("break-words");
     expect(screen.getAllByText("Find x.")).toHaveLength(3);
 
     await act(async () => fireEvent.click(within(papers).getByRole("button", { name: /^Paper 2/ })));

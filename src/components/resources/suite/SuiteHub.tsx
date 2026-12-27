@@ -973,45 +973,48 @@ function BankTab({
           </div>
         )}
         {questions && questions.length > 0 && (
-          <div
-            role="group"
-            aria-label="Filter by level"
-            className={`grid grid-cols-2 gap-2 ${labels.dp ? (levelsShown.length > 6 ? "sm:grid-cols-4 xl:grid-cols-8" : "sm:grid-cols-4 xl:grid-cols-7") : "sm:grid-cols-5"}`}
-          >
-            {["all", ...levelsShown.map((l) => l.key)].map((k) => {
-              const on = level === k;
-              const info = k === "all" ? null : levelInfo(k);
-              const count = k === "all" ? byCriterion.length : perLevel(k);
-              const extra = !!info?.top;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={on}
-                  title={info ? `${info.name} · ${info.band}: ${info.about}` : "Every level"}
-                  onClick={() => setLevel(k)}
-                  disabled={count === 0 && k !== "all"}
-                  className={`flex flex-col items-start rounded-xl px-3 py-2 text-left transition-colors disabled:opacity-40 ${
-                    on
-                      ? extra
-                        ? "bg-gradient-to-br from-[#0b1530] to-[#3a2a07] text-white ring-2 ring-[#d4a537]"
-                        : "bg-[#0f2350] text-white"
-                      : extra
-                        ? "bg-[#fff8e6] text-[#5c4300] ring-1 ring-[#e9cf86] hover:ring-[#d4a537]"
-                        : "bg-white text-[#0b1530] ring-1 ring-[#e3eaf3] hover:ring-[#9fb3d9]"
-                  }`}
-                >
-                  <span className="flex w-full items-center justify-between gap-2 text-sm font-bold">
-                    <span className="flex items-center gap-1">
-                      {extra && <Sparkles aria-hidden className="size-3.5" />}
-                      {info ? info.name : "All levels"}
+          // The columns follow the room beside the topic list, not the screen, so a level's name never breaks inside a word.
+          <div className="@container">
+            <div
+              role="group"
+              aria-label="Filter by level"
+              className={`grid grid-cols-2 gap-2 ${labels.dp ? (levelsShown.length > 6 ? "@xl:grid-cols-4 @min-[65rem]:grid-cols-8" : "@xl:grid-cols-4 @min-[57rem]:grid-cols-7") : "@xl:grid-cols-5"}`}
+            >
+              {["all", ...levelsShown.map((l) => l.key)].map((k) => {
+                const on = level === k;
+                const info = k === "all" ? null : levelInfo(k);
+                const count = k === "all" ? byCriterion.length : perLevel(k);
+                const extra = !!info?.top;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={on}
+                    title={info ? `${info.name} · ${info.band}: ${info.about}` : "Every level"}
+                    onClick={() => setLevel(k)}
+                    disabled={count === 0 && k !== "all"}
+                    className={`flex flex-col items-start rounded-xl px-3 py-2 text-left transition-colors disabled:opacity-40 ${
+                      on
+                        ? extra
+                          ? "bg-gradient-to-br from-[#0b1530] to-[#3a2a07] text-white ring-2 ring-[#d4a537]"
+                          : "bg-[#0f2350] text-white"
+                        : extra
+                          ? "bg-[#fff8e6] text-[#5c4300] ring-1 ring-[#e9cf86] hover:ring-[#d4a537]"
+                          : "bg-white text-[#0b1530] ring-1 ring-[#e3eaf3] hover:ring-[#9fb3d9]"
+                    }`}
+                  >
+                    <span className="flex w-full items-center justify-between gap-2 text-sm font-bold">
+                      <span className="flex items-center gap-1 break-words">
+                        {extra && <Sparkles aria-hidden className="size-3.5" />}
+                        {info ? info.name : "All levels"}
+                      </span>
+                      <span className={`shrink-0 whitespace-nowrap font-mono text-xs ${on ? "text-white/80" : "text-[#5d6b85]"}`}>{count}</span>
                     </span>
-                    <span className={`shrink-0 whitespace-nowrap font-mono text-xs ${on ? "text-white/80" : "text-[#5d6b85]"}`}>{count}</span>
-                  </span>
-                  <span className={`text-xs ${on ? "text-white/80" : extra ? "text-[#7a5a00]" : "text-[#5d6b85]"}`}>{info ? info.band : labels.levelRange}</span>
-                </button>
-              );
-            })}
+                    <span className={`text-xs ${on ? "text-white/80" : extra ? "text-[#7a5a00]" : "text-[#5d6b85]"}`}>{info ? info.band : labels.levelRange}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
         {chosenLevel && <p className="-mt-2 text-sm text-[#41506b]">{chosenLevel.about}</p>}
