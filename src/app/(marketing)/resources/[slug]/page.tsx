@@ -186,7 +186,7 @@ export default async function ResourcePage({ params }: Props) {
     },
     !covered(/checked/i) && {
       q: "How are the questions checked?",
-      a: "Every question gets a second, separate check of its answer, its marks and its wording before it goes live, and every part has a worked solution. If something still looks wrong, there is a button under each marked question to report it, and it goes straight to our team.",
+      a: "IBGram tutors have reviewed the courses on the site, and we have made changes on their advice. Every question also gets a separate check of its answer, its marks and its wording before it goes live, and every part has a worked solution. If something still looks wrong, there is a button under each marked question to report it, and it goes straight to our team.",
     },
     !covered(/currenc/i) && {
       q: "Can I pay in my own currency?",
