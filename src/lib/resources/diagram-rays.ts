@@ -438,6 +438,7 @@ export function drawRays(spec: RaysSpec, W: number, c: Canvas): void {
     labels.put(el.label, alongLine(a, b, [0.5, 0.3, 0.7]));
   });
 
+  const marked = spec.elements.flatMap((el) => ("point" in el ? [S(el.point)] : []));
   each("ray", (el) => {
     const pts = el.ray.map(S);
     const arrows = el.arrows ?? !el.dashed;
@@ -448,7 +449,9 @@ export function drawRays(spec: RaysSpec, W: number, c: Canvas): void {
       const long = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (arrows && long > 14) {
         const d = unit([q[0] - p[0], q[1] - p[1]]);
-        const tip = add(p, d, long * 0.55 + 4);
+        // A little past the middle, unless a marked point (a focal point) is there.
+        const spots = [0.55, 0.4, 0.7].map((t) => add(p, d, long * t + 4));
+        const tip = spots.find((s) => marked.every((m) => Math.hypot(m[0] - s[0] + d[0] * 5, m[1] - s[1] + d[1] * 5) > 14)) ?? spots[0];
         c.arrowHead(tip, p, 9);
         labels.block([tip[0] - 6, tip[1] - 6, tip[0] + 6, tip[1] + 6]);
       }

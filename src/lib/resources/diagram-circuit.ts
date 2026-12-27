@@ -42,7 +42,7 @@ export type CircuitPart =
 
 export type CircuitSpec = Common & { kind: "circuit"; parts: CircuitPart[] };
 
-const LIMITS = { parts: 60, wire: 12, pitch: 96 };
+const LIMITS = { parts: 60, wire: 12, pitch: 96, margin: 60 };
 
 /** Half the length of each symbol along its wire, px. */
 const HALF: Record<CircuitSymbol, number> = {
@@ -112,13 +112,13 @@ function runsOf(parts: CircuitPart[]): Run[] {
   return runs;
 }
 
-/** px per grid unit: as large as the width allows, but a small circuit stays small, so its labels stay readable on a phone. */
+/** px per grid unit: as large as the width allows with room for labels at the sides, but a small circuit stays small, so its labels stay readable on a phone. */
 function pitchOf(runs: Run[], W: number): number {
   const xs = runs.flatMap((r) => [r.a[0], r.b[0]]);
   const ys = runs.flatMap((r) => [r.a[1], r.b[1]]);
   const dx = Math.max(...xs) - Math.min(...xs);
   const dy = Math.max(...ys) - Math.min(...ys);
-  return Math.min(LIMITS.pitch, dx > 0 ? W / dx : Infinity, dy > 0 ? (W * 0.8) / dy : Infinity);
+  return Math.min(LIMITS.pitch, dx > 0 ? (W - LIMITS.margin) / dx : Infinity, dy > 0 ? (W * 0.8) / dy : Infinity);
 }
 
 /** Is p on the run, ends included? */

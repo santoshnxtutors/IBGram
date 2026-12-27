@@ -50,6 +50,10 @@ describe("rays", () => {
     expect(count(draw([{ ray: line, dashed: true }]), HEADS)).toBe(0);
     expect(count(draw([{ ray: line, dashed: true, arrows: true }]), HEADS)).toBe(2);
     expect(draw([{ ray: line, dashed: true }])).toContain("stroke-dasharray");
+    // An arrow keeps off a focal point.
+    const lone = { ray: [[0, 0], [8, 0]] };
+    const head = (elements: unknown[]) => /<path d="M([\d.]+) [^"]*Z" stroke-width="1" fill="currentColor"/.exec(draw(elements))?.[1];
+    expect(head([lone, { point: [4.4, 0] }])).not.toBe(head([lone, { point: [1, 0] }]));
   });
 
   it("puts the first medium above a boundary and the second below, whichever way it is written", () => {
