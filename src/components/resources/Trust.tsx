@@ -19,7 +19,7 @@ export function Trust({ id, questions = 0, programme = "both" }: { id: string; /
       t: "A worked solution for every part",
       d: questions > 0 ? `All ${questions.toLocaleString("en")} questions have one, so a wrong answer always ends with how to do it.` : "Not only the final answer: every part of every question shows how to do it.",
     },
-    { t: "Checked before it goes live", d: "Every question gets a second, separate check of its answer, its marks and its wording. Only then can a student see it." },
+    { t: "Reviewed by IBGram tutors", d: "Our tutors have gone through the courses on the site, and we have made changes on their advice. Every question also gets a separate check before it goes live." },
     { t: "Built on the syllabus", d: placed },
     { t: "Something looks wrong? Tell us", d: "Under every marked question there is a button to report it. It goes straight to our team." },
     { t: "What we do not claim", d: "We are not affiliated with or endorsed by the IB, and we never promise a grade." },
@@ -31,7 +31,7 @@ export function Trust({ id, questions = 0, programme = "both" }: { id: string; /
           Why families can trust these questions
         </h2>
         <p className="mt-4 text-[16px] leading-relaxed text-muted-foreground">
-          Every question is written by the IBGram team. IBGram is an IB and IGCSE tutoring platform based in Gurugram, India, so when a
+          Written by the IBGram team and reviewed by IBGram tutors. IBGram is an IB and IGCSE tutoring platform based in Gurugram, India, so when a
           topic will not stick, you can find a tutor for it on the same site.
         </p>
         <ul className="no-accent-cycle mt-5 grid gap-2.5 text-[15px] font-bold">
