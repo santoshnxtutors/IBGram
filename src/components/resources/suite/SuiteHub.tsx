@@ -616,7 +616,8 @@ function TopicList({
   const branches = [...new Set(shown.map((t) => t.branch))];
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-1.5">
+      {/* The rail scrolls on its own: the search and the "hide" button stay in view (the negative margins and top cover the panel's padding). */}
+      <div className="flex items-center gap-1.5 lg:sticky lg:-top-3 lg:z-10 lg:-mx-3 lg:-mt-3 lg:bg-white lg:px-3 lg:pt-3 lg:pb-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[#e3eaf3] bg-[#f8fafd] px-2.5 py-1.5 focus-within:border-[#1c47a8]">
           <Search aria-hidden className="size-3.5 shrink-0 text-[#7a88a3]" />
           <input

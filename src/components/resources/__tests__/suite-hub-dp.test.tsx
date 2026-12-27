@@ -168,6 +168,19 @@ describe("DP course hub", () => {
     expect(topicButton("1.15 Proof").textContent).toContain("1/2");
   });
 
+  it("keeps the topic search and the hide button in view while the topic list scrolls", async () => {
+    render(<SuiteHub slug="dp-maths-aa-hl" title="T" dash={dpDashboard()} examPath="/exam/x" />);
+    await openTab(/Question bank/);
+    const hide = screen.getByRole("button", { name: "Hide the topics" });
+    const row = hide.parentElement as HTMLElement;
+    expect(row).toHaveClass("lg:sticky", "lg:-top-3");
+    expect(within(row).getByRole("textbox", { name: "Find a topic" })).toBeInTheDocument();
+    fireEvent.click(hide);
+    const show = screen.getByRole("button", { name: /^Show the topics/ });
+    fireEvent.click(show);
+    expect(screen.getByRole("button", { name: "Hide the topics" })).toBeInTheDocument();
+  });
+
   it("splits AA Papers 1 and 2 into Section A (short) and Section B (long) by marks", async () => {
     const qs = [
       bankQuestion("s1", { criteria: ["AO1"], paper: "P1", marks: 5 }),
