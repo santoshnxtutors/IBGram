@@ -87,6 +87,10 @@ describe("DP course hub", () => {
     const levels = screen.getByRole("group", { name: "Filter by level" });
     expect(within(levels).getByText("Tutorial")).toBeInTheDocument();
     expect(within(levels).getByText("Final Boss")).toBeInTheDocument();
+    // The columns follow the room beside the topic list, not the screen: names stay whole.
+    expect(levels.parentElement).toHaveClass("@container");
+    expect(levels).toHaveClass("@xl:grid-cols-4", "@min-[65rem]:grid-cols-8");
+    expect(within(levels).getByText("Unlocked")).toHaveClass("break-words");
     expect(screen.getAllByText("Find x.")).toHaveLength(3);
 
     await act(async () => fireEvent.click(within(papers).getByRole("button", { name: /^Paper 2/ })));
@@ -166,6 +170,19 @@ describe("DP course hub", () => {
     await act(async () => fireEvent.click(within(papers).getByRole("button", { name: /^Paper 3/ })));
     expect(topicButton("1.2 Arithmetic sequences")).toBeUndefined();
     expect(topicButton("1.15 Proof").textContent).toContain("1/2");
+  });
+
+  it("keeps the topic search and the hide button in view while the topic list scrolls", async () => {
+    render(<SuiteHub slug="dp-maths-aa-hl" title="T" dash={dpDashboard()} examPath="/exam/x" />);
+    await openTab(/Question bank/);
+    const hide = screen.getByRole("button", { name: "Hide the topics" });
+    const row = hide.parentElement as HTMLElement;
+    expect(row).toHaveClass("lg:sticky", "lg:-top-3");
+    expect(within(row).getByRole("textbox", { name: "Find a topic" })).toBeInTheDocument();
+    fireEvent.click(hide);
+    const show = screen.getByRole("button", { name: /^Show the topics/ });
+    fireEvent.click(show);
+    expect(screen.getByRole("button", { name: "Hide the topics" })).toBeInTheDocument();
   });
 
   it("splits AA Papers 1 and 2 into Section A (short) and Section B (long) by marks", async () => {
