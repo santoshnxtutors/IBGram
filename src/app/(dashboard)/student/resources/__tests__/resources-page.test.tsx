@@ -27,6 +27,11 @@ const state = vi.hoisted(() => ({
   user: { id: "u1", firstName: "Aarav", lastName: "Mehta" } as { id: string; firstName: string; lastName: string } | null,
   grants: new Map<string, Date | null>(),
   attempts: [] as Attempt[],
+  suites: [] as Record<string, unknown>[],
+  counts: [] as { productId: string; year: number | null; extended: boolean; count: number }[],
+  marks: [] as Record<string, unknown>[],
+  due: [] as { productId: string; due: number }[],
+  running: [] as { productId: string }[],
 }));
 
 const item = (slug: string, kind: string, title: string, position: number) => ({
@@ -59,7 +64,9 @@ vi.mock("@/lib/resources/catalogue", () => ({
     // Retired (24 Dec 2026): still listed here to prove it is never offered again.
     item("all-access-pass", "pass", "All-Access Pass: Everything", 0),
     { ...item("family-pass", "bundle", "Family Pass: every course, two children", 3), details: { family: true, includes: ["mock-a", "practice-b"] } },
+    ...state.suites,
   ],
+  courseCounts: async () => state.counts,
   // Only slugs off the shelf reach this; "retired-c" stands for a product moved to draft after purchase.
   productsBySlug: async (slugs: string[]) =>
     slugs.includes("retired-c") ? [item("retired-c", "practice", "Retired C: Old practice", 9)] : [],
@@ -78,6 +85,9 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     resAttempt: { findMany: async () => state.attempts },
     resProgress: { findMany: async () => [] },
+    resSitting: { findMany: async () => state.running },
+    // Two counts are taken in the database: what is due on My list, and the marks course by course.
+    $queryRaw: async (sql: TemplateStringsArray) => (sql.join("").includes('AS "due"') ? state.due : state.marks),
   },
 }));
 vi.mock("@/lib/resources/pricing", () => ({
@@ -94,6 +104,11 @@ const DAY = 86_400_000;
 beforeEach(() => {
   state.user = { id: "u1", firstName: "Aarav", lastName: "Mehta" };
   state.grants = new Map();
+  state.suites = [];
+  state.counts = [];
+  state.marks = [];
+  state.due = [];
+  state.running = [];
   // Newest first, as the loader asks the DB for them.
   state.attempts = [
     { productId: "id-mock-a", score: 40, max: 80, createdAt: new Date(Date.now() - DAY) },
@@ -152,6 +167,102 @@ describe("My Resources", () => {
     ]);
     render(await StudentResourcesPage());
     expect(screen.getByRole("link", { name: /Retired C/ })).toHaveAttribute("href", "/student/resources/retired-c/");
+  });
+
+  describe("courses", () => {
+    const suite = (slug: string, title: string, position: number, details: object, subject = "Mathematics", programme = "MYP") => ({
+      ...item(slug, "suite", title, position),
+      programme,
+      subject,
+      code: null,
+      details,
+    });
+    const maths = suite("maths", "MYP 4–5 Extended Mathematics: complete course", 10, { years: [4, 5] });
+    const standard = suite("maths-standard", "MYP 4–5 Standard Mathematics: complete course", 11, { years: [4, 5], pool: "maths", tier: "standard" });
+    const maths4 = suite("maths-4", "MYP 4 Extended Mathematics", 12, { years: [4], pool: "maths" });
+    const biology = suite("biology", "MYP 4–5 Biology: complete course", 13, { years: [4, 5] }, "Biology");
+    const dp = suite("dp-aa", "DP Maths AA HL: complete course", 14, { years: [1, 2] }, "Mathematics", "IB DP");
+    const bundle = { ...item("maths-bio", "bundle", "MYP 4 and 5: Extended Maths + Biology", 15), programme: "MYP", details: { includes: ["maths", "biology"] } };
+    const marksIn = (productId: string, over = {}) => ({ productId, tried: 142, got: 300, outOf: 400, week: 14, mistakes: 9, last: new Date(Date.now() - 3_600_000), ...over });
+    const counts = [
+      { productId: "id-maths", year: null, extended: false, count: 1000 },
+      { productId: "id-maths", year: 4, extended: false, count: 200 },
+      { productId: "id-maths", year: 5, extended: true, count: 34 },
+    ];
+
+    beforeEach(() => {
+      state.attempts = [];
+      state.suites = [maths, standard, maths4, biology, dp, bundle];
+      state.counts = counts;
+    });
+
+    it("opens on the course last used, with real progress and its rooms one tap away", async () => {
+      state.grants = new Map([["product:maths", null]]);
+      state.marks = [marksIn("id-maths")];
+      render(await StudentResourcesPage());
+      const lead = screen.getByRole("region", { name: "Pick up where you left off" });
+      expect(within(lead).getByText("142 of 1,234 questions tried")).toBeInTheDocument();
+      expect(within(lead).getByRole("link", { name: /Continue/ })).toHaveAttribute("href", "/student/resources/maths/");
+      for (const [name, tab] of [["Question bank", "bank"], ["Practice bank", "practice"], ["Mock exams", "mocks"], ["My list", "list"]]) {
+        expect(within(lead).getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", `/student/resources/maths/?tab=${tab}`);
+      }
+      expect(screen.getByText("14 in the last 7 days")).toBeInTheDocument();
+      expect(screen.getByText("75%")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Mistakes to fix/ })).toHaveAttribute("href", "/student/resources/maths/?tab=list");
+    });
+
+    it("shows a Standard or one-year holder the work they did, out of what they can open", async () => {
+      state.grants = new Map([["product:maths-standard", null]]);
+      state.marks = [marksIn("id-maths")];
+      render(await StudentResourcesPage());
+      expect(screen.getByRole("heading", { name: "Pick up where you left off" })).toBeInTheDocument();
+      expect(screen.getByText("142 of 1,200 questions tried")).toBeInTheDocument();
+    });
+
+    it("lists each course once however many products open it, and folds the rest away", async () => {
+      state.grants = new Map(["maths", "maths-standard", "maths-4", "biology", "maths-bio"].map((slug) => [`product:${slug}`, null]));
+      state.marks = [marksIn("id-maths")];
+      render(await StudentResourcesPage());
+      expect(screen.getAllByRole("article")).toHaveLength(1);
+      expect(within(screen.getByRole("article")).getByRole("link", { name: "MYP 4–5 Biology" })).toHaveAttribute("href", "/student/resources/biology/");
+      expect(screen.getByText("Also in your access (3)")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /MYP 4 and 5: Extended Maths \+ Biology/ })).toHaveAttribute("href", "/student/resources/maths-bio/");
+      // The two products of one course share its progress: it counts once.
+      expect(screen.getByText("142")).toBeInTheDocument();
+    });
+
+    it("groups courses by programme once a student has more than one", async () => {
+      state.grants = new Map(["maths", "biology", "dp-aa"].map((slug) => [`product:${slug}`, null]));
+      state.marks = [marksIn("id-maths")];
+      render(await StudentResourcesPage());
+      expect(screen.getByText("IB Diploma")).toBeInTheDocument();
+      expect(screen.getByText("MYP", { selector: "p.mb-3" })).toBeInTheDocument();
+    });
+
+    it("sends a student back to a timed paper still running", async () => {
+      state.grants = new Map([["product:maths", null], ["product:biology", null]]);
+      state.marks = [marksIn("id-maths")];
+      state.running = [{ productId: "id-biology" }];
+      render(await StudentResourcesPage());
+      expect(screen.getByRole("heading", { name: "Your timed paper is still running" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Return to the paper/ })).toHaveAttribute("href", "/student/resources/biology/?tab=mocks");
+    });
+
+    it("points at what is ready to review", async () => {
+      state.grants = new Map([["product:maths", null]]);
+      state.marks = [marksIn("id-maths")];
+      state.due = [{ productId: "id-maths", due: 3 }];
+      render(await StudentResourcesPage());
+      expect(screen.getByRole("link", { name: /Ready to review/ })).toHaveAttribute("href", "/student/resources/maths/?tab=list");
+      expect(screen.getByText("3 ready to review")).toBeInTheDocument();
+    });
+
+    it("shows no figures before the first question", async () => {
+      state.grants = new Map([["product:maths", null]]);
+      render(await StudentResourcesPage());
+      expect(screen.getByRole("heading", { name: "Start here" })).toBeInTheDocument();
+      expect(screen.queryByText("Your progress")).toBeNull();
+    });
   });
 
   it("sends a signed-out visitor to sign in and back", async () => {
