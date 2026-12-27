@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 
 /**
  * Why a family can trust the questions, in facts that hold for every product:
- * who runs IBGram (as the About page says), what every question carries, and
+ * who writes them, what every question carries, and
  * what we do not claim. Keep it to things that can be shown to be true: no
  * reviews, results, authorship or endorsement we cannot back.
  */
@@ -14,7 +14,7 @@ export function Trust({ id, questions = 0, programme = "both" }: { id: string; /
     both: "Each question sits under its syllabus topic. In MYP, each part is also tagged to a criterion, A to D.",
   }[programme];
   const facts = [
-    { t: "Original questions", d: "Written new in the style of the real exam, never copied from past papers. You have not seen them before, so your score tells you something." },
+    { t: "Original questions", d: "Written new by our team in the style of the real exam, never copied from past papers. You have not seen them before, so your score tells you something." },
     {
       t: "A worked solution for every part",
       d: questions > 0 ? `All ${questions.toLocaleString("en")} questions have one, so a wrong answer always ends with how to do it.` : "Not only the final answer: every part of every question shows how to do it.",
@@ -31,12 +31,12 @@ export function Trust({ id, questions = 0, programme = "both" }: { id: string; /
           Why families can trust these questions
         </h2>
         <p className="mt-4 text-[16px] leading-relaxed text-muted-foreground">
-          IBGram is an IB and IGCSE tutoring platform based in Gurugram, India. It was founded by Ajay Vatsyayan, who has spent over a
-          decade teaching IB DP Maths and Physics one to one.
+          Every question is written by the IBGram team. IBGram is an IB and IGCSE tutoring platform based in Gurugram, India, so when a
+          topic will not stick, you can find a tutor for it on the same site.
         </p>
         <ul className="no-accent-cycle mt-5 grid gap-2.5 text-[15px] font-bold">
           {[
-            { href: "/about-us/", label: "About IBGram and its founder" },
+            { href: "/about-us/", label: "About IBGram" },
             { href: "/tutors/", label: "IB and IGCSE tutors on IBGram" },
           ].map((link) => (
             <li key={link.href}>

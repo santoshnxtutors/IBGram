@@ -86,13 +86,12 @@ const PUBLISHER = {
   "@id": `${absoluteUrl("/")}#organization`,
   name: "IB Gram",
   url: absoluteUrl("/about-us/"),
-  founder: { "@type": "Person", name: "Ajay Vatsyayan" },
 };
 
 const FAQS: { q: string; a: string }[] = [
   {
     q: "Are these IB or IGCSE past papers?",
-    a: "No. Every paper and question here is original, written in the style of the real exam: the same structure, timing, command terms and mark allocations. Past papers are sold or published by the IB and Cambridge themselves; use them too. Original mocks matter because you have not seen them before, so your score tells you something.",
+    a: "No. Every paper and question here is original, written by the IBGram team in the style of the real exam: the same structure, timing, command terms and mark allocations. Past papers are sold or published by the IB and Cambridge themselves; use them too. Original mocks matter because you have not seen them before, so your score tells you something.",
   },
   {
     q: "How are the questions checked?",

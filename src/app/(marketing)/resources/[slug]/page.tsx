@@ -182,7 +182,7 @@ export default async function ResourcePage({ params }: Props) {
     ...own,
     {
       q: "Is this an official IB or Cambridge paper?",
-      a: "No. Every question is original, written in the style of the real exam and never copied from past papers. IB Gram is not affiliated with or endorsed by the IB, Cambridge International or Pearson Edexcel.",
+      a: "No. Every question is original, written by the IBGram team in the style of the real exam and never copied from past papers. IB Gram is not affiliated with or endorsed by the IB, Cambridge International or Pearson Edexcel.",
     },
     !covered(/checked/i) && {
       q: "How are the questions checked?",

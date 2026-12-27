@@ -130,7 +130,7 @@ export function ResourcesGrid({ topic = "" }: { topic?: string }) {
               IB DP Maths and MYP practice that marks itself
             </h2>
             <p className="mt-4 max-w-xl text-[16px] leading-relaxed text-white/85 text-pretty sm:text-[17px]">
-              {TOTAL} original questions and timed mock exams. Your child types an answer, sees each mark won or lost, and gets a worked
+              {TOTAL} original questions and timed mock exams, written by the IBGram team. Your child types an answer, sees each mark won or lost, and gets a worked
               solution for every part.
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
