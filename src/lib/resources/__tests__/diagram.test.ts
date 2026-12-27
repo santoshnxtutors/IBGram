@@ -186,7 +186,7 @@ describe("escaping", () => {
 describe("validation", () => {
   const first = (spec: unknown) => diagramSpecErrors(spec)[0] ?? "";
   it("names the problem in a few words", () => {
-    expect(first({ ...network, kind: "graph" })).toBe('kind must be "network", "plane" or "tree"');
+    expect(first({ ...network, kind: "graph" })).toBe('kind must be "network", "plane", "tree", "circuit", "rays", "flow" or "field"');
     expect(first({ ...network, alt: undefined })).toBe("alt is required: describe the diagram in words");
     expect(first({ ...network, edges: [["A", "Z", 3]] })).toBe('edge 1: no vertex "Z"');
     expect(first({ ...network, highlight: ["A-C"] })).toBe('highlight "A-C": there is no edge A-C');
