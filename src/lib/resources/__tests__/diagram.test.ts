@@ -56,9 +56,10 @@ const tree = {
 
 describe("renderDiagram: network", () => {
   const svg = renderDiagram(network);
-  it("draws every vertex label and weight, with a title and role", () => {
+  it("draws every vertex label and weight, with its alt text for screen readers and no hover tooltip", () => {
     for (const label of ["A", "B", "C", "D", "7", "8", "5", "11", "4.5"]) expect(svg).toContain(`>${label}<`);
-    expect(svg).toMatch(/^<svg [^>]*role="img"[^>]*><title>Weighted network A to D<\/title>/);
+    expect(svg).toMatch(/^<svg [^>]*role="img" aria-label="Weighted network A to D"/);
+    expect(svg).not.toContain("<title");
     expect(svg).toContain('stroke="currentColor"');
     expect(svg).toContain('stroke-width="3.4"'); // the highlighted edge
   });
