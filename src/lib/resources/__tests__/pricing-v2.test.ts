@@ -249,12 +249,33 @@ describe("launch price", () => {
   const launched = { ...hl, details: { ...hl.details, launch: { priceUsd: 179, until: "2027-01-31" } } };
 
   it("is the price until the end of its day, then the set price", () => {
-    expect(offer.effectivePrice(launched, NOW)).toEqual({ priceUsd: 179, listUsd: 219, launch: { until: "2027-01-31", label: "Launch price until 31 Jan 2027" } });
+    expect(offer.effectivePrice(launched, NOW)).toEqual({ priceUsd: 179, listUsd: 219, launch: { until: "2027-01-31", label: "Offer until 31 Jan 2027" } });
     expect(offer.effectivePrice(launched, new Date("2027-01-31T18:29:00Z")).priceUsd).toBe(179);
     expect(offer.effectivePrice(launched, new Date("2027-01-31T18:30:00Z"))).toEqual({ priceUsd: 219, listUsd: 219, launch: null });
     // A "launch" price above the set price is ignored.
     expect(offer.effectivePrice({ ...hl, details: { launch: { priceUsd: 250, until: "2027-01-31" } } }, NOW).priceUsd).toBe(219);
     expect(offer.atTodaysPrice(launched, NOW).priceUsd).toBe(179);
+  });
+
+  it("with a start date, waits for the start of that day in India", () => {
+    const summer = (launch: object) => ({ ...hl, details: { ...hl.details, launch: { priceUsd: 179, until: "2028-06-30", label: "Summer offer until 30 Jun 2028", ...launch } } });
+    const offered = summer({ from: "2028-06-01" });
+    expect(offer.effectivePrice(offered, NOW)).toEqual({ priceUsd: 219, listUsd: 219, launch: null });
+    expect(offer.effectivePrice(offered, new Date("2028-05-31T18:29:59.999Z")).launch).toBeNull();
+    expect(offer.effectivePrice(offered, new Date("2028-05-31T18:30:00Z"))).toEqual({
+      priceUsd: 179,
+      listUsd: 219,
+      launch: { until: "2028-06-30", label: "Summer offer until 30 Jun 2028" },
+    });
+    expect(offer.effectivePrice(offered, new Date("2028-06-30T18:29:59Z")).priceUsd).toBe(179);
+    expect(offer.effectivePrice(offered, new Date("2028-06-30T18:30:00Z")).priceUsd).toBe(219);
+    // A start that is not a real day never starts the offer.
+    for (const from of ["", "2028-06-31", "1 June 2028"]) {
+      expect(offer.effectivePrice(summer({ from }), new Date("2028-06-10T00:00:00Z")).priceUsd).toBe(219);
+      expect(offer.offerDetailErrors("x", summer({ from }).details)).toHaveLength(1);
+    }
+    expect(offer.offerDetailErrors("x", offered.details)).toEqual([]);
+    expect(offer.offerDetailErrors("x", summer({ from: "2028-07-01" }).details)).toHaveLength(1);
   });
 
   it("is what credits come off, and what the cap is measured against", async () => {

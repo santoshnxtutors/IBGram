@@ -18,7 +18,7 @@ export type PriceView = {
   rateText: string | null;
   /** While a launch price runs: the set price, struck through beside it, in the same currency; `usd` is its dollar price. */
   was?: { amount: number; label: string; usd?: number };
-  /** "Launch price until 31 Jan 2027". */
+  /** "New Year discount until 5 Jan 2027". */
   note?: string;
   /**
    * The dollar price this figure was made from, as the server set it: today's

@@ -33,6 +33,12 @@ export function endOfDay(ymd: string | null | undefined): Date | null {
   return new Date(Date.UTC(y, mo - 1, d, 23, 59, 59, 999) - 330 * 60_000);
 }
 
+/** The first moment of a "YYYY-MM-DD" day in India time. Null for anything that is not a real calendar day. */
+export function startOfDay(ymd: string | null | undefined): Date | null {
+  const end = endOfDay(ymd);
+  return end && new Date(end.getTime() - 86_400_000 + 1);
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -53,22 +59,26 @@ export type EffectivePrice = {
   priceUsd: number;
   /** The set price, struck through beside a launch price. */
   listUsd: number;
-  /** "Launch price until 31 Jan 2027", while a launch price runs. */
+  /** "New Year discount until 5 Jan 2027" (its `label`), while a launch price runs. */
   launch: { until: string; label: string } | null;
 };
 
 /**
  * THE price rule. Every price shown, every Razorpay amount, every seat quote
  * and every credit reads the product's price through this, with the server's
- * clock. A launch price counts only while it is lower than the set price.
+ * clock. A launch price counts only while it is lower than the set price, and
+ * only from the start of `from` when it has one: a `from` that is not a real
+ * day keeps the set price, so a slip can never start an offer early.
  */
 export function effectivePrice(product: Priceable, now: Date = new Date()): EffectivePrice {
   const listUsd = cents(Number(product.priceUsd));
   const launch = product.details?.launch;
   const ends = launch ? endOfDay(launch.until) : null;
+  const starts = launch?.from === undefined ? null : startOfDay(launch.from);
+  const begun = launch?.from === undefined || (starts !== null && now >= starts);
   const price = Number(launch?.priceUsd);
-  if (launch && ends && now <= ends && Number.isFinite(price) && price > 0 && price < listUsd) {
-    return { priceUsd: cents(price), listUsd, launch: { until: launch.until, label: launch.label?.trim() || `Launch price until ${dayLabel(launch.until)}` } };
+  if (launch && ends && begun && now <= ends && Number.isFinite(price) && price > 0 && price < listUsd) {
+    return { priceUsd: cents(price), listUsd, launch: { until: launch.until, label: launch.label?.trim() || `Offer until ${dayLabel(launch.until)}` } };
   }
   return { priceUsd: listUsd, listUsd, launch: null };
 }
@@ -271,7 +281,9 @@ export function offerDetailErrors(slug: string, details: ProductDetails | null |
   if (d.launch !== undefined) {
     const price = Number(d.launch?.priceUsd);
     if (!(Number.isFinite(price) && price > 0 && Math.abs(price * 100 - Math.round(price * 100)) < 1e-6) || !endOfDay(d.launch?.until)) {
-      errors.push('details.launch is { priceUsd (above 0, 2 decimals), until: "YYYY-MM-DD", label? }');
+      errors.push('details.launch is { priceUsd (above 0, 2 decimals), until: "YYYY-MM-DD", label?, from? }');
+    } else if (d.launch.from !== undefined && !(startOfDay(d.launch.from) && d.launch.from <= d.launch.until)) {
+      errors.push('details.launch.from is a date, "YYYY-MM-DD", on or before until');
     }
   }
   if (d.choice !== undefined && !(typeof d.choice?.course === "string" && d.choice.course.trim() && (CHOICE_OPTIONS as readonly string[]).includes(d.choice.option))) {
