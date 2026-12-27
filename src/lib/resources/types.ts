@@ -327,8 +327,12 @@ export type ProductDetails = {
   reveal?: Partial<import("./reveal").RevealSettings>;
   /** Credit at checkout: a PAID order of `slug` within `withinDays` of its payment takes what was paid off this price. Never on licences. */
   creditFrom?: { slug: string; withinDays: number }[];
-  /** A launch price: until the end of `until` ("YYYY-MM-DD", India time) every price, credit and seat quote uses `priceUsd`. */
-  launch?: { priceUsd: number; until: string; label?: string };
+  /**
+   * An offer: until the end of `until` ("YYYY-MM-DD", India time) every price, credit and seat quote uses `priceUsd`.
+   * With `from`, it starts by itself at the start of that day; without one it runs at once. `label` is what buyers read
+   * ("New Year discount until 5 Jan 2027").
+   */
+  launch?: { priceUsd: number; until: string; from?: string; label?: string };
   /** The Family Pass: sold only as the Family plan (one parent, exactly two children's logins), never to one login. */
   family?: boolean;
   /**
