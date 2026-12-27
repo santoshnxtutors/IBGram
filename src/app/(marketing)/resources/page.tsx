@@ -10,6 +10,7 @@ import { MarkerDemo } from "@/components/resources/MarkerDemo";
 import { ResourceFaq } from "@/components/resources/Faq";
 import { PriceTag } from "@/components/resources/PriceTag";
 import { Storefront } from "@/components/resources/Storefront";
+import { Trust } from "@/components/resources/Trust";
 import { courseCounts, listCatalogue } from "@/lib/resources/catalogue";
 import type { PriceView } from "@/lib/resources/money";
 import { accessLine, onSale, shelfOf } from "@/lib/resources/offer";
@@ -80,10 +81,21 @@ export const metadata: Metadata = {
   },
 };
 
+const PUBLISHER = {
+  "@type": "EducationalOrganization",
+  "@id": `${absoluteUrl("/")}#organization`,
+  name: "IB Gram",
+  url: absoluteUrl("/about-us/"),
+};
+
 const FAQS: { q: string; a: string }[] = [
   {
     q: "Are these IB or IGCSE past papers?",
-    a: "No. Every paper and question here is original, written in the style of the real exam: the same structure, timing, command terms and mark allocations. Past papers are sold or published by the IB and Cambridge themselves; use them too. Original mocks matter because you have not seen them before, so your score tells you something.",
+    a: "No. Every paper and question here is original, written by the IBGram team in the style of the real exam: the same structure, timing, command terms and mark allocations. Past papers are sold or published by the IB and Cambridge themselves; use them too. Original mocks matter because you have not seen them before, so your score tells you something.",
+  },
+  {
+    q: "How are the questions checked?",
+    a: "Every question gets a second, separate check of its answer, its marks and its wording before it goes live, and every part has a worked solution. If something still looks wrong, there is a button under each marked question to report it, and it goes straight to our team.",
   },
   {
     q: "How does the auto-marking work?",
@@ -162,6 +174,7 @@ export default async function ResourcesHubPage() {
         url: URL,
         description: DESCRIPTION,
         isPartOf: { "@type": "WebSite", name: "IB Gram", url: absoluteUrl("/") },
+        publisher: PUBLISHER,
         mainEntity: {
           "@type": "ItemList",
           numberOfItems: items.length,
@@ -273,18 +286,24 @@ export default async function ResourcesHubPage() {
         ) : null}
       </div>
 
+      {/* ── Who stands behind it, and what we can show ───────── */}
+      <section aria-labelledby="trust-heading" className="border-t border-border bg-card py-14 md:py-20">
+        <div className="no-accent-cycle mk-container">
+          <Trust id="trust-heading" questions={questions} />
+        </div>
+      </section>
+
       {/* ── What a buyer needs to know before paying ─────────── */}
       <section aria-labelledby="terms-heading" className="border-t border-border py-12 md:py-16">
         <div className="mk-container">
           <h2 id="terms-heading" className="text-[1.4rem] font-extrabold tracking-[-0.025em] text-foreground sm:text-[1.6rem]">
             Before you pay
           </h2>
-          <dl className="mt-6 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="mt-6 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             {[
               ["You pay once", "Nothing renews and there is nothing to cancel. Access lasts for the time shown on each course."],
               ["The price you see is the price", "Prices are set in US dollars and shown in your currency. The amount on the page is the amount charged."],
               ["It opens straight away", "The course is in your account as soon as the payment is confirmed, on your phone, tablet or laptop."],
-              ["The questions are original", "They follow the style of the real exam. IBGram is not affiliated with or endorsed by the IB."],
             ].map(([title, text]) => (
               <div key={title}>
                 <dt className="text-[16px] font-bold text-foreground">{title}</dt>

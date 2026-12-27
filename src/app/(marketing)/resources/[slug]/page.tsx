@@ -14,6 +14,7 @@ import { Paper } from "@/components/resources/Paper";
 import { Booklet, ResourceCard, toCard } from "@/components/resources/Booklet";
 import { PriceTag } from "@/components/resources/PriceTag";
 import { ResourceFaq } from "@/components/resources/Faq";
+import { Trust } from "@/components/resources/Trust";
 import { Rich } from "@/components/resources/Rich";
 import { CourseGlance, SyllabusExplorer, coursesIn } from "@/components/resources/SyllabusTree";
 import { catalogueItem, listCatalogue } from "@/lib/resources/catalogue";
@@ -170,7 +171,7 @@ export default async function ResourcePage({ params }: Props) {
     if (counted.length > 0 && amounts.length === counted.length) worth[code] = Math.round(amounts.reduce((sum, n) => sum + n, 0) * 100) / 100;
   }
 
-  // At least six answers on every page: the product's own first, then general ones it does not already cover.
+  // At least seven answers on every page: the product's own first, then general ones it does not already cover.
   type Faq = { q: string; a: string };
   const own: Faq[] = d.faqs ?? [];
   const covered = (re: RegExp) => own.some((faq) => re.test(faq.q));
@@ -181,7 +182,11 @@ export default async function ResourcePage({ params }: Props) {
     ...own,
     {
       q: "Is this an official IB or Cambridge paper?",
-      a: "No. It is original, written by IBGram tutors in the style of the real exam. IB Gram is not affiliated with or endorsed by the IB, Cambridge International or Pearson Edexcel.",
+      a: "No. Every question is original, written by the IBGram team in the style of the real exam and never copied from past papers. IB Gram is not affiliated with or endorsed by the IB, Cambridge International or Pearson Edexcel.",
+    },
+    !covered(/checked/i) && {
+      q: "How are the questions checked?",
+      a: "Every question gets a second, separate check of its answer, its marks and its wording before it goes live, and every part has a worked solution. If something still looks wrong, there is a button under each marked question to report it, and it goes straight to our team.",
     },
     !covered(/currenc/i) && {
       q: "Can I pay in my own currency?",
@@ -224,7 +229,7 @@ export default async function ResourcePage({ params }: Props) {
       a: `Yes. Each of the ${included.length} courses in this bundle is also sold on its own. They are listed above, each linking to its own page.`,
     },
   ].filter((faq): faq is Faq => Boolean(faq));
-  const faqs = [...base, ...general].slice(0, Math.max(6, base.length));
+  const faqs = [...base, ...general].slice(0, Math.max(7, base.length));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -476,6 +481,12 @@ export default async function ResourcePage({ params }: Props) {
               </div>
             )}
           </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="trust-heading" className="border-t border-border bg-background py-12 md:py-16">
+        <div className="no-accent-cycle mk-container">
+          <Trust id="trust-heading" programme={family ? "both" : isDp(item.programme) ? "dp" : /MYP/i.test(item.programme) ? "myp" : "both"} />
         </div>
       </section>
 

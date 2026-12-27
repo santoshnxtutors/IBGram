@@ -16,12 +16,14 @@ describe("isIgcseOnly", () => {
 
 describe("ResourcesGrid", () => {
   // The owner's rule: Resources are live, so no tile promises something that is not for sale.
-  it.each(["IB Physics HL Tutor in Gurgaon", "IB and IGCSE Tutors in Dubai"])("%s: every tile opens a live resource", (topic) => {
+  it.each(["IB Physics HL Tutor in Gurgaon", "IB and IGCSE Tutors in Dubai"])("%s: every link opens a live resource or its place in the shop", (topic) => {
     render(<ResourcesGrid topic={topic} />);
-    const tiles = screen.getAllByRole("heading", { level: 3 });
-    for (const tile of tiles) {
-      expect(tile.querySelector("a")?.getAttribute("href") ?? tile.parentElement?.parentElement?.querySelector("a")?.getAttribute("href")).toMatch(/^\/resources\/[a-z0-9-]+\/?$/); // next/link drops the slash outside the app's config
-    }
+    // next/link drops the closing slash outside the app's config.
+    const slugs = ["dp-maths-aa-hl", "dp-maths-ai-hl", "family-pass", ...["complete", "extended-maths", "standard-maths", "biology", "chemistry", "physics", "sciences"].map((s) => `myp-${s}-4-5`)];
+    const shop = ["", "#try", "#ib-diploma", "#myp"];
+    const allowed = new Set([...slugs.map((slug) => `/resources/${slug}`), ...shop.map((place) => `/resources${place}`)]);
+    const links = screen.getAllByRole("link").map((link) => (link.getAttribute("href") ?? "").replace(/\/(#|$)/, "$1"));
+    expect(new Set(links)).toEqual(allowed);
     expect(screen.queryByText(/^next$/i)).toBeNull();
     expect(screen.queryByText(/coming soon|written next|are next/i)).toBeNull();
   });
