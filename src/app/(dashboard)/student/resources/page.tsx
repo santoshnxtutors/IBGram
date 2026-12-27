@@ -6,18 +6,22 @@ import "@/components/resources/resources.css";
 import { EmptyInvite, NotMigrated, PageTitle, Section, Timestamp, TrackMeter, studentButton } from "@/components/student";
 import { PriceTag } from "@/components/resources/Catalogue";
 import { EndsSoon, MarkCircle, OwnedCover, ShelfCover, bandLine, paperFacts, shortTitle } from "@/components/resources/Cover";
+import { ContinueCourse, CourseCard, RepeatsList, StudyFigures } from "@/components/resources/Library";
 import { getServerUser } from "@/lib/auth/server";
 import { libraryOf, type Library, type LibraryEntry } from "@/lib/resources/library";
+import { byProgramme, studyTotals } from "@/lib/resources/library-shape";
 import type { PriceView } from "@/lib/resources/money";
 import { offeredPricesFor } from "@/lib/resources/pricing";
 import { KIND_LABEL, type CatalogueItem, type ResourceKind } from "@/lib/resources/types";
 import { loginPath } from "@/lib/return-to";
 
 /**
- * My Resources. It opens on one decision ("pick up where you left off", or
- * "start here" when nothing is owned), then every owned paper as a cover with
- * its score, then the rest of the shelf. Unowned items open the same workspace
- * locked, with the Buy card, so buying never leaves the dashboard.
+ * My Resources. It opens on one decision: carry on with the course last used,
+ * with its question bank, practice, mocks and list one tap away. Then the
+ * student's figures, their other courses by programme (each course once,
+ * however many passes open it), their papers, and the rest of the shelf.
+ * Unowned items open the same workspace locked, with the Buy card, so buying
+ * never leaves the dashboard.
  */
 
 /** Like every other student page: back within 30 s reuses the copy instead of waiting on the server. */
@@ -154,8 +158,11 @@ export default async function StudentResourcesPage() {
 
   const forSale = [...(lib.pass ? [lib.pass] : []), ...lib.more, ...lib.moreOther];
   const prices = forSale.length ? await offeredPricesFor(forSale) : {};
-  // The lead card already shows the most recent one.
-  const rest = lib.owned.slice(1);
+  // The lead card already shows this one.
+  const rest = lib.owned.filter((entry) => entry !== lib.resume);
+  const courses = byProgramme(rest.filter((entry) => entry.course));
+  const papers = rest.filter((entry) => !entry.course);
+  const totals = studyTotals(lib.owned);
   const shelfCount = lib.more.length + lib.moreOther.length + (lib.pass ? 1 : 0);
 
   return (
@@ -163,7 +170,11 @@ export default async function StudentResourcesPage() {
       <PageTitle
         eyebrow={lib.hasPass ? "Your library · All-access pass" : "Your library"}
         title="Resources"
-        lede="Mock papers, practice tests, question banks and planners for IB and IGCSE. Final answers mark themselves, with a worked solution for every part."
+        lede={
+          lib.owned.length
+            ? undefined
+            : "Mock papers, practice tests, question banks and planners for IB and IGCSE. Final answers mark themselves, with a worked solution for every part."
+        }
         actions={
           shelfCount > 0 ? (
             <a href="#shelf" {...studentButton("ghost")}>
@@ -177,16 +188,47 @@ export default async function StudentResourcesPage() {
         <EmptyInvite title="The shelf is being stocked" icon={<LibraryIcon className="size-5" />}>
           New papers and practice tests are on their way. Your tutors can share worksheets with you in the meantime.
         </EmptyInvite>
+      ) : lib.resume?.course ? (
+        <ContinueCourse entry={lib.resume} course={lib.resume.course} />
       ) : lib.resume ? (
         <Lead item={lib.resume.item} entry={lib.resume} />
       ) : lib.starter ? (
         <Lead item={lib.starter} price={prices[lib.starter.slug]} />
       ) : null}
 
-      {rest.length > 0 && (
-        <Section label="Also yours" count={rest.length}>
+      {totals && (
+        <Section label="Your progress">
+          <StudyFigures totals={totals} />
+        </Section>
+      )}
+
+      {courses.length > 0 && (
+        <Section label={lib.resume?.course ? "Your other courses" : "Your courses"} count={rest.length - papers.length} bodyClassName="flex flex-col gap-6">
+          {courses.map((group) => (
+            <div key={group.name} className="min-w-0">
+              {courses.length > 1 ? (
+                <p className="mb-3 text-sm font-bold" style={{ color: "var(--ac-ink-2)" }}>
+                  {group.name}
+                </p>
+              ) : null}
+              <ul className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+                {group.entries.map((entry) =>
+                  entry.course ? (
+                    <li key={entry.item.id} className="min-w-0">
+                      <CourseCard entry={entry} course={entry.course} />
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            </div>
+          ))}
+        </Section>
+      )}
+
+      {papers.length > 0 && (
+        <Section label="Your papers and planners" count={papers.length}>
           <ul className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
-            {rest.map((entry) => (
+            {papers.map((entry) => (
               <li key={entry.item.id} className="min-w-0">
                 <OwnedCover entry={entry} />
               </li>
@@ -194,6 +236,8 @@ export default async function StudentResourcesPage() {
           </ul>
         </Section>
       )}
+
+      <RepeatsList entries={lib.repeats} />
 
       {shelfCount > 0 && (
         <Section label={lib.owned.length ? "Get more" : "The shelf"} id="shelf" count={shelfCount}>
@@ -233,7 +277,7 @@ export default async function StudentResourcesPage() {
       <Section label="From your tutors">
         <div className="st-card flex min-w-0 flex-wrap items-center gap-4 p-5 sm:p-6">
           <FolderOpen aria-hidden className="size-5 shrink-0" style={{ color: "var(--ac-navy-500)" }} />
-          <p className="min-w-0 flex-1" style={{ color: "var(--ac-ink-2)" }}>
+          <p className="min-w-0 flex-1 basis-52" style={{ color: "var(--ac-ink-2)" }}>
             Worksheets, notes and recordings your tutors share are on Classes.
           </p>
           <Link href="/student/schedule/#resources" {...studentButton("ghost")}>

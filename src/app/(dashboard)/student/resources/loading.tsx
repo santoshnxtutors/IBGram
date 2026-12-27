@@ -8,7 +8,8 @@ export default function Loading() {
   return (
     <div className="flex flex-col gap-7 sm:gap-8">
       <PageTitle eyebrow="Your library" title="Resources" />
-      <Skeleton lines={3} height={148} label="Loading your resources" />
+      <Skeleton lines={1} height={232} label="Loading your resources" />
+      <Skeleton lines={1} height={112} label="Loading your progress" />
     </div>
   );
 }

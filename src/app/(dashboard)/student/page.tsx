@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import "@/components/resources/resources.css";
 import { Section, studentButton } from "@/components/student";
-import { HomeResources } from "@/components/resources/Cover";
+import { HomeResources } from "@/components/resources/Library";
 import { getServerUser, isViewingAs } from "@/lib/auth/server";
 import { SESSION_COOKIE, backendUrl } from "@/lib/backend-proxy";
 import type { Booking, DemoRequest } from "@/lib/bookings/api";

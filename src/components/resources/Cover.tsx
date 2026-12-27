@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 
-import { Timestamp, TrackMeter, studentButton } from "@/components/student";
+import { Timestamp, TrackMeter } from "@/components/student";
 import { cn } from "@/lib/utils";
 import type { LibraryEntry } from "@/lib/resources/library";
 import { shelfTitle } from "@/lib/resources/offer";
@@ -16,15 +16,18 @@ import { kindLabelOf, type CatalogueItem } from "@/lib/resources/types";
  * No hooks: renders on the server and inside client trees alike.
  */
 
-/** The course's shelf name ("IB Maths AA (SL + HL)") on its full choice, else the title before any colon. */
-export const shortTitle = (item: CatalogueItem) => shelfTitle(item).split(":")[0];
+/**
+ * The course's shelf name ("IB Maths AA (SL + HL)") on its full choice, else the title before any
+ * colon. A bundle keeps its whole title: what comes after the colon is what tells two bundles apart.
+ */
+export const shortTitle = (item: CatalogueItem) => (item.kind === "bundle" && !item.details.family ? item.title : shelfTitle(item).split(":")[0]);
 
 export function paperFacts(item: CatalogueItem): string {
   const d = item.details;
   const bits: string[] = [];
   if (d.minutes) bits.push(d.minutes % 60 === 0 ? `${d.minutes / 60} h` : d.minutes > 60 ? `${Math.floor(d.minutes / 60)} h ${d.minutes % 60} min` : `${d.minutes} min`);
   if (d.marks) bits.push(`${d.marks} marks`);
-  if (!d.marks && item.questionCount) bits.push(`${item.questionCount} questions`);
+  if (!d.marks && item.questionCount) bits.push(`${item.questionCount.toLocaleString("en")} questions`);
   return bits.join(" · ");
 }
 
@@ -172,40 +175,5 @@ export function ShelfCover({ item, price, className }: { item: CatalogueItem; pr
         </span>
       </span>
     </Link>
-  );
-}
-
-/**
- * The Home block: up to three owned covers, or one line inviting a first
- * resource. Sideways on a phone, like Your tutors.
- */
-export function HomeResources({ owned, starter }: { owned: LibraryEntry[]; starter: CatalogueItem | null }) {
-  if (owned.length > 0) {
-    return (
-      <ul className="st-scroll-x -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 @3xl:mx-0 @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @3xl:px-0">
-        {owned.slice(0, 3).map((entry) => (
-          <li key={entry.item.id} className="flex w-70 shrink-0 @3xl:w-auto">
-            <OwnedCover entry={entry} className="w-full" />
-          </li>
-        ))}
-      </ul>
-    );
-  }
-  return (
-    <div className="st-card flex min-w-0 flex-wrap items-center gap-4 overflow-hidden p-5 sm:p-6">
-      <span aria-hidden className="hidden h-12 w-1 shrink-0 rounded-full sm:block" style={{ background: "var(--st-go)" }} />
-      <p className="min-w-0 flex-1" style={{ color: "var(--ac-ink-2)" }}>
-        <span className="font-bold" style={{ color: "var(--ac-ink)" }}>
-          Mock papers and practice tests that mark themselves.
-        </span>{" "}
-        {starter ? `Start with ${shortTitle(starter)} to find your gaps.` : "Every part comes with a worked solution."}
-      </p>
-      <Link
-        href={starter ? `/student/resources/${starter.slug}/` : "/student/resources/"}
-        {...studentButton("primary", "shrink-0")}
-      >
-        {starter ? "See inside" : "Browse resources"}
-      </Link>
-    </div>
   );
 }

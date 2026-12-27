@@ -5,6 +5,7 @@ import { unstable_cache } from "next/cache";
 
 import { prisma } from "@/lib/db";
 
+import type { CountRow } from "./library-shape";
 import type { CatalogueItem, ProductDetails, ResourceKind } from "./types";
 
 /**
@@ -63,6 +64,24 @@ const cached = unstable_cache(() => read({ status: "published" }), ["resources-c
   revalidate: 300,
   tags: [RESOURCES_TAG],
 });
+
+const cachedCounts = unstable_cache(
+  async (): Promise<CountRow[]> => {
+    const rows = await prisma.resQuestion.groupBy({
+      by: ["productId", "year", "extended"],
+      where: { status: "published", product: { kind: "suite" } },
+      _count: { _all: true },
+    });
+    return rows.map((row) => ({ productId: row.productId, year: row.year, extended: row.extended, count: row._count._all }));
+  },
+  ["resources-course-counts-v1"],
+  { revalidate: 300, tags: [RESOURCES_TAG] },
+);
+
+/** Every course's questions by year and tier, so a one-year or Standard product can say how many it opens. Never throws. */
+export async function courseCounts(): Promise<CountRow[]> {
+  return cachedCounts().catch(() => []);
+}
 
 /**
  * Products by slug WHATEVER their status, for people who already paid: an
