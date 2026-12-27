@@ -38,7 +38,7 @@ const IB_LIBRARY: Library = {
   badge: "New: DP Maths courses with timed mock exams",
   heading: "IB DP Maths and MYP courses, with timed mock exams",
   intro:
-    "Original questions written by the tutors who teach these courses, with mark schemes and worked solutions, and final answers marked the moment you finish. Pick one subject or a whole programme.",
+    "Original questions in the style of the real exam, each checked before it goes live and with a worked solution for every part, and final answers marked the moment you finish. Pick one subject or a whole programme.",
   covers: ["MYP 4–5", "IB Diploma"],
   feature: {
     eyebrow: "MYP 4 and 5 · Grades 9 and 10",
