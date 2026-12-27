@@ -151,6 +151,9 @@ function spans(text: string, fs: number): string {
 type Anchor = "start" | "middle" | "end";
 export type StrokeOpts = { width?: number; dashed?: boolean; opacity?: number; fill?: string; fillOpacity?: number; cls?: string };
 
+/** A paper-coloured edge round the letters. */
+const CLEAR = 'stroke-width="2" style="stroke:var(--ac-surface,#fff);paint-order:stroke"';
+
 /** left, top, right, bottom */
 export type Box = [number, number, number, number];
 
@@ -217,16 +220,16 @@ export class Canvas {
     this.texts.push([left, y - fs * 0.6, left + w, y + fs * 0.6]);
     const size = fs !== FS ? ` font-size="${n(fs)}"` : "";
     const a = anchor !== "start" ? ` text-anchor="${anchor}"` : "";
-    this.parts.push(`<text x="${n(x)}" y="${n(y + fs * 0.35)}"${a}${size} fill="currentColor" ${clear ? 'stroke-width="2" style="stroke:var(--ac-surface,#fff);paint-order:stroke"' : 'stroke="none"'}>${spans(label, fs)}</text>`);
+    this.parts.push(`<text x="${n(x)}" y="${n(y + fs * 0.35)}"${a}${size} fill="currentColor" ${clear ? CLEAR : 'stroke="none"'}>${spans(label, fs)}</text>`);
   }
 
   /** An upright sign or letter that belongs to a symbol (the A of an ammeter, a pole's N), never an italic variable. */
-  letter(x: number, y: number, sign: string, fs = FS): void {
+  letter(x: number, y: number, sign: string, fs = FS, clear = false): void {
     const w = [...sign].length * 0.62 * fs;
     this.include(x - w / 2, y - fs * 0.6);
     this.include(x + w / 2, y + fs * 0.6);
     this.texts.push([x - w / 2, y - fs * 0.5, x + w / 2, y + fs * 0.5]);
-    this.parts.push(`<text x="${n(x)}" y="${n(y + fs * 0.35)}" text-anchor="middle"${fs !== FS ? ` font-size="${n(fs)}"` : ""} fill="currentColor" stroke="none">${esc(sign)}</text>`);
+    this.parts.push(`<text x="${n(x)}" y="${n(y + fs * 0.35)}" text-anchor="middle"${fs !== FS ? ` font-size="${n(fs)}"` : ""} fill="currentColor" ${clear ? CLEAR : 'stroke="none"'}>${esc(sign)}</text>`);
   }
 
   /**
@@ -319,7 +322,7 @@ function crosses(a: Pt, b: Pt, box: Box): boolean {
 export class Labels {
   private boxes: Box[] = [];
   private lines: [Pt, Pt][] = [];
-  private waiting: { text: string; spots: Spot[]; fs: number }[] = [];
+  private waiting: { text: string; spots: Spot[]; fs: number; upright: boolean }[] = [];
 
   constructor(private canvas: Canvas) {}
 
@@ -333,12 +336,12 @@ export class Labels {
     this.lines.push([a, b]);
   }
 
-  put(text: string | undefined, spots: Spot[], fs = FS): void {
-    if (text?.trim()) this.waiting.push({ text, spots, fs });
+  put(text: string | undefined, spots: Spot[], fs = FS, upright = false): void {
+    if (text?.trim()) this.waiting.push({ text, spots, fs, upright });
   }
 
   flush(): void {
-    for (const { text, spots, fs } of this.waiting) {
+    for (const { text, spots, fs, upright } of this.waiting) {
       const w = textWidth(text, fs);
       const h = fs * 1.2;
       let best: { x: number; y: number; cost: number } | null = null;
@@ -353,7 +356,8 @@ export class Labels {
         if (!best || cost < best.cost) best = { x, y, cost };
         if (cost === 0) break;
       }
-      if (best) this.canvas.text(best.x, best.y, text, "middle", fs, true);
+      if (best && upright) this.canvas.letter(best.x, best.y, text, fs, true);
+      else if (best) this.canvas.text(best.x, best.y, text, "middle", fs, true);
     }
     this.waiting = [];
   }
