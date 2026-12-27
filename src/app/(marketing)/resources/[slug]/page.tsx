@@ -12,7 +12,7 @@ import { Choices, dpChoiceRows, mypYearRows } from "@/components/resources/Choic
 import { TeamBuyCard } from "@/components/resources/TeamBuyCard";
 import { Paper } from "@/components/resources/Paper";
 import { Booklet, ResourceCard, toCard } from "@/components/resources/Booklet";
-import { PriceTag } from "@/components/resources/Catalogue";
+import { PriceTag } from "@/components/resources/PriceTag";
 import { ResourceFaq } from "@/components/resources/Faq";
 import { Rich } from "@/components/resources/Rich";
 import { CourseGlance, SyllabusExplorer, coursesIn } from "@/components/resources/SyllabusTree";

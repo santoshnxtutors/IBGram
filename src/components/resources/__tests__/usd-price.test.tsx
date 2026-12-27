@@ -29,7 +29,7 @@ vi.mock("@/lib/resources/checkout-actions", () => ({
 }));
 
 const { BuyCard, UsdLine } = await import("../BuyCard");
-const { PriceTag } = await import("../Catalogue");
+const { PriceTag } = await import("../PriceTag");
 const { Choices, mypYearRows } = await import("../Choices");
 
 const inr = (amount: number, usd: number, was?: [number, number]): PriceView => ({
