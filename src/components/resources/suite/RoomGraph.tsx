@@ -40,8 +40,9 @@ export function RoomGraph({ play }: { play: Play }) {
   const middle = [0, 1].map((k) => dots.reduce((sum, d) => sum + d.at[k], 0) / (dots.length || 1));
   const nameAt = ([x, y]: number[]) => {
     const [dx, dy] = [px(x) - px(middle[0]), py(y) - py(middle[1])];
-    const far = Math.hypot(dx, dy) || 1;
-    return { x: px(x) + (dx / far) * 20, y: py(y) + (far === 1 ? -20 : (dy / far) * 20) + 6 };
+    const far = Math.hypot(dx, dy);
+    if (!far) return { x: px(x) + 16, y: py(y) - 10 };
+    return { x: px(x) + (dx / far) * 20, y: py(y) + (dy / far) * 20 + 6 };
   };
 
   const ticks = (from: number, to: number) => {
@@ -62,7 +63,7 @@ export function RoomGraph({ play }: { play: Play }) {
             <g key={`x${t}`}>
               <line x1={px(t)} x2={px(t)} y1={0} y2={H} stroke="#e6ecf5" />
               {t !== 0 && (
-                <text x={px(t)} y={Math.min(H - 4, py(0) + 16)} textAnchor="middle" fontSize="13" fill="#5d6b85">
+                <text x={px(t)} y={Math.min(H - 4, py(0) + 16)} textAnchor="middle" fontSize="13" className="max-sm:text-[22px]" fill="#5d6b85">
                   {String(t).replace("-", "−")}
                 </text>
               )}
@@ -72,7 +73,7 @@ export function RoomGraph({ play }: { play: Play }) {
             <g key={`y${t}`}>
               <line x1={0} x2={W} y1={py(t)} y2={py(t)} stroke="#e6ecf5" />
               {t !== 0 && (
-                <text x={Math.max(18, px(0) - 6)} y={py(t) + 4} textAnchor="end" fontSize="13" fill="#5d6b85">
+                <text x={Math.max(18, px(0) - 6)} y={py(t) + 4} textAnchor="end" fontSize="13" className="max-sm:text-[22px]" fill="#5d6b85">
                   {String(t).replace("-", "−")}
                 </text>
               )}
@@ -101,7 +102,7 @@ export function RoomGraph({ play }: { play: Play }) {
             <g key={i}>
               <circle cx={px(x)} cy={py(y)} r="6" fill="#0b1530" stroke="#fff" strokeWidth="2" />
               {name && (
-                <text {...nameAt([x, y])} textAnchor="middle" fontSize="19" fontWeight="600" fill="#0b1530" stroke="#fbfcfe" strokeWidth="4" paintOrder="stroke">
+                <text {...nameAt([x, y])} textAnchor="middle" fontSize="19" className="max-sm:text-[32px]" fontWeight="600" fill="#0b1530" stroke="#fbfcfe" strokeWidth="4" paintOrder="stroke">
                   {name}
                 </text>
               )}

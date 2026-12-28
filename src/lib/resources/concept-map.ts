@@ -13,7 +13,9 @@ export const FLOORS = ["Before MYP 4", "MYP Standard", "MYP Extended", "DP SL", 
 
 /** Where a course teaches the idea. `level` when that course has it on another floor (log laws: SL in AA, HL in AI). */
 export type Place = { suite: string; topic: string; section?: string; level?: number };
-export type Concept = { id: string; name: string; say: string; level: number; needs: string[]; up?: string[]; also?: string[]; at?: Place[] };
+/** A word that means this idea only in some topics: "tangent" is a ratio in one and a line in another. `in` is a topic path, or its beginning. */
+export type LocalWord = { word: string; in: string };
+export type Concept = { id: string; name: string; say: string; level: number; needs: string[]; up?: string[]; also?: string[]; local?: LocalWord[]; at?: Place[] };
 export type ConceptMap = { concepts: Concept[] };
 
 /** One room section as the index keeps it: enough to link to, none of its text. */
@@ -46,6 +48,7 @@ export function mapErrors(map: ConceptMap): string[] {
       if (words.has(w) && words.get(w) !== c.id) say(`shares the word "${w}" with ${words.get(w)}`);
       words.set(w, c.id);
     }
+    if (c.local?.some((l) => !l.word?.trim() || !l.in?.trim())) say("a local word needs the word and its topic");
   }
   // An idea that needs itself, round a loop, could never be started.
   const state = new Map<string, 1 | 2>();
@@ -73,9 +76,11 @@ const FIXED = /```[\s\S]*?```|\$\$[\s\S]+?\$\$|\$[^$]+?\$/g;
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Renders rich text with the first use of each known word made a button (`data-term`) that explains it. A span, not a button element: it must break and sit beside a full stop as text does. */
-export function termWriter(map: ConceptMap | null) {
+export function termWriter(map: ConceptMap | null, topic = "") {
   const words = new Map<string, string>();
   for (const c of map?.concepts ?? []) for (const w of [c.name, ...(c.also ?? [])]) words.set(w.toLowerCase(), c.id);
+  // What a word means in this topic comes before what it means anywhere else.
+  for (const c of map?.concepts ?? []) for (const l of c.local ?? []) if (topic.startsWith(l.in)) words.set(l.word.toLowerCase(), c.id);
   const list = [...words.keys()].sort((a, b) => b.length - a.length).map(literal);
   const find = list.length ? new RegExp(`(?<![\\w-])(?:${list.join("|")})(?![\\w-])`, "gi") : null;
   const mark = (text: string, seen: Set<string>) =>
@@ -304,7 +309,7 @@ const HARD_WORDS =
 
 /** Hard words a text uses that the map does not explain. */
 export function unexplained(texts: readonly string[], map: ConceptMap): string[] {
-  const known = new Set(map.concepts.flatMap((c) => [c.name, ...(c.also ?? [])]).map((w) => w.toLowerCase()));
+  const known = new Set(map.concepts.flatMap((c) => [c.name, ...(c.also ?? []), ...(c.local ?? []).map((l) => l.word)]).map((w) => w.toLowerCase()));
   // A known phrase explains the words inside it: "square root" covers its "root".
   const phrases = [...known].sort((a, b) => b.length - a.length).map(literal);
   const cover = phrases.length ? new RegExp(`(?<![\\w-])(?:${phrases.join("|")})(?![\\w-])`, "gi") : null;

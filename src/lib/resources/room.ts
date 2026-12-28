@@ -203,10 +203,10 @@ function ownView(s: RoomSection, base: ViewSection, w: (text: string) => string)
 }
 
 /** The room as this learner may read it: no Extended / HL sections for a lower tier, the opening only for a trial. */
-export function toViewRoom(room: Room, { extended, trial, map = null }: { extended: boolean; trial: boolean; map?: ConceptMap | null }): ViewRoom {
+export function toViewRoom(room: Room, { extended, trial, map = null, topic }: { extended: boolean; trial: boolean; map?: ConceptMap | null; topic?: string }): ViewRoom {
   const open = room.sections.filter((s) => extended || !s.extended);
   const shown = trial ? open.slice(0, TRIAL_SECTIONS) : open;
-  const write = termWriter(map);
+  const write = termWriter(map, topic);
   return { title: room.title, minutes: room.minutes, big: plainText(room.big), sections: shown.map((s) => viewSection(s, write)), more: open.length - shown.length };
 }
 

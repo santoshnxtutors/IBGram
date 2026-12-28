@@ -703,7 +703,7 @@ export async function roomAction(slug: string, topic: string) {
     const path = cleanTopic(g.open, topic);
     const [room, map] = path ? await Promise.all([roomOf(g.open.pool.id, path), mapOf(g.open.pool.id)]) : [null, null];
     if (!room) return { ok: false as const, error: "This topic has no concept room yet." };
-    return { ok: true as const, room: toViewRoom(room, { extended: g.open.extended, trial: !!g.trial, map }) };
+    return { ok: true as const, room: toViewRoom(room, { extended: g.open.extended, trial: !!g.trial, map, topic: path ?? undefined }) };
   } catch (error) {
     return failed(error);
   }

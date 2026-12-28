@@ -34,6 +34,19 @@ describe("Concept map", () => {
     expect(termWriter(null)("A slope.", new Set())).not.toContain("data-term");
   });
 
+  it("gives a word the meaning it has in the topic being read", () => {
+    const two = map();
+    two.concepts[1] = { ...two.concepts[1], local: [{ word: "Pitch", in: "roofs/" }] };
+    two.concepts[0] = { ...two.concepts[0], also: ["pitch"] };
+    const meaning = (topic?: string) => /data-term="([^"]+)"/.exec(termWriter(two, topic)("The pitch.", new Set()))?.[1];
+    expect(meaning("roofs/slate")).toBe(two.concepts[1].id);
+    expect(meaning("music/notes")).toBe(two.concepts[0].id);
+    expect(meaning()).toBe(two.concepts[0].id);
+    expect(mapErrors(two)).toEqual([]);
+    two.concepts[1].local = [{ word: "", in: "roofs/" }];
+    expect(mapErrors(two).join()).toContain("local word");
+  });
+
   it("opens notes and questions only where this learner may go", () => {
     expect(see().get("slope")).toMatchObject({ needs: ["ratio"], next: ["line"], up: ["rate"], open: { topic: "a/lines", section: "idea", drill: "lines/slope" } });
     expect(see().get("rate")).toMatchObject({ down: ["slope"], open: { topic: "b/rates", section: null, drill: null } });
