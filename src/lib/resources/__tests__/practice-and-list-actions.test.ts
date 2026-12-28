@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-const store = vi.hoisted(() => ({ questions: [] as Row[], marks: [] as Row[], sittings: [] as Row[], attempts: [] as Row[], saved: [] as Row[], remarks: [] as Row[], progress: null as unknown, notices: [] as Row[] }));
+const store = vi.hoisted(() => ({ questions: [] as Row[], marks: [] as Row[], sittings: [] as Row[], attempts: [] as Row[], saved: [] as Row[], remarks: [] as Row[], writing: [] as Row[], progress: null as unknown, notices: [] as Row[] }));
 const db = vi.hoisted(() => {
   const sameItem = (r: Row, w: Row) => r.userId === w.userId && r.productId === w.productId && r.kind === w.kind && r.ref === w.ref;
   const client: Row = {
@@ -63,6 +63,21 @@ const db = vi.hoisted(() => {
         store.remarks.push({ ...create });
       },
       deleteMany: async ({ where }: Row) => void (store.remarks = store.remarks.filter((r) => r.userId !== where.userId || r.questionId !== where.questionId)),
+    },
+    resRoom: {
+      findFirst: async ({ where }: Row) =>
+        where.topic === "algebra/one"
+          ? { content: { title: "One", minutes: 5, big: "B", sections: [{ id: "idea", title: "Idea", kind: "idea", text: "T" }, { id: "recall", title: "Say it", kind: "recall", items: [{ q: "Why?", a: "So." }] }, { id: "hard", title: "Hard", kind: "idea", text: "T", extended: true }] } }
+          : null,
+    },
+    resWriting: {
+      upsert: async ({ where, create, update }: Row) => {
+        const at = where.userId_productId_topic_section_place;
+        const row = store.writing.find((r) => Object.entries(at).every(([k, v]) => r[k] === v));
+        if (row) return Object.assign(row, update);
+        store.writing.push({ ...create });
+      },
+      deleteMany: async ({ where }: Row) => void (store.writing = store.writing.filter((r) => !Object.entries(where).every(([k, v]) => r[k] === v))),
     },
     resProgress: {
       upsert: async ({ create }: Row) => void (store.progress ??= create.state),
@@ -121,7 +136,7 @@ const good = (res: any) => {
 };
 
 beforeEach(() => {
-  Object.assign(store, { questions: Array.from({ length: 12 }, (_, i) => question(`q${i}`)), marks: [], sittings: [], attempts: [], saved: [], remarks: [], progress: null, notices: [] });
+  Object.assign(store, { questions: Array.from({ length: 12 }, (_, i) => question(`q${i}`)), marks: [], sittings: [], attempts: [], saved: [], remarks: [], writing: [], progress: null, notices: [] });
   Object.assign(course, { years: [4, 5], extended: true, programme: "MYP" });
   trial.scope = null;
   clearOutlineCache();
@@ -223,6 +238,32 @@ describe("the reminder job", () => {
     store.saved = [due("k1")];
     expect(await sweepReviewReminders()).toEqual({ due: 1, notices: 0 });
     expect(store.notices).toHaveLength(0);
+  });
+});
+
+describe("writing in a concept room", () => {
+  const at = ["myp", "algebra/one", "recall", "0"] as const;
+
+  it("keeps one row for a place with what it asked, changes it, and takes it away when it is emptied", async () => {
+    good(await act.saveWritingAction(...at, { text: "Because\nit is", said: null }));
+    good(await act.saveWritingAction(...at, { text: "Because", said: "not" }));
+    expect(store.writing).toEqual([{ userId: "u1", productId: "pool", topic: "algebra/one", section: "recall", place: "0", part: "Say it", ask: "Why?", text: "Because", said: "not" }]);
+    good(await act.saveWritingAction(...at, { text: "  ", said: null }));
+    expect(store.writing).toEqual([]);
+  });
+
+  it("refuses a place that is not in the student's room", async () => {
+    const no = async (topic: string, section: string, place: string, input: unknown = { text: "a" }) => expect((await act.saveWritingAction("myp", topic, section, place, input)).ok).toBe(false);
+    await no("algebra/two", "recall", "0");
+    await no("algebra/one", "recall", "1");
+    await no("algebra/one", "recall", "constructor");
+    await no("algebra/one", "gone", "note");
+    await no("algebra/one", "recall", "0", { text: 5 });
+    course.extended = false;
+    await no("algebra/one", "hard", "note");
+    course.extended = true;
+    good(await act.saveWritingAction("myp", "algebra/one", "hard", "note", { text: "mine" }));
+    expect(store.writing).toHaveLength(1);
   });
 });
 

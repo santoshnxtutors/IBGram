@@ -8,6 +8,9 @@ import { practiceOf, practiceTitle } from "./practice-paper";
 import { outlineOf } from "./questions";
 import type { RemarkItem } from "./remarks";
 import { remarksOf } from "./remarks-db";
+import { renderRich } from "./rich";
+import { placeKey, SAIDS, type WritingItem } from "./writing";
+import { writingOf } from "./writing-db";
 import type { SavedKind } from "./review-plan";
 import { sectionsBySkill } from "./room";
 import { roomIndex } from "./rooms";
@@ -146,6 +149,8 @@ export type Dashboard = {
   list: { saved: ListItem[]; mistakes: ListItem[]; mistakesTotal: number };
   /** The student's own remarks on questions, the latest first. */
   remarks: RemarkItem[];
+  /** What the student wrote in the Concept Rooms, the latest first; null when it could not be read just now. */
+  writing: WritingItem[] | null;
   /** Practice papers the student makes. */
   practice: PracticeView;
   next: { kind: "rung" | "mastery" | "mock" | "bank"; topic?: string; rung?: number; title: string; why: string } | null;
@@ -158,7 +163,7 @@ const MAY_EXAMS = Date.UTC(2027, 4, 10);
 
 export async function suiteDashboard(userId: string, open: OpenSuite): Promise<Dashboard> {
   const poolId = open.pool.id;
-  const [outline, marks, attempts, sittings, kept, rooms, remarked] = await Promise.all([
+  const [outline, marks, attempts, sittings, kept, rooms, remarked, written] = await Promise.all([
     outlineOf(poolId, open.years, open.extended),
     prisma.resMark.findMany({
       where: { userId, question: { productId: poolId } },
@@ -178,6 +183,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     savedOf(userId, poolId).catch((): SavedRow[] => []),
     roomIndex(poolId),
     remarksOf(userId, poolId),
+    writingOf(userId, poolId),
   ]);
   const mark = new Map(marks.map((m) => [m.questionId, m]));
   const programme = open.pool.programme ?? null;
@@ -345,6 +351,14 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     return words ? [{ ref: questionId, ...words, ...remark, at: updatedAt.toISOString(), ...(m && { best: m.best, max: m.max, triedAt: m.updatedAt.toISOString() }) }] : [];
   });
 
+  // A room outside the student's years or tier is not theirs to open, so its writing waits until it is.
+  const writing: WritingItem[] | null =
+    written?.flatMap(({ topic, section, place, part, ask, text, said, updatedAt }) => {
+      const at = topicAt.get(topic);
+      if (!at || !openTopics.has(topic)) return [];
+      return [{ ref: placeKey(topic, section, place), topic, title: at.title, section, part, ask: ask && renderRich(ask), text, said: SAIDS.find((x) => x === said) ?? null, at: updatedAt.toISOString() }];
+    }) ?? null;
+
   const areaTitle = new Map(open.suite.branches.map((b) => [b.slug, b.title]));
   const practiceName = (key: string) => {
     const choice = practiceOf(key);
@@ -399,6 +413,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     grade: dp ? null : estimatedMypGrade(criteria),
     list: { saved, mistakes, mistakesTotal: missed.length },
     remarks,
+    writing,
     practice,
     next: nextStep(topics, criteria, mocks, labels),
     weeksToExam: Math.max(0, Math.round((MAY_EXAMS - Date.now()) / (7 * 864e5))),

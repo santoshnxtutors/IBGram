@@ -184,6 +184,7 @@ model User {
   resSittings ResSitting[]  @relation("ResSittingUser")
   resSaved    ResSaved[]    @relation("ResSavedUser")
   resRemarks  ResRemark[]   @relation("ResRemarkUser")
+  resWriting  ResWriting[]  @relation("ResWritingUser")
   resOrg      ResOrg?       @relation("ResOrgUser")
   resLicenses ResLicense[]  @relation("ResLicenseOwner")
   resPayLinks ResPayLink[]  @relation("ResPayLinkStudent")
@@ -5304,6 +5305,7 @@ model ResProduct {
   licenses  ResLicense[]
   payLinks  ResPayLink[]
   rooms     ResRoom[]
+  writing   ResWriting[]
 
   @@index([status, position])
 }
@@ -5630,6 +5632,31 @@ model ResRemark {
   question ResQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@unique([userId, questionId])
+}
+
+/// What a student wrote inside a Concept Room, one row for each place that takes writing (writing.ts).
+model ResWriting {
+  id        String   @id @default(cuid())
+  userId    String
+  /// The pool suite that holds the room.
+  productId String
+  /// The room's topic path, the section's id, and the place in it: "note", "try", "step-2", "0".
+  topic     String
+  section   String
+  place     String
+  /// The section's title and what the place asked, as they read when this was written.
+  part      String
+  ask       String?  @db.Text
+  text      String   @db.Text
+  /// "had" | "partly" | "not": how close it came to ours, in the student's own view.
+  said      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User       @relation("ResWritingUser", fields: [userId], references: [id], onDelete: Cascade)
+  product ResProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId, topic, section, place])
 }
 
 /// "Report a mistake" from a student. A report never unpublishes: the

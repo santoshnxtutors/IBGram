@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowRight, Check, ChevronDown, Eye, Loader2, Route, X } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ArrowRight, Check, ChevronDown, Eye, Loader2, PenLine, Route, X } from "lucide-react";
+import { Fragment, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { masterySetAction, roomAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import type { ViewConcept } from "@/lib/resources/concept-map";
@@ -12,9 +12,11 @@ import type { CourseLabels } from "@/lib/resources/programme";
 
 import { Rich } from "../Rich";
 import { ConceptPath, pickTerm, TermCard } from "./ConceptPath";
+import { ListContext } from "./list-context";
 import { button, ErrorNote, Eyebrow, Panel } from "./parts";
 import { RoomGraph } from "./RoomGraph";
 import { SetRunner } from "./SetRunner";
+import { OwnNote, PartContext, Write, WriteThenSee } from "./Writing";
 
 const KIND: Record<ViewSection["kind"], string> = {
   start: "The whole idea",
@@ -33,31 +35,23 @@ const KIND: Record<ViewSection["kind"], string> = {
   recall: "Say it from memory",
 };
 
-/** A row whose second half stays closed until asked for. */
-function Hidden({ a, b, show, hide }: { a: string; b: string; show: string; hide: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <li className="rounded-xl border border-[#e3eaf3] p-4">
-      <Rich html={a} />
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg py-1 font-semibold text-[#1c47a8] hover:underline">
-        <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} /> {open ? hide : show}
-      </button>
-      {open && <Rich html={b} className="mt-2 rounded-lg bg-[#eef8f6] px-4 py-3" />}
-    </li>
-  );
-}
-
-/** A solution one line at a time. In "finish it", a blank step asks the student to write it first. */
-function Steps({ items, finish }: { items: NonNullable<ViewSection["items"]>; finish: boolean }) {
-  const [shown, setShown] = useState(() => (finish ? Math.max(0, items.findIndex((s) => s.blank)) : 1));
+/** A solution one line at a time. In "finish it", a blank step is the student's to write first; their line stays above ours. */
+function Steps({ items, finish, stem }: { items: NonNullable<ViewSection["items"]>; finish: boolean; stem: string }) {
+  const back = useContext(PartContext)?.back;
+  const [shown, setShown] = useState(() => (back && finish ? items.length : finish ? Math.max(0, items.findIndex((s) => s.blank)) : 1));
   const next = items[shown];
   return (
     <div className="mt-4">
       <ol className="flex flex-col gap-2">
-        {items.slice(0, shown).map((s, i) => (
-          <li key={i} className="grid gap-x-6 gap-y-1 rounded-xl bg-[#f8fafd] px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <Rich html={s.a} />
-            {s.b && <Rich html={s.b} className="text-[#41506b] md:border-l md:border-[#dbe4f0] md:pl-6" />}
+        {items.slice(0, next?.blank ? shown + 1 : shown).map((s, i) => (
+          <li key={i} className="flex flex-col gap-3">
+            {s.blank && <Write place={`step-${i}`} ask={`${stem}<p><strong>Step ${i + 1}</strong></p>`} label={`Your step ${i + 1}`} placeholder="Write this step here, or on paper." />}
+            {i < shown && (
+              <div className={`grid gap-x-6 gap-y-1 rounded-xl px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] ${s.blank ? "bg-[#eef8f6]" : "bg-[#f8fafd]"}`}>
+                <Rich html={s.a} />
+                {s.b && <Rich html={s.b} className="text-[#41506b] md:border-l md:border-[#dbe4f0] md:pl-6" />}
+              </div>
+            )}
           </li>
         ))}
       </ol>
@@ -66,7 +60,7 @@ function Steps({ items, finish }: { items: NonNullable<ViewSection["items"]>; fi
           <button type="button" className={button.quiet} onClick={() => setShown(shown + 1)}>
             <Eye aria-hidden className="size-4" /> {next.blank ? "Check this step" : "Next step"}
           </button>
-          <p className="text-[#41506b]">{next.blank ? `Write step ${shown + 1} on paper first, then check it.` : `Step ${shown + 1} of ${items.length}`}</p>
+          <p className="text-[#41506b]">{next.blank ? "Write it first. Then compare it with ours, line by line." : `Step ${shown + 1} of ${items.length}`}</p>
         </div>
       ) : (
         <p className="mt-3 flex items-center gap-2 font-semibold text-[#0f7a6e]">
@@ -143,18 +137,27 @@ function QuickCheck({ c, onRight }: { c: NonNullable<ViewSection["check"]>[numbe
 
 /** A problem before the lesson. What others try, and what each try shows, stays closed until the student has had a go. */
 function TryFirst({ s }: { s: ViewSection }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!useContext(PartContext)?.back);
+  const mine = (
+    <div className="mt-4">
+      <Write place="try" ask={s.html ?? null} label="Your try" placeholder="Write what you would do, even if it is only half an answer." rows={3} />
+    </div>
+  );
   if (!open)
     return (
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" className={button.navy} onClick={() => setOpen(true)}>
-          <Eye aria-hidden className="size-4" /> I have tried: compare
-        </button>
-        <p className="text-[#41506b]">Give it three minutes on paper. A half answer is fine: it makes the next part easier to understand.</p>
-      </div>
+      <>
+        {mine}
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" className={button.navy} onClick={() => setOpen(true)}>
+            <Eye aria-hidden className="size-4" /> I have tried: compare
+          </button>
+          <p className="text-[#41506b]">Give it three minutes, here or on paper. A half answer is fine: it makes the next part easier to understand.</p>
+        </div>
+      </>
     );
   return (
     <>
+      {mine}
       <h4 className="mt-5 font-bold text-[#0b1530]">What students often try</h4>
       <ul className="mt-2 flex flex-col gap-2">
         {(s.items ?? []).map((t, i) => (
@@ -170,7 +173,6 @@ function TryFirst({ s }: { s: ViewSection }) {
 }
 
 function Compare({ s }: { s: ViewSection }) {
-  const [open, setOpen] = useState(false);
   return (
     <>
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -189,10 +191,7 @@ function Compare({ s }: { s: ViewSection }) {
         ))}
       </div>
       <p className="mt-4 font-semibold text-[#0b1530]">Which would you choose here, and why? Decide before you look.</p>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-1 inline-flex items-center gap-1.5 rounded-lg py-1 font-semibold text-[#1c47a8] hover:underline">
-        <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} /> {open ? "Hide" : "Compare with ours"}
-      </button>
-      {open && <Rich html={s.point ?? ""} className="mt-2 rounded-lg bg-[#eef8f6] px-4 py-3" />}
+      <WriteThenSee place="which" ask={`${s.html ?? ""}<p>Which way would you choose here, and why?</p>`} label="Your choice" placeholder="I would choose … because …" ours={s.point ?? ""} show="Compare with ours" />
     </>
   );
 }
@@ -267,18 +266,70 @@ function Limits({ items }: { items: NonNullable<ViewSection["items"]> }) {
   );
 }
 
-function Section({ s, n, badge, onDrill, busy, ideas, onIdea, onCheck }: { s: ViewSection; n: number; badge: string; onDrill: (s: ViewSection) => void; busy: boolean; ideas: ViewConcept[]; onIdea: (id: string) => void; onCheck: (key: string, firstTime: boolean) => void }) {
+/** How much of the notes to read. The student's choice, kept on this device, and theirs to change in any part. */
+const DEPTHS = ["simple", "full", "deep"] as const;
+type Depth = (typeof DEPTHS)[number];
+const DEPTH_WORDS: Record<Depth, string> = { simple: "Simple", full: "Full", deep: "In depth" };
+const DEPTH_KEY = "ibg_notes_depth";
+
+function useDepth(): [Depth, (d: Depth) => void] {
+  const [depth, setDepth] = useState<Depth>("full");
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(DEPTH_KEY);
+    } catch {
+      /* private mode: full */
+    }
+    const found = DEPTHS.find((d) => d === saved);
+    if (found) void Promise.resolve().then(() => setDepth(found));
+  }, []);
+  const choose = (d: Depth) => {
+    setDepth(d);
+    try {
+      window.localStorage.setItem(DEPTH_KEY, d);
+    } catch {
+      /* private mode: lasts for this page */
+    }
+  };
+  return [depth, choose];
+}
+
+function DepthSwitch({ value, onPick, has, label }: { value: Depth; onPick: (d: Depth) => void; has: readonly Depth[]; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex shrink-0 rounded-xl border border-[#d5deeb] bg-[#f4f7fc] p-0.5 text-sm font-semibold">
+      {DEPTHS.filter((d) => has.includes(d)).map((d) => (
+        <button key={d} type="button" aria-pressed={value === d} onClick={() => onPick(d)} className={`rounded-[10px] px-3 py-1 whitespace-nowrap ${value === d ? "bg-[#1b3a6b] text-white" : "text-[#41506b] hover:bg-white"}`}>
+          {DEPTH_WORDS[d]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onCheck }: { s: ViewSection; depth: Depth; n: number; badge: string; onDrill: (s: ViewSection) => void; busy: boolean; ideas: ViewConcept[]; onIdea: (id: string) => void; onCheck: (key: string, firstTime: boolean) => void }) {
   const items = s.items ?? [];
+  // A choice made in this part holds until the choice for the whole room changes.
+  const [own, setOwn] = useState<{ under: Depth; depth: Depth } | null>(null);
+  const has = DEPTHS.filter((d) => d === "full" || (d === "simple" ? s.easy : s.deep));
+  const wanted = own?.under === all ? own.depth : all;
+  const depth = has.includes(wanted) ? wanted : "full";
+  const text = depth === "simple" ? s.easy : s.html;
   return (
     <Panel as="article" className="scroll-mt-24 p-5 sm:p-7">
       <div id={`room-${s.id}`} className="scroll-mt-24">
         <div className="flex flex-wrap items-center gap-2">
           <Eyebrow>{`${n} · ${KIND[s.kind]}`}</Eyebrow>
           {s.extended && <span className="rounded bg-[#fff3e6] px-1.5 font-mono text-[11px] font-bold text-[#b25a05]">{badge}</span>}
+          {has.length > 1 && (
+            <span className="ml-auto max-sm:ml-0 max-sm:basis-full">
+              <DepthSwitch value={depth} onPick={(d) => setOwn({ under: all, depth: d })} has={has} label={`How much detail for ${s.title}`} />
+            </span>
+          )}
         </div>
         <h3 className="mt-1 font-['Plus_Jakarta_Sans',sans-serif] text-xl font-extrabold tracking-tight text-[#0b1530]">{s.title}</h3>
       </div>
-      {s.html && <Rich html={s.html} className="mt-3 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />}
+      {text && <Rich html={text} className="mt-3 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />}
       {s.play && <RoomGraph play={s.play} />}
       {s.kind === "start" && <Start s={s} />}
       {s.kind === "try" && <TryFirst s={s} />}
@@ -296,7 +347,7 @@ function Section({ s, n, badge, onDrill, busy, ideas, onIdea, onCheck }: { s: Vi
           ))}
         </ul>
       )}
-      {(s.kind === "example" || s.kind === "finish") && <Steps items={items} finish={s.kind === "finish"} />}
+      {(s.kind === "example" || s.kind === "finish") && <Steps items={items} finish={s.kind === "finish"} stem={s.html ?? ""} />}
       {s.kind === "exam" && (
         <ul className="mt-4 flex flex-col divide-y divide-[#e3eaf3]">
           {items.map((i, k) => (
@@ -308,20 +359,37 @@ function Section({ s, n, badge, onDrill, busy, ideas, onIdea, onCheck }: { s: Vi
         </ul>
       )}
       {(s.kind === "mistakes" || s.kind === "recall") && (
-        <ul className="mt-4 flex flex-col gap-3">
-          {items.map((i, k) => (
-            <Hidden key={k} a={i.a} b={i.b ?? ""} show={s.kind === "mistakes" ? "Show what went wrong" : "Check your answer"} hide="Hide" />
-          ))}
-        </ul>
+        <div className="@container mt-4">
+          <ul className="grid items-start gap-3 @3xl:grid-cols-2 @3xl:[&>li:last-child:nth-child(odd)]:col-span-2">
+            {items.map((i, k) => (
+              <li key={k} className="min-w-0 rounded-xl border border-[#e3eaf3] p-4">
+                <Rich html={i.a} className="font-semibold text-[#0b1530]" />
+                {s.kind === "mistakes" ? (
+                  <WriteThenSee place={String(k)} ask={i.a} label="What went wrong?" placeholder="Say it in your own words." ours={i.b ?? ""} show="Show what went wrong" />
+                ) : (
+                  <WriteThenSee place={String(k)} ask={i.a} label="Your answer" placeholder="Write it from memory." ours={i.b ?? ""} show="Compare with ours" />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {depth === "deep" && s.deep && (
+        <div className="mt-6 rounded-xl border border-[#d9cdf0] bg-[#faf8fe] p-4 sm:p-6">
+          <p className="text-sm font-bold text-[#6b34a3]">In depth</p>
+          <Rich html={s.deep} className="mt-2 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />
+        </div>
       )}
       {s.check?.map((c, i) => (
         <QuickCheck key={i} c={c} onRight={(firstTime) => onCheck(`${s.id}/${i}`, firstTime)} />
       ))}
-      {s.drill && (
-        <button type="button" className={`${button.navy} mt-5`} onClick={() => onDrill(s)} disabled={busy}>
-          {busy && <Loader2 aria-hidden className="size-4 animate-spin" />} Practise this idea <ArrowRight aria-hidden className="size-4" />
-        </button>
-      )}
+      <OwnNote>
+        {s.drill && (
+          <button type="button" className={button.navy} onClick={() => onDrill(s)} disabled={busy}>
+            {busy && <Loader2 aria-hidden className="size-4 animate-spin" />} Practise this idea <ArrowRight aria-hidden className="size-4" />
+          </button>
+        )}
+      </OwnNote>
       {ideas.length > 0 && (
         <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#e3eaf3] pt-4 text-sm text-[#41506b]">
           <span className="flex items-center gap-1.5 font-bold">
@@ -335,6 +403,72 @@ function Section({ s, n, badge, onDrill, busy, ideas, onIdea, onCheck }: { s: Vi
         </p>
       )}
     </Panel>
+  );
+}
+
+/** The part being read: the last one to have reached the upper third of the screen. */
+function useReading(view: ViewRoom | null, hidden: boolean): string | null {
+  const [at, setAt] = useState<string | null>(null);
+  useEffect(() => {
+    if (!view || hidden) return;
+    let frame = 0;
+    const look = () => {
+      frame = 0;
+      const parts = [...document.querySelectorAll<HTMLElement>("[data-part]")];
+      setAt((parts.findLast((el) => el.getBoundingClientRect().top < window.innerHeight / 3) ?? parts[0])?.dataset.part ?? null);
+    };
+    const soon = () => {
+      frame ||= requestAnimationFrame(look);
+    };
+    soon();
+    // Any box on the page may be the one that scrolls, so it is heard on the way down.
+    window.addEventListener("scroll", soon, { capture: true, passive: true });
+    window.addEventListener("resize", soon);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", soon, { capture: true });
+      window.removeEventListener("resize", soon);
+    };
+  }, [view, hidden]);
+  return at;
+}
+
+type Marks = { written: ReadonlySet<string>; again: ReadonlySet<string> };
+
+/** Every part by name: where they are, where they wrote, and what they said is not there yet. */
+function Parts({ view, badge, at, marks, goTo, wide }: { view: ViewRoom; badge: string; at: string | null; marks: Marks; goTo: (id: string) => void; wide: boolean }) {
+  const list = useRef<HTMLOListElement>(null);
+  // Only the list scrolls to the part being read, never the page.
+  useEffect(() => {
+    const box = list.current;
+    const row = box?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (box && row && !wide) box.scrollTop = row.offsetTop - box.clientHeight / 2;
+  }, [at, wide]);
+  return (
+    <nav aria-label="In this room" className="min-h-0">
+      <ol ref={list} className={wide ? "grid gap-x-6 md:grid-cols-2" : "relative max-h-[calc(100vh-16rem)] overflow-y-auto [scrollbar-width:thin]"}>
+        {view.sections.map((s, i) => (
+          <li key={s.id} className={wide && s.stage ? "md:col-span-2" : undefined}>
+            {s.stage && <p className={`px-2 pb-1 text-sm font-bold text-[#0b1530] ${i > 0 ? "pt-3" : "pt-1"}`}>{s.stage}</p>}
+            <button
+              type="button"
+              aria-current={at === s.id ? "true" : undefined}
+              onClick={() => goTo(s.id)}
+              className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-sm leading-snug ${at === s.id ? "bg-[#e6edfb] font-bold text-[#0f2350]" : "text-[#0b1530] hover:bg-[#edf2fb]"}`}
+            >
+              <span className="w-5 shrink-0 font-mono text-[#5d6b85]">{i + 1}</span>
+              <span className="min-w-0 flex-1">{s.title}</span>
+              {s.extended && <span className="rounded bg-[#fff3e6] px-1.5 font-mono text-[11px] font-bold text-[#b25a05]">{badge}</span>}
+              {marks.again.has(s.id) ? (
+                <PenLine aria-label="Not yet: look again" className="mt-0.5 size-3.5 shrink-0 text-[#b45309]" />
+              ) : (
+                marks.written.has(s.id) && <PenLine aria-label="You wrote here" className="mt-0.5 size-3.5 shrink-0 text-[#0f7a6e]" />
+              )}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 
@@ -355,7 +489,7 @@ export function ConceptRoom({
   /** Open at this section: "Read this idea" under a wrong answer. */
   section: string | null;
   labels: CourseLabels;
-  go: (tab: "practice" | "bank", topic: string) => void;
+  go: (tab: "practice" | "bank" | "list", topic?: string) => void;
   /** The course's concept map; empty while it loads, or when there is none. */
   concepts: ViewConcept[];
   topics: TopicView[];
@@ -399,8 +533,18 @@ export function ConceptRoom({
   useEffect(() => {
     if (!view || set || !target || jumped.current === target) return;
     jumped.current = target;
-    document.getElementById(`room-${target}`)?.scrollIntoView?.({ block: "start" });
+    // At once: a slow scroll would aim at where the part was before the pictures above it were drawn.
+    document.getElementById(`room-${target}`)?.scrollIntoView?.({ block: "start", behavior: "instant" });
   }, [view, set, target]);
+
+  const [depth, setDepth] = useDepth();
+  const depths = DEPTHS.filter((d) => d === "full" || view?.sections.some((s) => (d === "simple" ? s.easy : s.deep)));
+  const writing = useContext(ListContext)?.writing;
+  const marks = useMemo(() => {
+    const here = [...(writing?.values() ?? [])].filter((w) => w.topic === topic.path);
+    return { written: new Set(here.map((w) => w.section)), again: new Set(here.filter((w) => w.said === "not").map((w) => w.section)) };
+  }, [writing, topic.path]);
+  const at = useReading(view, !!path || !!set);
 
   const all = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
   const wide = !!path && all.size > 0 && !set;
@@ -468,15 +612,20 @@ export function ConceptRoom({
   const first = view?.sections.map((s) => ideasIn(s.id)[0]).find(Boolean);
   return (
     <div className="flex flex-col gap-4" onClick={(e) => pickTerm(e, setTerm)} onKeyDown={(e) => pickTerm(e, setTerm)}>
-      <header>
-        <Eyebrow>{view ? `Concept room · about ${view.minutes} minutes` : "Concept room"}</Eyebrow>
-        <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{topic.title}</h2>
-        {view && <p className="mt-1 max-w-[72ch] text-[17px] text-[#41506b]">{view.big}</p>}
-        {first && (
-          <button type="button" className={`${button.quiet} mt-3`} onClick={() => openPath(first.id)}>
-            <Route aria-hidden className="size-4" /> See the concept path
-          </button>
-        )}
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <Eyebrow>{view ? `Concept room · about ${view.minutes} minutes` : "Concept room"}</Eyebrow>
+          <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{topic.title}</h2>
+          {view && <p className="mt-1 max-w-[72ch] text-[17px] text-[#41506b]">{view.big}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {depths.length > 1 && <DepthSwitch value={depths.includes(depth) ? depth : "full"} onPick={setDepth} has={depths} label="How much detail in these notes" />}
+          {first && (
+            <button type="button" className={button.quiet} onClick={() => openPath(first.id)}>
+              <Route aria-hidden className="size-4" /> See the concept path
+            </button>
+          )}
+        </div>
       </header>
       {error && <ErrorNote error={error} slug={slug} />}
       {loading && !view && (
@@ -486,78 +635,90 @@ export function ConceptRoom({
       )}
       {view && (
         <>
-          {/* Closed until asked for: the reading comes first. */}
-          <details className="group rounded-xl border border-[#d5deeb] bg-white">
-            <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-semibold text-[#1c47a8] [&::-webkit-details-marker]:hidden">
-              <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" /> {`In this room: ${view.sections.length} short parts`}
-            </summary>
-            <nav aria-label="In this room">
-              <ol className="grid gap-x-6 border-t border-[#e3eaf3] p-3 md:grid-cols-2">
+          {writing === null && <ErrorNote error="Your saved writing could not be opened just now, so the writing boxes are closed. Refresh the page to try again." slug={slug} tone="note" />}
+          {/* The reading, and beside it the way around: the width a line of text cannot use. */}
+          <div className="@container">
+            <div className="grid items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_17.5rem]">
+              <div className="flex min-w-0 flex-col gap-4">
+                {/* No room beside the reading: the same list, closed until asked for. */}
+                <details className="group rounded-xl border border-[#d5deeb] bg-white @5xl:hidden">
+                  <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-semibold text-[#1c47a8] [&::-webkit-details-marker]:hidden">
+                    <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" /> {`In this room: ${view.sections.length} short parts`}
+                    {marks.written.size > 0 && <span className="ml-auto text-sm text-[#0f7a6e]">{`You wrote in ${marks.written.size}`}</span>}
+                  </summary>
+                  <div className="border-t border-[#e3eaf3] p-3">
+                    <Parts view={view} badge={labels.tiers.badge} at={null} marks={marks} goTo={goTo} wide />
+                  </div>
+                </details>
                 {view.sections.map((s, i) => (
-                  <li key={s.id} className={s.stage ? "md:col-span-2" : undefined}>
-                    {s.stage && <p className="px-2 pb-1 pt-2 text-sm font-bold text-[#0b1530]">{s.stage}</p>}
-                    <button
-                      type="button"
-                      onClick={() => goTo(s.id)}
-                      className="flex w-full gap-2 rounded-lg px-2 py-1.5 text-left text-[#0b1530] hover:bg-[#edf2fb]"
-                    >
-                      <span className="w-5 shrink-0 font-mono text-[#5d6b85]">{i + 1}</span>
-                      <span className="flex-1">{s.title}</span>
-                      {s.extended && <span className="self-center rounded bg-[#fff3e6] px-1.5 font-mono text-[11px] font-bold text-[#b25a05]">{labels.tiers.badge}</span>}
-                    </button>
-                  </li>
+                  <Fragment key={s.id}>
+                    {s.stage && (
+                      <h3 className="mt-4 flex items-center gap-3 font-['Plus_Jakarta_Sans',sans-serif] text-lg font-extrabold text-[#1b3a6b] after:h-px after:flex-1 after:bg-[#cbd5e3]">{s.stage}</h3>
+                    )}
+                    <PartContext.Provider value={{ topic: topic.path, title: topic.title, section: s.id, part: s.title, back: section === s.id && marks.written.has(s.id) }}>
+                      <div data-part={s.id}>
+                        <Section s={s} depth={depth} n={i + 1} badge={labels.tiers.badge} onDrill={(x) => drill(x, x.id)} busy={busy} ideas={ideasIn(s.id)} onIdea={openPath} onCheck={(key, firstTime) => setChecks((all) => ({ ...all, [key]: firstTime }))} />
+                      </div>
+                    </PartContext.Provider>
+                  </Fragment>
                 ))}
-              </ol>
-            </nav>
-          </details>
-          {view.sections.map((s, i) => (
-            <Fragment key={s.id}>
-              {s.stage && (
-                <h3 className="mt-4 flex items-center gap-3 font-['Plus_Jakarta_Sans',sans-serif] text-lg font-extrabold text-[#1b3a6b] after:h-px after:flex-1 after:bg-[#cbd5e3]">{s.stage}</h3>
-              )}
-              <Section s={s} n={i + 1} badge={labels.tiers.badge} onDrill={(x) => drill(x, x.id)} busy={busy} ideas={ideasIn(s.id)} onIdea={openPath} onCheck={(key, firstTime) => setChecks((all) => ({ ...all, [key]: firstTime }))} />
-            </Fragment>
-          ))}
-          {Object.keys(checks).length > 0 && (
-            <Panel className="p-5 sm:p-7">
-              <h3 className="text-lg font-extrabold text-[#0b1530]">Your quick checks</h3>
-              <p className="mt-1 text-[#41506b]">{`${Object.values(checks).filter(Boolean).length} of ${asked} right at the first pick, ${asked - Object.keys(checks).length} not answered yet.`}</p>
-              {again.length > 0 && (
-                <>
-                  <p className="mt-3 font-semibold text-[#0b1530]">Read these once more:</p>
-                  <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
-                    {again.map((s) => (
-                      <li key={s.id}>
-                        <button type="button" onClick={() => goTo(s.id)} className="font-semibold text-[#1c47a8] hover:underline">
-                          {s.title}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </Panel>
-          )}
-          {view.more > 0 ? (
-            <ErrorNote error={`Your trial opens the start of every room. ${view.more} more parts of this one open with the full course.`} slug={slug} tone="note" />
-          ) : (
-            <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#1b3a6b] p-5 text-white sm:p-7">
-              <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-                <h3 className="text-xl font-extrabold">Now use it</h3>
-                <p>Climb the practice ladder from easy to exam level, or open the whole question bank for this topic.</p>
+                {Object.keys(checks).length > 0 && (
+                  <Panel className="p-5 sm:p-7">
+                    <h3 className="text-lg font-extrabold text-[#0b1530]">Your quick checks</h3>
+                    <p className="mt-1 text-[#41506b]">{`${Object.values(checks).filter(Boolean).length} of ${asked} right at the first pick, ${asked - Object.keys(checks).length} not answered yet.`}</p>
+                    {again.length > 0 && (
+                      <>
+                        <p className="mt-3 font-semibold text-[#0b1530]">Read these once more:</p>
+                        <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+                          {again.map((s) => (
+                            <li key={s.id}>
+                              <button type="button" onClick={() => goTo(s.id)} className="font-semibold text-[#1c47a8] hover:underline">
+                                {s.title}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </Panel>
+                )}
+                {view.more > 0 ? (
+                  <ErrorNote error={`Your trial opens the start of every room. ${view.more} more parts of this one open with the full course.`} slug={slug} tone="note" />
+                ) : (
+                  <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#1b3a6b] p-5 text-white sm:p-7">
+                    <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                      <h3 className="text-xl font-extrabold">Now use it</h3>
+                      <p>Climb the practice ladder from easy to exam level, or open the whole question bank for this topic.</p>
+                    </div>
+                    {topic.ladder.total > 0 && (
+                      <button type="button" className={button.primary} onClick={() => go("practice", topic.path)}>
+                        Start the ladder
+                      </button>
+                    )}
+                    {topic.bank.total > 0 && (
+                      <button type="button" className={button.quiet} onClick={() => go("bank", topic.path)}>
+                        {`Open the ${topic.bank.total} bank questions`}
+                      </button>
+                    )}
+                  </section>
+                )}
               </div>
-              {topic.ladder.total > 0 && (
-                <button type="button" className={button.primary} onClick={() => go("practice", topic.path)}>
-                  Start the ladder
-                </button>
-              )}
-              {topic.bank.total > 0 && (
-                <button type="button" className={button.quiet} onClick={() => go("bank", topic.path)}>
-                  {`Open the ${topic.bank.total} bank questions`}
-                </button>
-              )}
-            </section>
-          )}
+              <Panel as="div" className="sticky top-[4.5rem] hidden p-3 @5xl:block">
+                <p className="px-2 pb-2 text-sm font-semibold text-[#41506b]">{`${view.sections.length} short parts`}</p>
+                <Parts view={view} badge={labels.tiers.badge} at={at} marks={marks} goTo={goTo} wide={false} />
+                {writing && (
+                  <div className="mt-3 border-t border-[#e3eaf3] px-2 pt-3 text-sm">
+                    <p className="text-[#41506b]">{marks.written.size === 0 ? "Write as you read. It is saved here and in My list." : `You wrote in ${marks.written.size} of ${view.sections.length} parts.`}</p>
+                    {marks.written.size > 0 && (
+                      <button type="button" onClick={() => go("list")} className="mt-1 font-semibold text-[#1c47a8] hover:underline">
+                        See all my writing
+                      </button>
+                    )}
+                  </div>
+                )}
+              </Panel>
+            </div>
+          </div>
         </>
       )}
       {word && <TermCard key={word.id} c={word} all={all} here={null} onPick={setTerm} onPath={() => openPath(word.id)} onClose={() => setTerm(null)} {...doors} />}

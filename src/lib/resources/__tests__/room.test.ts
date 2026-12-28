@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { indexOf, type Room, roomErrors, sectionsBySkill, toViewRoom } from "../room";
+import { indexOf, type Room, roomErrors, type RoomSection, sectionsBySkill, toViewRoom } from "../room";
 import { readout } from "../room-graph";
 
 const play = { fn: "a*(x-p)*(x-q)", params: [{ name: "a", min: -3, max: 3, step: 1, value: 1 }, { name: "p", min: -5, max: 5, step: 1, value: -1 }, { name: "q", min: -5, max: 5, step: 1, value: 3 }], xRange: [-8, 8] as [number, number], yRange: [-9, 9] as [number, number], readouts: [{ label: "Middle", value: "x = {(p+q)/2}" }], task: "Move p." };
@@ -14,6 +14,24 @@ const room = (): Room => ({
     { id: "more", kind: "deeper", title: "More", text: "Proof.", extended: true, skills: ["proof/rules", "graphs/reading"] },
     { id: "say", kind: "recall", title: "Say", items: [{ q: "What?", a: "That." }] },
   ],
+});
+
+describe("the same idea, simpler or in depth", () => {
+  const idea = { id: "i", title: "I", kind: "idea" as const, text: "Full $x$", easy: "Easy", deep: "Deep $x^2$" };
+  const room = (s: object): Room => ({ title: "R", minutes: 5, big: "B", sections: [s as RoomSection] });
+
+  it("sends both beside the full text, and nothing where there is none", () => {
+    const [s] = toViewRoom(room(idea), { extended: true, trial: false }).sections;
+    expect([s.easy, s.deep]).toEqual(["<p>Easy</p>", expect.stringContaining("katex")]);
+    expect(Object.keys(toViewRoom(room({ ...idea, easy: undefined, deep: undefined }), { extended: true, trial: false }).sections[0])).not.toContain("easy");
+  });
+
+  it("checks them like any other text", () => {
+    expect(roomErrors(room(idea))).toEqual([]);
+    expect(roomErrors(room({ ...idea, deep: "Cost $5" })).join()).toContain("Unbalanced");
+    expect(roomErrors(room({ ...idea, easy: "" })).join()).toContain("empty text");
+    expect(roomErrors(room({ id: "r", title: "R", kind: "ready", text: "T", easy: "E" })).join()).toContain("only an idea");
+  });
 });
 
 describe("Concept Room", () => {
