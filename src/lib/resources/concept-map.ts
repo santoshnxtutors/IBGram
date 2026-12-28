@@ -100,6 +100,10 @@ export function termWriter(map: ConceptMap | null) {
 
 /* ── What one learner sees ─────────────────────────────────────────── */
 
+/** Where the DP courses teach an idea: AA or AI, SL (floor 3) or HL (floor 4), and the syllabus number. */
+export type Book = "AA" | "AI";
+export type DpPlace = { book: Book; level: 3 | 4; ref: string };
+
 export type ViewConcept = {
   id: string;
   name: string;
@@ -110,6 +114,7 @@ export type ViewConcept = {
   next: string[];
   up: string[];
   down: string[];
+  dp: DpPlace[];
   /** Where this learner can read it and practise it; null when their course does not hold it. */
   open: { topic: string; section: string | null; drill: string | null } | null;
 };
@@ -151,9 +156,40 @@ export function toViewMap(map: ConceptMap, scope: MapScope): ViewConcept[] {
       next: next.get(c.id) ?? [],
       up: c.up ?? [],
       down: down.get(c.id) ?? [],
+      dp: dpPlaces(c),
       open: closed || !place ? null : { topic: place.topic, section: at >= 0 && (!scope.trial || early) ? readable[at].id : null, drill: at >= 0 ? (readable[at].drill ?? null) : null },
     };
   });
+}
+
+/** Read from the topic's own address: "…/ahl-3-12-vectors" in an AA suite is AA HL 3.12. */
+const dpPlaces = (c: Concept): DpPlace[] =>
+  (c.at ?? []).flatMap((p) => {
+    const book = /^dp-maths-(aa|ai)/.exec(p.suite);
+    const at = /\/(sl|ahl)-(\d+)-(\d+)-/.exec(p.topic);
+    return book && at ? [{ book: book[1].toUpperCase() as Book, level: at[1] === "sl" ? (3 as const) : (4 as const), ref: `${at[2]}.${at[3]}` }] : [];
+  });
+
+/** "AA SL 1.7 · AI HL 1.9"; `short` leaves out what the floor already says: "AA + AI". */
+export function dpLabel(c: ViewConcept, short = false): string {
+  const same = c.dp.every((p) => p.level === c.level);
+  return short && same ? c.dp.map((p) => p.book).join(" + ") : c.dp.map((p) => `${p.book} ${p.level === 3 ? "SL" : "HL"}${short ? "" : ` ${p.ref}`}`).join(" · ");
+}
+
+/**
+ * The map as one DP course sees it: the DP floors keep only that course's ideas, each on the floor where that
+ * course teaches it (laws of logarithms: SL in AA, HL in AI). `keep`: the idea being read, never taken away.
+ */
+export function onRoute(concepts: readonly ViewConcept[], book: Book | null, keep?: string): ViewConcept[] {
+  if (!book) return [...concepts];
+  const kept = concepts.flatMap((c) => {
+    const at = c.dp.find((p) => p.book === book);
+    if (c.level < 3) return [c];
+    return at ? [{ ...c, level: at.level, dp: [at] }] : c.id === keep ? [c] : [];
+  });
+  const has = new Set(kept.map((c) => c.id));
+  const only = (ids: string[]) => ids.filter((id) => has.has(id));
+  return kept.map((c) => ({ ...c, needs: only(c.needs), next: only(c.next), up: only(c.up), down: only(c.down) }));
 }
 
 /** The longest way up to an idea, first step first: how it is built. */
@@ -206,7 +242,7 @@ export type Spot = { id: string; step: number; floor: number; lane: number };
 const SIDE = { near: 4, far: 2 };
 
 /** The idea in the middle, two steps back on the left, two forward on the right, the same idea above and below. `left`: direct neighbours that found no room. */
-export function around(concepts: readonly ViewConcept[], id: string, steps = 2): { spots: Spot[]; links: { from: string; to: string; up: boolean }[]; left: number } {
+export function around(concepts: readonly ViewConcept[], id: string, steps = 2): { spots: Spot[]; links: { from: string; to: string; up: boolean; far?: boolean }[]; left: number } {
   const all = new Map(concepts.map((c) => [c.id, c]));
   const focus = all.get(id);
   if (!focus) return { spots: [], links: [], left: 0 };
@@ -226,6 +262,25 @@ export function around(concepts: readonly ViewConcept[], id: string, steps = 2):
     put(focus.needs.flatMap((n) => all.get(n)?.needs ?? []), -2, SIDE.far);
     put(focus.next.flatMap((n) => all.get(n)?.next ?? []), 2, SIDE.far);
   }
+  // A student below the DP always sees where the idea leads there: the nearest one on each DP floor.
+  const far: { from: string; to: string; up: boolean; far: boolean }[] = [];
+  if (focus.level < 3) {
+    const seen = new Set([id]);
+    const line = [id];
+    const first = new Map<number, string>();
+    for (const x of line) for (const n of [...all.get(x)!.up, ...all.get(x)!.next]) if (all.has(n) && !seen.has(n)) {
+      seen.add(n);
+      line.push(n);
+      const level = all.get(n)!.level;
+      if (level >= 3 && !first.has(level)) first.set(level, n);
+    }
+    const floors = new Set([...step.keys()].map((x) => all.get(x)!.level));
+    for (const [level, x] of first) if (!floors.has(level)) {
+      step.set(x, steps);
+      const from = [...step.keys()].some((y) => y !== x && (all.get(x)!.needs.includes(y) || all.get(x)!.down.includes(y)));
+      if (!from) far.push({ from: id, to: x, up: false, far: true });
+    }
+  }
   // Ideas in one column of one floor sit side by side in depth.
   const cells = new Map<string, string[]>();
   for (const [x, n] of step) {
@@ -238,7 +293,7 @@ export function around(concepts: readonly ViewConcept[], id: string, steps = 2):
     ...all.get(x)!.needs.filter((n) => step.has(n) && !all.get(n)!.up.includes(x)).map((n) => ({ from: n, to: x, up: false })),
     ...all.get(x)!.up.filter((u) => step.has(u)).map((u) => ({ from: x, to: u, up: true })),
   ]);
-  return { spots, links, left };
+  return { spots, links: [...links, ...far], left };
 }
 
 /* ── Finding gaps ──────────────────────────────────────────────────── */

@@ -457,7 +457,7 @@ export function ConceptRoom({
     return (
       <>
         {error && <ErrorNote error={error} slug={slug} />}
-        <ConceptPath concepts={concepts} topics={topics} focus={path} onFocus={setPath} onBack={() => setPath(null)} {...doors} />
+        <ConceptPath concepts={concepts} book={slug.startsWith("dp-maths-aa") ? "AA" : slug.startsWith("dp-maths-ai") ? "AI" : null} topics={topics} focus={path} onFocus={setPath} onBack={() => setPath(null)} {...doors} />
       </>
     );
 

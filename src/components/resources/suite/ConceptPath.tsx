@@ -3,7 +3,7 @@
 import { ArrowLeft, BookOpen, Layers, ListChecks, Loader2, RotateCcw, RotateCw, Search, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { around, FLOORS, gapBefore, type Standing, standingOf, trailTo, type ViewConcept } from "@/lib/resources/concept-map";
+import { around, type Book, dpLabel, FLOORS, gapBefore, onRoute, type Standing, standingOf, trailTo, type ViewConcept } from "@/lib/resources/concept-map";
 import { pathLine, pathScene, type Stand, TURN } from "@/lib/resources/path-scene";
 import type { TopicView } from "@/lib/resources/suite-dashboard";
 
@@ -14,7 +14,7 @@ import { button, Eyebrow, Panel } from "./parts";
 const TONE = ["#64748b", "#0e7490", "#1c47a8", "#6d28d9", "#9d174d"];
 
 /** A name on its lines and the box they need, so that room is made for it before anything is drawn. */
-function boxOf(name: string, main: boolean, small: boolean) {
+function boxOf(name: string, main: boolean, small: boolean, tag: string) {
   const letter = small ? 6.9 : 8.1;
   const most = small ? 12 : 17;
   const lines: string[] = [];
@@ -23,8 +23,10 @@ function boxOf(name: string, main: boolean, small: boolean) {
     if (last >= 0 && lines[last].length + 1 + word.length <= most) lines[last] += ` ${word}`;
     else lines.push(word);
   }
-  return { lines, w: Math.max(...lines.map((l) => l.length)) * letter + (small ? 16 : main ? 54 : 46), h: lines.length * (small ? 15 : 17.5) + (main ? 22 : 17) };
+  return { lines, tag, w: Math.max(...lines.map((l) => l.length * letter), tag.length * 6.4) + (small ? 16 : main ? 54 : 46), h: lines.length * (small ? 15 : 17.5) + (tag ? 14 : 0) + (main ? 22 : 17) };
 }
+/** Which DP course holds an idea on a DP floor; nothing when the page already shows one course only. */
+const tagOf = (c: ViewConcept, route: Book | null) => (route || c.level < 3 ? "" : dpLabel(c, true));
 
 const calm = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const byName = (all: ReadonlyMap<string, ViewConcept>, ids: readonly string[]) => ids.flatMap((id) => all.get(id) ?? []);
@@ -191,7 +193,9 @@ export function pickTerm(e: React.MouseEvent | React.KeyboardEvent, onPick: (id:
 }
 
 /** The 3D path: floors are levels, left is what comes first, right is what comes next, up is the same idea later on. */
-export function ConceptPath({ concepts, topics: list, focus, onFocus, onBack, ...doors }: Openers & { concepts: ViewConcept[]; topics: TopicView[]; focus: string; onFocus: (id: string) => void; onBack: () => void }) {
+export function ConceptPath({ concepts: whole, book, topics: list, focus, onFocus, onBack, ...doors }: Openers & { concepts: ViewConcept[]; /** The DP course being read; null in MYP, where the student may look at either. */ book: Book | null; topics: TopicView[]; focus: string; onFocus: (id: string) => void; onBack: () => void }) {
+  const [route, setRoute] = useState<Book | null>(book);
+  const concepts = useMemo(() => onRoute(whole, route, focus), [whole, route, focus]);
   const all = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
   const now = all.get(focus) ?? concepts[0];
   const [seen, setSeen] = useState<string[]>([]);
@@ -237,6 +241,16 @@ export function ConceptPath({ concepts, topics: list, focus, onFocus, onBack, ..
             >
               <Undo2 aria-hidden className="size-4" /> Last idea
             </button>
+            {!book && (
+              <div role="group" aria-label="Which DP course to show" className="flex items-center overflow-hidden rounded-xl border border-[#cbd5e3] bg-white text-sm font-bold">
+                <span className="hidden px-3 text-[#41506b] sm:block">DP route</span>
+                {([null, "AA", "AI"] as const).map((b) => (
+                  <button key={b ?? "both"} type="button" aria-pressed={route === b} title={b === "AA" ? "Analysis and approaches" : b === "AI" ? "Applications and interpretation" : "Both DP courses"} onClick={() => setRoute(b)} className={`h-10 border-l border-[#e3eaf3] px-3 first:border-l-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1c47a8] ${route === b ? "bg-[#1b3a6b] text-white" : "text-[#0b1530] hover:bg-[#f4f8fe]"}`}>
+                    {b ?? "Both"}
+                  </button>
+                ))}
+              </div>
+            )}
             <div role="group" aria-label="Turn the path" className="flex overflow-hidden rounded-xl border border-[#cbd5e3] bg-white">
               {(
                 [
@@ -251,7 +265,7 @@ export function ConceptPath({ concepts, topics: list, focus, onFocus, onBack, ..
               ))}
             </div>
           </div>
-          <Stage concepts={concepts} all={all} standing={standing} now={now} go={go} turn={turn} setTurn={setTurn} />
+          <Stage concepts={concepts} all={all} standing={standing} now={now} go={go} route={route} turn={turn} setTurn={setTurn} />
           <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[#e3eaf3] px-4 py-3 text-sm text-[#41506b]">
             <span className="basis-full">Choose an idea to move to it. Each floor is a level of the course. Drag to turn it.</span>
             <span className="flex items-center gap-2">
@@ -259,6 +273,9 @@ export function ConceptPath({ concepts, topics: list, focus, onFocus, onBack, ..
             </span>
             <span className="flex items-center gap-2">
               <span aria-hidden className="w-6 border-t-2 border-dashed border-[#c25e06]" /> the same idea, at a higher level
+            </span>
+            <span className="flex items-center gap-2">
+              <span aria-hidden className="w-6 border-t-2 border-dotted border-[#94a3b8]" /> leads there later
             </span>
             {(["strong", "started", "new"] as const).map((s) => (
               <span key={s} className="flex items-center gap-1.5">
@@ -276,6 +293,12 @@ export function ConceptPath({ concepts, topics: list, focus, onFocus, onBack, ..
             </div>
           </div>
           <Facts c={now} topic={now.open ? topics.get(now.open.topic) : undefined} now={standing.get(now.id) ?? null} />
+          {!book && now.dp.length > 0 && (
+            <p className="text-sm text-[#41506b]">
+              <strong className="text-[#0b1530]">In the DP: </strong>
+              {dpLabel(now)}
+            </p>
+          )}
           <Doors c={now} {...doors} />
           {now.open && trail.length > 1 && (
             <p className="rounded-xl border border-[#e3eaf3] px-4 py-3 text-sm text-[#41506b]">
@@ -353,7 +376,7 @@ const KEYS: Record<string, "needs" | "next" | "up" | "down"> = { ArrowLeft: "nee
 const points = (list: { x: number; y: number }[]) => list.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-function Stage({ concepts, all, standing, now, go, turn, setTurn }: { concepts: ViewConcept[]; all: ReadonlyMap<string, ViewConcept>; standing: ReadonlyMap<string, Standing | null>; now: ViewConcept; go: (id: string) => void; turn: number; setTurn: (to: number) => void }) {
+function Stage({ concepts, all, standing, now, go, route, turn, setTurn }: { concepts: ViewConcept[]; all: ReadonlyMap<string, ViewConcept>; standing: ReadonlyMap<string, Standing | null>; now: ViewConcept; go: (id: string) => void; route: Book | null; turn: number; setTurn: (to: number) => void }) {
   const { ref, width } = useWidth();
   const small = width < 620;
   const near = width < 880;
@@ -361,7 +384,7 @@ function Stage({ concepts, all, standing, now, go, turn, setTurn }: { concepts: 
   // The idea under the pointer or the keyboard: its own lines come forward and the rest step back.
   const [hot, setHot] = useState<string | null>(null);
   const { spots, links, left } = useMemo(() => around(concepts, now.id, near ? 1 : 2), [concepts, now.id, near]);
-  const boxes = useMemo(() => new Map(spots.map((s) => [s.id, boxOf(all.get(s.id)!.name, s.id === now.id, small)])), [spots, all, now.id, small]);
+  const boxes = useMemo(() => new Map(spots.map((s) => [s.id, boxOf(all.get(s.id)!.name, s.id === now.id, small, tagOf(all.get(s.id)!, route))])), [spots, all, now.id, small, route]);
   const { height, shelves, at, columns } = useMemo(() => pathScene(spots, boxes, width, turn, small), [spots, boxes, width, turn, small]);
   // The highest floor this course holds: anything above it is for later.
   const mine = useMemo(() => Math.max(0, ...concepts.filter((c) => c.open).map((c) => c.level)), [concepts]);
@@ -453,7 +476,7 @@ function Stage({ concepts, all, standing, now, go, turn, setTurn }: { concepts: 
               ))}
               <polygon points={points(f.front)} fill={TONE[level]} fillOpacity={main ? 1 : 0.86} />
               <text transform={`matrix(1 ${f.slope} 0 1 ${f.label.x} ${f.label.y})`} dominantBaseline="central" textAnchor={small ? "end" : "start"} fill="#fff" fontSize={small ? 11 : 12.5} fontWeight={700}>
-                {FLOORS[level]}
+                {route && level > 2 ? `DP ${route} ${level === 3 ? "SL" : "HL"}` : FLOORS[level]}
                 {level > mine && <tspan fontWeight={500}>{" · later"}</tspan>}
               </text>
             </g>
@@ -476,13 +499,13 @@ function Stage({ concepts, all, standing, now, go, turn, setTurn }: { concepts: 
           .map((l) => {
             const own = l.from === lit || l.to === lit;
             const d = pathLine(stand(l.from), stand(l.to), l.up);
-            const kind = !own ? 2 : l.up ? 1 : 0;
+            const kind = !own || l.far ? 2 : l.up ? 1 : 0;
             const colour = ["#1c47a8", "#c25e06", "#94a3b8"][kind];
             return (
               <g key={`${l.from}-${l.to}-${l.up}`} fill="none" strokeLinecap="round">
                 {own && <path d={d} stroke="#fff" strokeWidth={6} strokeOpacity={0.85} />}
-                <path d={d} stroke={colour} strokeWidth={own ? 2.4 : 1.4} strokeOpacity={own ? 1 : 0.6} strokeDasharray={l.up ? "7 6" : undefined} markerEnd={`url(#path-end-${kind})`} />
-                {own && !l.up && <path d={d} stroke="#a9c4ff" strokeWidth={2.4} className="rs-path-flow" />}
+                <path d={d} stroke={colour} strokeWidth={own || l.far ? 2.4 : 1.4} strokeOpacity={own ? 1 : 0.6} strokeDasharray={l.far ? "1.5 6" : l.up ? "7 6" : undefined} markerEnd={`url(#path-end-${kind})`} />
+                {own && !l.up && !l.far && <path d={d} stroke="#a9c4ff" strokeWidth={2.4} className="rs-path-flow" />}
               </g>
             );
           })}
@@ -528,6 +551,7 @@ function Stage({ concepts, all, standing, now, go, turn, setTurn }: { concepts: 
                   {i ? ` ${line}` : line}
                 </span>
               ))}
+              {boxes.get(s.id)!.tag && <span className="block text-[11px] leading-[14px] font-semibold whitespace-nowrap opacity-85">{` ${boxes.get(s.id)!.tag}`}</span>}
             </span>
           </button>
         );

@@ -315,7 +315,7 @@ describe("Concept room", () => {
   });
 
   describe("concept path", () => {
-    const idea = (id: string, name: string, level: number, more = {}) => ({ id, name, level, say: `<p>${name} means this.</p>`, needs: [], next: [], up: [], down: [], open: null, ...more });
+    const idea = (id: string, name: string, level: number, more = {}) => ({ id, name, level, say: `<p>${name} means this.</p>`, needs: [], next: [], up: [], down: [], dp: [], open: null, ...more });
     const concepts = [
       idea("factor", "Factor", 0, { next: ["curve"] }),
       idea("curve", "Parabola", 1, { needs: ["factor"], up: ["poly"], say: '<p>Built from a <button type="button" data-term="factor">factor</button>.</p>', open: { topic: "algebra/quadratics", section: "idea", drill: "quadratic-graphs" } }),
