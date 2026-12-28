@@ -34,13 +34,19 @@ async function main() {
   const map = read.map((r) => r.file).find(isMap)?.map ?? null;
   const rooms = read.map((r) => r.file).filter((f): f is RoomFile => !isMap(f));
   let failed = 0;
+  // A course is a large row, and several files name the same one: read it once.
+  const courses = new Map<string, Promise<{ id: string; content: unknown } | null>>();
+  const courseOf = (slug: string) => {
+    if (!courses.has(slug)) courses.set(slug, db.resProduct.findUnique({ where: { slug }, select: { id: true, content: true } }));
+    return courses.get(slug)!;
+  };
   try {
     for (const { path, file } of read) {
       if (isMap(file)) {
         const errors = mapErrors(file.map);
         const suites = [...new Set(file.map.concepts.flatMap((c) => (c.at ?? []).map((p) => p.suite)))];
         for (const slug of suites) {
-          const product = await db.resProduct.findUnique({ where: { slug }, select: { id: true, content: true } });
+          const product = await courseOf(slug);
           const suite = product && readSuite(product.content);
           if (!product || !suite) {
             errors.push(`no course ${slug}`);
@@ -61,7 +67,7 @@ async function main() {
       const errors = file.format === "ibgram-room/1" ? roomErrors(file.room) : ["not an ibgram-room/1 file"];
       if (!file.at?.length) errors.push("`at` names no topic");
       for (const at of file.at ?? []) {
-        const product = await db.resProduct.findUnique({ where: { slug: at.suite }, select: { id: true, content: true } });
+        const product = await courseOf(at.suite);
         const suite = product && readSuite(product.content);
         const ref = suite && findTopic(suite, at.topic);
         if (!product || !suite || !ref) {

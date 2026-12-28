@@ -2,7 +2,7 @@ import { evaluate, parse } from "@/lib/studio/maths";
 
 import { type ConceptMap, type SectionIndex, termWriter } from "./concept-map";
 import { diagramErrors } from "./diagram";
-import { readout, withParams, type Play } from "./room-graph";
+import { readout, valueOf, withParams, type Play } from "./room-graph";
 import { plainText, renderRich, texErrors } from "./rich";
 
 /**
@@ -60,11 +60,15 @@ function playErrors(play: Play): string[] {
   }
   try {
     for (const fn of [play.fn, play.fn2]) if (fn) evaluate(parse(withParams(fn, start)), 1);
-    for (const p of play.points ?? []) for (const v of p) readout(`{${v}}`, start);
+    const corners = [...(play.points ?? []), ...(play.circles ?? []), ...(play.shapes ?? []).flatMap((s) => s.at)];
+    for (const c of corners) for (const v of c) if (!Number.isFinite(valueOf(v, start))) out.push(`graph: "${v}" has no value at the start`);
     for (const r of play.readouts ?? []) readout(r.value, start);
   } catch (error) {
     out.push(`graph: ${error instanceof Error ? error.message : "cannot be drawn"}`);
   }
+  if (!play.fn && !play.shapes?.length && !play.circles?.length) out.push("graph has nothing to draw");
+  if (play.shapes?.some((s) => s.at.length < 2)) out.push("graph: a shape needs two corners or more");
+  if (play.names && play.names.length !== (play.points ?? []).length) out.push("graph: one name for each point");
   if (!isText(play.task)) out.push("graph needs a task");
   return out;
 }
@@ -199,10 +203,10 @@ function ownView(s: RoomSection, base: ViewSection, w: (text: string) => string)
 }
 
 /** The room as this learner may read it: no Extended / HL sections for a lower tier, the opening only for a trial. */
-export function toViewRoom(room: Room, { extended, trial, map = null }: { extended: boolean; trial: boolean; map?: ConceptMap | null }): ViewRoom {
+export function toViewRoom(room: Room, { extended, trial, map = null, topic }: { extended: boolean; trial: boolean; map?: ConceptMap | null; topic?: string }): ViewRoom {
   const open = room.sections.filter((s) => extended || !s.extended);
   const shown = trial ? open.slice(0, TRIAL_SECTIONS) : open;
-  const write = termWriter(map);
+  const write = termWriter(map, topic);
   return { title: room.title, minutes: room.minutes, big: plainText(room.big), sections: shown.map((s) => viewSection(s, write)), more: open.length - shown.length };
 }
 

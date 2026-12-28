@@ -28,6 +28,16 @@ describe("Concept Room", () => {
     expect(roomErrors({ ...room(), sections: [] })).toHaveLength(1);
   });
 
+  it("takes a figure with no curve, and says when it cannot be drawn", () => {
+    const figure = { ...play, fn: undefined, circles: [["0", "0", "5"]] as [string, string, string][], shapes: [{ at: [["p", "0"], ["5*cos(q)", "5*sin(q)"]] as [string, string][], open: true }], points: [["p", "0"]] as [string, string][], names: ["P"] };
+    const say = (now: object) => { const r = room(); r.sections[0] = { ...r.sections[0], play: { ...figure, ...now } } as Room["sections"][number]; return roomErrors(r).join(" "); };
+    expect(say({})).toBe("");
+    expect(say({ circles: [], shapes: [] })).toContain("nothing to draw");
+    expect(say({ names: ["P", "Q"] })).toContain("one name for each point");
+    expect(say({ points: [["sqrt(p)", "0"]] })).toContain("no value at the start");
+    expect(say({ shapes: [{ at: [["p", "0"]] }] })).toContain("two corners or more");
+  });
+
   it("shows a Standard learner no Extended part, and a trial only the opening", () => {
     const ids = (r: ReturnType<typeof toViewRoom>) => r.sections.map((s) => s.id);
     expect(ids(toViewRoom(room(), { extended: true, trial: false }))).toEqual(["idea", "try", "more", "say"]);
