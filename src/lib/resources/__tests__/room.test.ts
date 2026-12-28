@@ -46,6 +46,10 @@ describe("exam question types", () => {
     expect(roomErrors(with_())).toEqual([]);
     const said = roomErrors(with_({ marks: 5, pattern: ["m-nothing"], plan: ["One"], steps: [{ do: "a", why: "b", marks: 2, see: "gone" }] })).join("\n");
     for (const part of ["give 2 marks, the question 5", 'no question type "m-nothing"', 'no section "gone"', "needs a plan"]) expect(said).toContain(part);
+    const code = (marks: number, c: string) => roomErrors(with_({ steps: [{ do: "a", why: "b", marks, code: c }, { do: "a", why: "b", marks: 2 - marks }] })).join();
+    expect([code(2, "M1 A1"), code(1, "A1 AG")]).toEqual(["", ""]);
+    expect(code(1, "M2")).toContain("does not give 1 marks");
+    expect(code(1, "B1")).toContain("is not a mark code");
     expect(roomErrors({ ...room(), sections: [...room().sections, type] }).join()).toContain("question types need their list");
   });
 

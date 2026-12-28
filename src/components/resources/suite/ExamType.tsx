@@ -43,6 +43,23 @@ export function TypeList({ view, badge, goTo }: { view: ViewRoom; badge: string;
   );
 }
 
+/** What the letters of a mark scheme stand for. */
+const CODES: Record<string, string> = { M: "method", A: "accurate answer", R: "reason", G: "the answer was given, so every step must show" };
+function Codes({ t }: { t: Shown }) {
+  const used = new Set(t.steps.flatMap((s) => (s.code ?? "").split(" ").filter(Boolean).map((c) => (c === "AG" ? "G" : c[0]))));
+  if (used.size === 0) return null;
+  return (
+    <p className="mt-3 text-sm text-[#41506b]">
+      {["M", "A", "R", "G"].filter((c) => used.has(c)).map((c, i) => (
+        <span key={c}>
+          {i > 0 && " · "}
+          <b className="font-mono text-[#0f7a6e]">{c === "G" ? "AG" : c}</b> {CODES[c]}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 /** The model answer: written line by line with the thinking beside it, or whole, as it would look on the page. */
 function Model({ t, titles, goTo }: { t: Shown; titles: ReadonlyMap<string, string>; goTo: (id: string) => void }) {
   const [whole, setWhole] = useState(false);
@@ -60,10 +77,11 @@ function Model({ t, titles, goTo }: { t: Shown; titles: ReadonlyMap<string, stri
             {t.steps.map((s, i) => (
               <li key={i} className="flex items-start gap-3">
                 <Rich html={s.do} className="min-w-0 flex-1" />
-                {!!s.marks && <span className="shrink-0 pt-0.5 font-mono text-sm font-bold text-[#0f7a6e]">{`[${s.marks}]`}</span>}
+                {(s.code || !!s.marks) && <span className="shrink-0 pt-0.5 font-mono text-sm font-bold text-[#0f7a6e]">{s.code ?? `[${s.marks}]`}</span>}
               </li>
             ))}
           </ol>
+          <Codes t={t} />
         </div>
         <button type="button" onClick={() => setWhole(false)} className={`mt-2 py-1 ${link}`}>
           Go back to line by line
@@ -78,7 +96,7 @@ function Model({ t, titles, goTo }: { t: Shown; titles: ReadonlyMap<string, stri
             <li key={i} className="grid gap-x-6 gap-y-1 rounded-xl bg-[#f8fafd] px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <div className="flex min-w-0 items-start gap-3">
                 <Rich html={s.do} className="min-w-0 flex-1" />
-                {!!s.marks && <span className="shrink-0 rounded-full bg-[#eef8f6] px-2 py-0.5 text-sm font-bold text-[#0f7a6e]">{`+${marksOf(s.marks)}`}</span>}
+                {(s.code || !!s.marks) && <span className={`shrink-0 rounded-full bg-[#eef8f6] px-2 py-0.5 text-sm font-bold text-[#0f7a6e] ${s.code ? "font-mono" : ""}`}>{s.code ?? `+${marksOf(s.marks!)}`}</span>}
               </div>
               <div className="min-w-0 text-[#41506b] md:border-l md:border-[#dbe4f0] md:pl-6">
                 <Rich html={s.why} />
@@ -109,6 +127,7 @@ function Model({ t, titles, goTo }: { t: Shown; titles: ReadonlyMap<string, stri
           See the whole answer
         </button>
       </div>
+      {done && <Codes t={t} />}
     </div>
   );
 }

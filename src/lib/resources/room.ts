@@ -34,7 +34,8 @@ export type ExamType = {
   plan: string[];
   stem: string;
   /** `see`: the section that teaches the idea this line uses. */
-  steps: { do: string; why: string; marks?: number; see?: string }[];
+  /** `code`: the marks as a mark scheme writes them, "M1", "M1 A1", or "A1 AG" where the answer was given. */
+  steps: { do: string; why: string; marks?: number; code?: string; see?: string }[];
   trap: string;
   twists: { change: string; then: string }[];
   yours: { q: string; a: string };
@@ -171,6 +172,12 @@ export function roomErrors(room: Room): string[] {
       for (const p of s.pattern) if (!isPattern(p)) say(`no question type "${p}"`);
       const given = s.steps.reduce((n, x) => n + (x.marks ?? 0), 0);
       if (given !== s.marks) say(`the lines give ${given} marks, the question ${s.marks}`);
+      for (const x of s.steps) {
+        if (x.code === undefined) continue;
+        const parts = x.code.split(" ");
+        if (!parts.every((c) => /^([MAR][1-9]|AG)$/.test(c))) say(`"${x.code}" is not a mark code`);
+        else if (parts.reduce((n, c) => n + (c === "AG" ? 0 : Number(c[1])), 0) !== (x.marks ?? 0)) say(`"${x.code}" does not give ${x.marks ?? 0} marks`);
+      }
       for (const x of s.steps) if (x.see && !room.sections.some((o) => o.id === x.see)) say(`no section "${x.see}"`);
       if (s.plan.length < 2 || s.twists.length < 2) say("needs a plan and two changes or more");
     }
