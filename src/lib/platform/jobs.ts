@@ -101,14 +101,6 @@ export const PLATFORM_JOBS: readonly PlatformJobDefinition[] = [
     run: async (now) => (await import("@/lib/chat/unanswered-sweep")).sweepUnansweredMessages(now),
   },
   {
-    key: "package-expiry",
-    label: "Expire overdue packages",
-    detail: "Flips active packages past their expiry date to expired and dispatches package.expired.",
-    href: "/admin/packages",
-    pausable: true,
-    run: async (now) => (await import("@/lib/packages/expired-sweep")).sweepExpiredPackages(now),
-  },
-  {
     key: "automation-rules",
     label: "Scheduled automation rules",
     detail: "Sweeps every enabled schedule rule. It has its own kill switch on the rules page.",
