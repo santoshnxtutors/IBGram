@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 import { prisma } from "@/lib/db";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { notifyUsers } from "@/lib/notify/user";
 import { describeSkips } from "@/lib/reviews/asks";
 import { AFTER_CLASS_CAMPAIGN, CAMPAIGN_SCAN, draftReviewCampaign } from "@/lib/reviews/requests";
@@ -287,6 +288,12 @@ async function decide(
       },
       [tutor?.userId],
     );
+    await dispatchEvent({
+      type: "review.published",
+      subjectType: "TutorReview",
+      subjectId: row.id,
+      payload: { userIds: [tutor?.userId].filter(Boolean) as string[], tutorId: row.tutorId },
+    }).catch(() => {});
   }
 
   return { ok: true, message: plan.auditSummary };

@@ -32,6 +32,7 @@ import {
   transferHold,
 } from "./payout-payee";
 import { isPlaceholderStaffId } from "./work";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { notifyUsers } from "@/lib/notify/user";
 import { dispatchEvent } from "@/lib/notifications/event";
 import { countForPayout } from "@/lib/student/invoice-payment";
@@ -895,6 +896,19 @@ export async function approvePayoutAction(form: FormData): Promise<PayoutActionR
         return changed;
       },
     });
+
+    const payee = await prisma.tutor.findUnique({
+      where: { id: payout.tutorId },
+      select: { userId: true },
+    });
+    if (payee?.userId) {
+      await dispatchEvent({
+        type: "payout.initiated",
+        subjectType: "Payout",
+        subjectId: id,
+        payload: { userIds: [payee.userId], net: toStored(derived.netAmount), currency: derived.currency },
+      });
+    }
 
     refresh();
     return {

@@ -7,6 +7,7 @@ import { tableReady } from "@/lib/admin/schema-ready";
 import { getAffectedPathsForTutor } from "@/lib/cache/affected-paths";
 import { applyRevalidationTargets } from "@/lib/cache/revalidation";
 import { emailLayout } from "@/lib/mail";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { sendGuardedEmail } from "@/lib/notifications/send";
 import { storedProfileVerdict } from "@/lib/tutor/publish-gate";
 import {
@@ -1006,6 +1007,21 @@ export async function decide(input: DecisionInput, now: Date = new Date()): Prom
     },
     [row.tutor.userId],
   );
+  if (decision === "approved") {
+    await dispatchEvent({
+      type: "document.verified",
+      subjectType: "TutorVerification",
+      subjectId: row.id,
+      payload: { userIds: [row.tutor.userId].filter(Boolean) as string[], tutorId },
+    }).catch(() => {});
+  } else {
+    await dispatchEvent({
+      type: "document.rejected",
+      subjectType: "TutorVerification",
+      subjectId: row.id,
+      payload: { userIds: [row.tutor.userId].filter(Boolean) as string[], tutorId },
+    }).catch(() => {});
+  }
   if (becameVerified) await notifyVerified({ id: tutorId, userId: row.tutor.userId });
   await emailTutor(
     tutorAddress(row.tutor),

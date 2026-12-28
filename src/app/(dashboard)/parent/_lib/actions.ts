@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { getServerUser } from "@/lib/auth/server";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { notifyUsers } from "@/lib/notify/user";
 import { perKeyLimit } from "@/lib/rate-limit";
 
@@ -72,5 +73,11 @@ export async function sendParentMessageAction(form: FormData): Promise<ParentMes
     },
     [otherId],
   );
+  dispatchEvent({
+    type: "message.parent",
+    subjectType: "Message",
+    subjectId: sent.messageId,
+    payload: { userIds: [user.id, otherId] },
+  }).catch(() => {});
   return { ok: true };
 }

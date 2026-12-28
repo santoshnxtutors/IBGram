@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { prisma } from "@/lib/db";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { recordFirstResponse } from "@/lib/leads/ingest";
 
 import { AccessDeniedError, isMissingTableError, requireCapability, type StaffContext } from "./access";
@@ -137,6 +138,22 @@ export async function assignLeadAction(form: FormData): Promise<LeadActionResult
       metadata: { from: before.ownerId, to: ownerId || null },
       run: (tx) => tx.lead.update({ where: { id }, data: { ownerId: ownerId || null } }),
     });
+
+    if (ownerId && before.ownerId) {
+      await dispatchEvent({
+        type: "lead.reassigned",
+        subjectType: "Lead",
+        subjectId: id,
+        payload: { userIds: [ownerId] },
+      }).catch(() => {});
+    } else if (ownerId) {
+      await dispatchEvent({
+        type: "lead.assigned",
+        subjectType: "Lead",
+        subjectId: id,
+        payload: { userIds: [ownerId] },
+      }).catch(() => {});
+    }
 
     revalidatePath(PATH);
     return { ok: true, message: ownerId ? "Assigned." : "Returned to the unassigned queue." };

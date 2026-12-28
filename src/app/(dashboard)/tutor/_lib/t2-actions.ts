@@ -27,6 +27,7 @@ import { cookies } from "next/headers";
 import { Prisma } from "@prisma/client";
 
 import { columnReady } from "@/lib/admin/schema-ready";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { prisma } from "@/lib/db";
 import { backendUrl } from "@/lib/backend-proxy";
 import {
@@ -449,12 +450,24 @@ export async function answerDemoAction(form: FormData): Promise<T2Result> {
       if (!sent.ok) return sent;
       await stampAnswered(id, ctx.userId);
       await refresh();
+      await dispatchEvent({
+        type: "demo.confirmed",
+        subjectType: "DemoBooking",
+        subjectId: id,
+        payload: { userIds: [booking.studentId, ctx.userId], subject: booking.subject },
+      }).catch(() => {});
       return { ok: true, message: "Accepted. The Meet link and the chat are open on your classes page." };
     }
     const accepted = await acceptIntoStudio(ctx, booking);
     if (accepted.ok) {
       await stampAnswered(id, ctx.userId);
       await refresh();
+      await dispatchEvent({
+        type: "demo.confirmed",
+        subjectType: "DemoBooking",
+        subjectId: id,
+        payload: { userIds: [booking.studentId, ctx.userId], subject: booking.subject },
+      }).catch(() => {});
     }
     return accepted;
   }

@@ -28,6 +28,7 @@ import {
 import { markSeen, presenceOf } from "@/lib/chat/presence";
 import { normaliseImageUrl } from "@/lib/media-url";
 import { sendTemplatedEmail } from "@/lib/email-templates/send";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { ensureStudioRoom } from "@/lib/studio/provision";
 import { UploadTooLargeError, writeUpload, type Upload } from "@/lib/uploads";
 import { blockRefusal } from "@/lib/chat/safety";
@@ -565,6 +566,13 @@ export async function postMessage(
     recipient: senderIsTutor ? convo.student : convo.tutor,
     preview: previewOf(message) ?? "",
   });
+  const recipientId = senderIsTutor ? convo.studentId : convo.tutorId;
+  dispatchEvent({
+    type: "message.first",
+    subjectType: "Message",
+    subjectId: message.id,
+    payload: { userIds: [userId, recipientId] },
+  }).catch(() => {});
 
   return { message: shapeMessage(message, userId) };
 }

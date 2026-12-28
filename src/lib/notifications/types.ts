@@ -128,12 +128,12 @@ export const EVENTS: readonly EventDefinition[] = [
   { type: "tutor.profile_incomplete", label: "Tutor profile unfinished", group: "Applications", audiences: ["tutor"] },
   { type: "application.approved", label: "Application approved", group: "Applications", audiences: ["tutor", "staff"] },
   { type: "application.rejected", label: "Application rejected", group: "Applications", audiences: ["tutor", "staff"] },
-  { type: "document.verified", label: "Document verified", group: "Applications", audiences: ["tutor", "staff"] },
-  { type: "document.rejected", label: "Document rejected", group: "Applications", audiences: ["tutor", "staff"] },
+  { type: "document.verified", label: "Document verified", group: "Applications", audiences: ["tutor", "staff"], wired: true },
+  { type: "document.rejected", label: "Document rejected", group: "Applications", audiences: ["tutor", "staff"], wired: true },
 
   // --- demos --------------------------------------------------------------
-  { type: "demo.requested", label: "Demo requested", group: "Demos", audiences: ["student", "tutor", "parent", "staff"] },
-  { type: "demo.confirmed", label: "Demo confirmed", group: "Demos", audiences: ["student", "tutor", "parent", "staff"], transactional: true },
+  { type: "demo.requested", label: "Demo requested", group: "Demos", audiences: ["student", "tutor", "parent", "staff"], wired: true },
+  { type: "demo.confirmed", label: "Demo confirmed", group: "Demos", audiences: ["student", "tutor", "parent", "staff"], transactional: true, wired: true },
   { type: "demo.reminder_24h", label: "Demo reminder (24h)", group: "Demos", audiences: ["student", "tutor", "parent"] },
   { type: "demo.reminder_1h", label: "Demo reminder (1h)", group: "Demos", audiences: ["student", "tutor", "parent"] },
   // Dispatched by cancelDemoAction / markDemoAttendanceAction (admin demo desk).
@@ -146,12 +146,10 @@ export const EVENTS: readonly EventDefinition[] = [
   { type: "proposal.replied", label: "Proposal reply", group: "Demos", audiences: ["tutor"] },
 
   // --- conversations ------------------------------------------------------
-  { type: "message.first", label: "First message", group: "Conversations", audiences: ["student", "tutor", "staff"] },
-  { type: "message.unanswered_24h", label: "Unanswered for 24h", group: "Conversations", audiences: ["student", "tutor"] },
-  { type: "message.unanswered_48h", label: "Unanswered for 48h", group: "Conversations", audiences: ["student", "tutor", "staff"] },
-  // In-app notice from sendParentMessageAction (parent/_lib/actions.ts) to the
-  // other side of a parent-tutor thread; notifyUsers, so not `wired`.
-  { type: "message.parent", label: "Message between a parent and a tutor", group: "Conversations", audiences: ["tutor", "parent"] },
+  { type: "message.first", label: "First message", group: "Conversations", audiences: ["student", "tutor", "staff"], wired: true },
+  { type: "message.unanswered_24h", label: "Unanswered for 24h", group: "Conversations", audiences: ["student", "tutor"], wired: true },
+  { type: "message.unanswered_48h", label: "Unanswered for 48h", group: "Conversations", audiences: ["student", "tutor", "staff"], wired: true },
+  { type: "message.parent", label: "Message between a parent and a tutor", group: "Conversations", audiences: ["tutor", "parent"], wired: true },
   // Dispatched by fileReport() in src/lib/chat/safety.ts. Staff only, and
   // urgent: a family reporting or blocking the person teaching their child is
   // something operations must see the same day, not in a weekly digest. Who in
@@ -171,22 +169,22 @@ export const EVENTS: readonly EventDefinition[] = [
   // admin session actions (session-actions.ts) after their write commits.
   { type: "class.cancelled", label: "Class cancelled", group: "Classes", audiences: ["student", "tutor", "parent"], wired: true },
   { type: "class.rescheduled", label: "Class rescheduled", group: "Classes", audiences: ["student", "tutor", "parent"], wired: true },
-  { type: "class.completed", label: "Class completed", group: "Classes", audiences: ["student", "tutor", "parent"] },
+  { type: "class.completed", label: "Class completed", group: "Classes", audiences: ["student", "tutor", "parent"], wired: true },
   { type: "attendance.marked", label: "Attendance marked", group: "Classes", audiences: ["student", "parent", "staff"], wired: true },
-  { type: "attendance.absent", label: "Absence recorded", group: "Classes", audiences: ["student", "parent", "staff"] },
+  { type: "attendance.absent", label: "Absence recorded", group: "Classes", audiences: ["student", "parent", "staff"], wired: true },
 
   // --- packages and money -------------------------------------------------
   // package.low: emitLowBalance (src/lib/automation/emit.ts), on every consume path.
   { type: "package.low", label: "Package low (2 left)", group: "Money", audiences: ["student", "tutor", "parent", "staff"], wired: true },
-  { type: "package.expired", label: "Package expired", group: "Money", audiences: ["student", "tutor", "parent", "staff"] },
-  { type: "package.renewed", label: "Package renewed", group: "Money", audiences: ["student", "tutor", "parent", "staff"] },
+  { type: "package.expired", label: "Package expired", group: "Money", audiences: ["student", "tutor", "parent", "staff"], wired: true },
+  { type: "package.renewed", label: "Package renewed", group: "Money", audiences: ["student", "tutor", "parent", "staff"], wired: true },
   { type: "payment.succeeded", label: "Payment succeeded", group: "Money", audiences: ["student", "parent", "staff"], transactional: true, wired: true },
   // payment.failed: syncPayment (razorpay.ts); payment.refunded: refund settle;
   // invoice.issued: issueInvoiceAction; payout.paid: markPayoutPaidAction.
   { type: "payment.failed", label: "Payment failed", group: "Money", audiences: ["student", "parent", "staff"], transactional: true, wired: true },
   { type: "payment.refunded", label: "Payment refunded", group: "Money", audiences: ["student", "parent", "staff"], transactional: true, wired: true },
   { type: "invoice.issued", label: "Invoice issued", group: "Money", audiences: ["student", "parent"], transactional: true, wired: true, directSend: "IB Gram already emails the payer when an invoice is issued, so an email rule here does not send that person a second copy." },
-  { type: "payout.initiated", label: "Payout initiated", group: "Money", audiences: ["tutor", "staff"], transactional: true },
+  { type: "payout.initiated", label: "Payout initiated", group: "Money", audiences: ["tutor", "staff"], transactional: true, wired: true },
   { type: "payout.paid", label: "Payout paid", group: "Money", audiences: ["tutor", "staff"], transactional: true, wired: true, directSend: "The tutor already gets an in-app notice when a payout is marked paid, so an in-app rule does not add a second one." },
   { type: "payout.failed", label: "Payout failed", group: "Money", audiences: ["tutor", "staff"], transactional: true, urgent: true },
   // Sent directly by `alertPayoutChange` (tutor/_lib/payout-alert.ts), not through a rule: a security notice
@@ -208,11 +206,11 @@ export const EVENTS: readonly EventDefinition[] = [
   // --- reviews ------------------------------------------------------------
   { type: "review.requested", label: "Review requested", group: "Reviews", audiences: ["student", "tutor", "staff"] },
   { type: "review.received", label: "Review received", group: "Reviews", audiences: ["student", "tutor", "staff"] },
-  { type: "review.published", label: "Review published", group: "Reviews", audiences: ["student", "tutor", "staff"] },
+  { type: "review.published", label: "Review published", group: "Reviews", audiences: ["student", "tutor", "staff"], wired: true },
 
   // --- operations ---------------------------------------------------------
-  { type: "lead.assigned", label: "Lead assigned", group: "Operations", audiences: ["staff"] },
-  { type: "lead.reassigned", label: "Lead reassigned", group: "Operations", audiences: ["staff"] },
+  { type: "lead.assigned", label: "Lead assigned", group: "Operations", audiences: ["staff"], wired: true },
+  { type: "lead.reassigned", label: "Lead reassigned", group: "Operations", audiences: ["staff"], wired: true },
   { type: "lead.sla_breached", label: "Lead SLA breached", group: "Operations", audiences: ["staff"], urgent: true },
   { type: "work.assigned", label: "Job assigned", group: "Operations", audiences: ["staff"] },
   { type: "work.overdue", label: "Job overdue", group: "Operations", audiences: ["staff"] },

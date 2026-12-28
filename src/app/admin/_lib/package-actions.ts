@@ -16,6 +16,7 @@ import {
   remainingSessions,
   statusAfterDelivery,
 } from "@/lib/packages/balance";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { escalationRecipients, raiseNotification } from "@/lib/notify";
 
 import { AccessDeniedError, isMissingTableError, requireConfirmed } from "./access";
@@ -612,6 +613,20 @@ export async function extendPackageAction(form: FormData): Promise<PackageAction
         return { sessionsTotal: newTotal };
       },
     });
+
+    const pkg = await prisma.tuitionPackage.findUnique({
+      where: { id },
+      select: { studentId: true, tutor: { select: { userId: true } } },
+    });
+    const renewedFor = [pkg?.studentId, pkg?.tutor?.userId].filter(Boolean) as string[];
+    if (renewedFor.length > 0) {
+      await dispatchEvent({
+        type: "package.renewed",
+        subjectType: "TuitionPackage",
+        subjectId: id,
+        payload: { userIds: renewedFor, addSessions },
+      });
+    }
 
     revalidatePath(PATH);
     const parts = [

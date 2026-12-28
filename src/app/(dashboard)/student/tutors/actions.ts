@@ -48,6 +48,7 @@ import { blockRefusal } from "@/lib/chat/safety";
 import { MESSAGE_MAX, openConversation, postMessage } from "@/lib/chat/service";
 import { prisma } from "@/lib/db";
 import { ingestLead } from "@/lib/leads/ingest";
+import { dispatchEvent } from "@/lib/notifications/event";
 import { notifyUsers } from "@/lib/notify/user";
 import type { SessionWindow } from "@/lib/sessions/conflicts";
 import { demoConsentStep } from "@/lib/student/demo-consent";
@@ -1095,6 +1096,12 @@ export async function bookDemo(input: {
       },
       [tutorUserId],
     );
+    await dispatchEvent({
+      type: "demo.requested",
+      subjectType: "DemoBooking",
+      subjectId: outcome.bookingId,
+      payload: { userIds: [user.id, tutorUserId], subject },
+    }).catch(() => {});
 
     revalidatePath(PATH);
     revalidatePath("/student/schedule");

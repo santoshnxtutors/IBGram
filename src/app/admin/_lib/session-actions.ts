@@ -1509,6 +1509,22 @@ export async function markAttendanceAction(form: FormData): Promise<SessionActio
         subjectId: session.id,
         payload: { userIds: markedFor, subject: session.subject, studentStatus, tutorStatus },
       });
+      if (outcome.sessionStatus === "completed") {
+        await dispatchEvent({
+          type: "class.completed",
+          subjectType: "TeachingSession",
+          subjectId: session.id,
+          payload: { userIds: markedFor, subject: session.subject },
+        });
+      }
+      if (studentStatus === "absent") {
+        await dispatchEvent({
+          type: "attendance.absent",
+          subjectType: "TeachingSession",
+          subjectId: session.id,
+          payload: { userIds: markedFor, subject: session.subject, studentStatus },
+        });
+      }
     }
 
     revalidatePath(ATTENDANCE);
