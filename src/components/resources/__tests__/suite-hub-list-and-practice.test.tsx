@@ -196,3 +196,39 @@ describe("Question bank", () => {
     expect(screen.queryByText("Solve the quadratic.")).toBeNull();
   });
 });
+
+describe("full screen", () => {
+  const onScreen = () => document.documentElement.hasAttribute("data-ibg-focus");
+
+  it("gives the work the topic column, keeps what is typed, and always says how to leave", async () => {
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    const answer = screen.getAllByPlaceholderText("Your answer")[0];
+    fireEvent.change(answer, { target: { value: "2" } });
+    expect(screen.getByLabelText("Find a topic")).toBeInTheDocument();
+    await click("Full screen");
+    expect(onScreen()).toBe(true);
+    expect(screen.queryByLabelText("Find a topic")).toBeNull();
+    // The same box, not a new one.
+    expect(screen.getAllByPlaceholderText("Your answer")[0]).toBe(answer);
+    expect(answer).toHaveValue("2");
+    await click("Exit full screen");
+    expect(onScreen()).toBe(false);
+    expect(screen.getByLabelText("Find a topic")).toBeInTheDocument();
+  });
+
+  it("opens the topics as a panel; Esc closes the panel first, then full screen", async () => {
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    await click("Full screen");
+    await click("Topics");
+    const panel = screen.getByRole("dialog", { name: "Topics" });
+    expect(within(panel).getByLabelText("Find a topic")).toBeInTheDocument();
+    const esc = () => act(async () => void fireEvent.keyDown(window, { key: "Escape" }));
+    await esc();
+    expect(screen.queryByRole("dialog", { name: "Topics" })).toBeNull();
+    expect(onScreen()).toBe(true);
+    await esc();
+    expect(onScreen()).toBe(false);
+  });
+});
