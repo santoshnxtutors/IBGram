@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   BookOpenCheck,
@@ -102,6 +102,11 @@ export function SuiteHub(props: HubProps) {
   );
 }
 
+/** Full screen: the topic rail gives its column to the work and opens as a panel from the bar instead. */
+const FullScreen = createContext<{ on: boolean; topics: boolean; setTopics: (open: boolean) => void }>({ on: false, topics: false, setTopics: () => undefined });
+/** The tabs with a topic rail. */
+const WITH_TOPICS: Tab[] = ["bank", "practice", "p3"];
+
 function Hub({ slug, title, dash, examPath }: HubProps) {
   const due = useDueCount();
   const [tab, setTabState] = useState<Tab>("home");
@@ -124,22 +129,30 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
   useEffect(() => {
     tabBar.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
   }, [tab]);
-  // Focus: only the course is left on screen (no site menu, no page header). Esc leaves it.
+  // Full screen: only the course is left on screen (no site menu, no page header, no topic rail). Esc closes the topics, then leaves it.
   const [focus, setFocus] = useState(false);
+  const [topicsOpen, setTopicsOpen] = useState(false);
+  const full = useMemo(() => ({ on: focus, topics: focus && topicsOpen, setTopics: setTopicsOpen }), [focus, topicsOpen]);
+  const topicsButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const root = document.documentElement;
     if (focus) root.setAttribute("data-ibg-focus", "");
     else root.removeAttribute("data-ibg-focus");
     if (!focus) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !(event.target as HTMLElement | null)?.closest?.("[data-ibg-calc]")) setFocus(false);
+      if (event.key === "Escape" && !(event.target as HTMLElement | null)?.closest?.("[data-ibg-calc]")) {
+        if (topicsOpen) {
+          setTopicsOpen(false);
+          topicsButton.current?.focus();
+        } else setFocus(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       root.removeAttribute("data-ibg-focus");
     };
-  }, [focus]);
+  }, [focus, topicsOpen]);
 
   useEffect(() => {
     const read = () => {
@@ -157,6 +170,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
 
   const setTab = useCallback((next: Tab, topic?: string | null) => {
     setTabState(next);
+    setTopicsOpen(false);
     setFocusTopic(topic ?? null);
     const url = new URL(window.location.href);
     url.searchParams.set("tab", next);
@@ -177,8 +191,21 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
 
   return (
     <SubjectProvider value={dash.subject}>
+    <FullScreen.Provider value={full}>
     <div className="flex flex-col gap-5">
       <div className="sticky top-0 z-20 -mx-1 flex items-center gap-1 min-[2100px]:gap-2 rounded-2xl border border-[#e3eaf3] bg-white/95 p-1.5 shadow-[0_6px_20px_-16px_rgba(11,21,48,.45)] backdrop-blur">
+        {focus && WITH_TOPICS.includes(tab) && (
+          <button
+            ref={topicsButton}
+            type="button"
+            onClick={() => setTopicsOpen((o) => !o)}
+            aria-expanded={topicsOpen}
+            aria-haspopup="dialog"
+            className="flex shrink-0 items-center gap-2 rounded-xl border border-[#d5deeb] bg-white px-3 py-2 text-sm font-semibold text-[#0f2350] hover:bg-[#f0f4fa]"
+          >
+            <PanelLeftOpen aria-hidden className="size-4" /> Topics
+          </button>
+        )}
         <nav ref={tabBar} aria-label={`${title} sections`} className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tabs.map(({ key, label, icon: Icon }) => {
             const on = tab === key;
@@ -199,13 +226,25 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
         </nav>
         <button
           type="button"
-          onClick={() => setFocus((f) => !f)}
+          onClick={() => {
+            setTopicsOpen(false);
+            setFocus((f) => !f);
+          }}
           aria-pressed={focus}
-          title={focus ? "Leave focus (Esc)" : "Focus: hide the menus, keep only the course"}
+          title={focus ? "Exit full screen (Esc)" : "Full screen: hide the menus, keep only the course"}
           className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${focus ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           {focus ? <Minimize2 aria-hidden className="size-4" /> : <Maximize2 aria-hidden className="size-4 text-[#7a88a3]" />}
-          <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">{focus ? "Exit focus" : "Focus"}</span>
+          {/* The way back is always in words, never only an icon. */}
+          <span className={focus ? "whitespace-nowrap" : "sr-only whitespace-nowrap min-[2100px]:not-sr-only"}>
+            {focus ? (
+              <>
+                Exit<span className="max-sm:sr-only"> full screen</span>
+              </>
+            ) : (
+              "Full screen"
+            )}
+          </span>
         </button>
         <button
           type="button"
@@ -279,6 +318,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
       {!profileFor(dash.subject).science && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} course={labels.dp ? (dash.course ?? "AA") : null} />}
       {science && <PeriodicTable open={table} onClose={() => setTable(false)} onToggle={toggleTable} />}
     </div>
+    </FullScreen.Provider>
     </SubjectProvider>
   );
 }
@@ -561,9 +601,39 @@ function TopicLayout({
 }) {
   const [slim, setSlim] = useStoredFlag("ibg_topics_small");
   const now = topics.find((t) => t.path === current);
+  const full = useContext(FullScreen);
   return (
-    <div className={`grid items-start gap-5 ${slim ? "lg:grid-cols-[3rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]"}`}>
-      {slim ? (
+    // One tree for both views: going full screen moves nothing, so a half-typed answer or an open hint stays.
+    <div className={`grid items-start gap-5 ${full.on ? "grid-cols-[minmax(0,1fr)]" : slim ? "lg:grid-cols-[3rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]"}`}>
+      {full.on ? (
+        full.topics && (
+          <div className="fixed inset-0 z-40">
+            <div aria-hidden className="absolute inset-0 bg-[#0b1530]/40" onClick={() => full.setTopics(false)} />
+            <div role="dialog" aria-modal="true" aria-label="Topics" className="absolute inset-y-0 left-0 flex w-[min(22rem,88vw)] flex-col bg-white shadow-2xl">
+              <div className="flex items-center justify-between gap-3 border-b border-[#e3eaf3] px-4 py-3">
+                <p className="font-bold text-[#0b1530]">Topics</p>
+                <button type="button" autoFocus onClick={() => full.setTopics(false)} aria-label="Close the topics" className="grid size-9 place-items-center rounded-lg text-[#5d6b85] hover:bg-[#f0f4fa]">
+                  <PanelLeftClose aria-hidden className="size-5" />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                <TopicList
+                  topics={topics}
+                  current={current}
+                  onPick={(path) => {
+                    onPick(path);
+                    full.setTopics(false);
+                    window.scrollTo({ top: 0 });
+                  }}
+                  meta={meta}
+                  badge={badge}
+                  lower={lower}
+                />
+              </div>
+            </div>
+          </div>
+        )
+      ) : slim ? (
         <button
           type="button"
           onClick={() => setSlim(false)}
@@ -580,7 +650,7 @@ function TopicLayout({
         </Panel>
       )}
       {/* On small screens the rail is always the full list, above the work. */}
-      {slim && (
+      {slim && !full.on && (
         <Panel className="p-3 lg:hidden">
           <TopicList topics={topics} current={current} onPick={onPick} meta={meta} badge={badge} lower={lower} />
         </Panel>

@@ -638,7 +638,7 @@ const COLUMN =
  * screen has (the questions, the topic list and the calculator all need it),
  * up to a limit where lines would get too long to scan.
  */
-const WIDE_COLUMN = "w-full px-4 md:px-6 min-[1280px]:mx-auto min-[1280px]:max-w-[1560px] min-[1280px]:px-8";
+const WIDE_COLUMN = "w-full px-4 md:px-6 min-[1280px]:mx-auto min-[1280px]:max-w-[1560px] min-[1280px]:px-8 [html[data-ibg-focus]_&]:!max-w-none md:[html[data-ibg-focus]_&]:!px-5";
 const WIDE_PAGE = /^\/student\/resources\/[^/]+/;
 
 /**
@@ -666,7 +666,7 @@ export function StudentShell({
         Skip to content
       </a>
       <StudentSideRail name={name} unread={unread} parentView={parentView} />
-      <div className="transition-[padding] duration-200 md:pl-62 md:[html[data-ibg-rail=small]_&]:pl-[4.5rem] md:[html[data-ibg-focus]_&]:pl-0">
+      <div className="transition-[padding] duration-200 md:pl-62 md:[html[data-ibg-rail=small]_&]:pl-[4.5rem] md:[html[data-ibg-focus]_&]:!pl-0">
         <StudentMobileBar bell={bell} />
         <StudentPageHeader name={name} bell={bell} column={column} />
         {/**
