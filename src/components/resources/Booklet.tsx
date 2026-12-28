@@ -62,7 +62,7 @@ function Art({ kind }: { kind: Kind }) {
             <div key={rung} className="flex items-center gap-2">
               <span className="w-4 font-mono text-[8px] font-bold text-[#5d6b85]">L{rung + 1}</span>
               <span
-                className={cn("h-2 rounded-sm", rung < 3 ? "bg-[#0f2350]" : "border border-[#c9d2e3] bg-white")}
+                className={cn("h-2 rounded-sm", rung < 3 ? "bg-[#1b3a6b]" : "border border-[#c9d2e3] bg-white")}
                 style={{ width: `${34 + rung * 15}%` }}
               />
             </div>
@@ -78,7 +78,7 @@ function Art({ kind }: { kind: Kind }) {
                 key={criterion}
                 className={cn(
                   "grid size-6 place-items-center rounded font-mono text-[10px] font-bold",
-                  i < 3 ? "bg-[#0f2350] text-white" : "border border-[#c9d2e3] text-[#0b1530]",
+                  i < 3 ? "bg-[#1b3a6b] text-white" : "border border-[#c9d2e3] text-[#0b1530]",
                 )}
               >
                 {criterion}
@@ -99,7 +99,7 @@ function Art({ kind }: { kind: Kind }) {
               key={i}
               className={cn(
                 "h-3 rounded-[3px]",
-                i === 10 ? "bg-[#e8780c]" : i < 10 ? "bg-[#0f2350]" : "border border-[#c9d2e3] bg-white",
+                i === 10 ? "bg-[#e8780c]" : i < 10 ? "bg-[#1b3a6b]" : "border border-[#c9d2e3] bg-white",
               )}
             />
           ))}
@@ -139,7 +139,7 @@ export function Booklet({
   className?: string;
 }) {
   return (
-    <div aria-hidden className={cn("rs-booklet relative h-40 overflow-hidden bg-[#0f2350]", className)}>
+    <div aria-hidden className={cn("rs-booklet relative h-40 overflow-hidden bg-[#1b3a6b]", className)}>
       <div className="flex items-center justify-between gap-3 px-5 pt-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em]">
         <span className="truncate text-white">{code}</span>
         <span className="shrink-0 text-white/55">{kindLabel}</span>

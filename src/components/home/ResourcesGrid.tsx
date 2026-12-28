@@ -124,7 +124,7 @@ export function ResourcesGrid({ topic = "" }: { topic?: string }) {
     // data-nosnippet: the same copy sits on thousands of pages, so keep it out of their search snippets.
     <section className="bg-background py-9 md:py-16" id="resources" aria-labelledby="resources-heading" data-nosnippet>
       <div className="no-accent-cycle mk-container flex flex-col gap-4 md:gap-5">
-        <div className="surface-navy flex flex-col gap-8 rounded-[1.5rem] bg-[#0f2350] p-5 sm:p-8 lg:flex-row lg:items-center lg:justify-between lg:gap-14 lg:p-12">
+        <div className="surface-navy flex flex-col gap-8 rounded-[1.5rem] bg-[#1b3a6b] p-5 sm:p-8 lg:flex-row lg:items-center lg:justify-between lg:gap-14 lg:p-12">
           <div className="min-w-0 max-w-2xl">
             <h2 id="resources-heading" className="text-[clamp(1.9rem,1.1rem+2.6vw,3.2rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-white text-balance">
               IB DP Maths and MYP practice that marks itself
@@ -163,7 +163,7 @@ export function ResourcesGrid({ topic = "" }: { topic?: string }) {
                   name={course.name}
                   line={course.line}
                   mark={
-                    <span aria-hidden className="surface-navy hidden shrink-0 place-items-center rounded-xl bg-[#0f2350] px-2.5 py-2 min-[420px]:grid">
+                    <span aria-hidden className="surface-navy hidden shrink-0 place-items-center rounded-xl bg-[#1b3a6b] px-2.5 py-2 min-[420px]:grid">
                       <DpDrawing code={course.code} className="h-11 w-24" />
                     </span>
                   }

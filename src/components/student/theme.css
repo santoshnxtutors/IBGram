@@ -29,9 +29,9 @@
   --ac-radius-sm: 12px;          /* buttons, inputs, chips with text */
 
   /* The Up Next ticket */
-  --st-hero: #0f2350;            /* navy-900 */
-  --st-hero-ink: #ffffff;        /* 15.3:1 on the hero */
-  --st-hero-ink-2: #c7dcf5;      /* 10.9:1 on the hero */
+  --st-hero: #1b3a6b;            /* the site footer's blue where its glow falls */
+  --st-hero-ink: #ffffff;        /* 11.3:1 on the hero */
+  --st-hero-ink-2: #c7dcf5;      /* 8.0:1 on the hero */
   --st-hero-line: rgba(255, 255, 255, 0.16);
   --st-hero-glow: rgba(43, 155, 224, 0.32);
 
@@ -47,7 +47,7 @@
   --st-progress-track: #e4eef9;  /* fill vs track 5.2:1 */
   --st-done: #17a64a;            /* done fills, never text */
   --st-line-input: #7a88a3;      /* inputs and checkboxes, 3.6:1 (WCAG 1.4.11) */
-  --st-badge: #0f2350;           /* unread badges; white on it 15.3:1 */
+  --st-badge: #1b3a6b;           /* unread badges; white on it 11.3:1 */
 
   --st-shadow-1: 0 1px 2px rgba(15, 35, 80, 0.05), 0 6px 16px -8px rgba(15, 35, 80, 0.1);
   --st-shadow-2: 0 2px 4px rgba(15, 35, 80, 0.06), 0 14px 30px -10px rgba(15, 35, 80, 0.18);

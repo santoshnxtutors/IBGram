@@ -158,7 +158,7 @@ export function SetRunner({
 
       {score && (
         <Panel className="overflow-hidden">
-          <div className="flex flex-wrap items-center gap-6 bg-[#0f2350] px-6 py-5 text-white">
+          <div className="flex flex-wrap items-center gap-6 bg-[#1b3a6b] px-6 py-5 text-white">
             <div>
               <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#c7dcf5]">Your score</p>
               <p className="text-4xl font-extrabold">
