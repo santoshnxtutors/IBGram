@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeft, BookOpen, ListChecks, Loader2, RotateCcw, RotateCw, Search, Undo2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Layers, ListChecks, Loader2, RotateCcw, RotateCw, Search, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { around, FLOORS, gapBefore, spread, type Spot, type Standing, standingOf, trailTo, type ViewConcept } from "@/lib/resources/concept-map";
+import { around, FLOORS, gapBefore, type Standing, standingOf, trailTo, type ViewConcept } from "@/lib/resources/concept-map";
+import { pathLine, pathScene, type Stand, TURN } from "@/lib/resources/path-scene";
 import type { TopicView } from "@/lib/resources/suite-dashboard";
 
 import { Rich } from "../Rich";
@@ -11,20 +12,18 @@ import { button, Eyebrow, Panel } from "./parts";
 
 /** A floor's colour: the plane, the edge of its ideas and its label. Never green or orange: those say how the student is doing. */
 const TONE = ["#64748b", "#0e7490", "#1c47a8", "#6d28d9", "#9d174d"];
-const VIEW = { yaw: -0.5, pitch: 0.36 };
-type Point = { x: number; y: number; scale: number; depth: number };
 
-/** A name on its lines and the box they need, so that boxes can be kept apart before they are drawn. */
+/** A name on its lines and the box they need, so that room is made for it before anything is drawn. */
 function boxOf(name: string, main: boolean, small: boolean) {
   const letter = small ? 6.9 : 8.1;
-  const most = small ? 13 : 17;
+  const most = small ? 12 : 17;
   const lines: string[] = [];
   for (const word of name.split(" ")) {
     const last = lines.length - 1;
     if (last >= 0 && lines[last].length + 1 + word.length <= most) lines[last] += ` ${word}`;
     else lines.push(word);
   }
-  return { lines, w: Math.max(...lines.map((l) => l.length)) * letter + (main ? 34 : 24), h: lines.length * (small ? 15 : 17.5) + (main ? 20 : 13) };
+  return { lines, w: Math.max(...lines.map((l) => l.length)) * letter + (small ? 16 : main ? 54 : 46), h: lines.length * (small ? 15 : 17.5) + (main ? 22 : 17) };
 }
 
 const calm = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -196,6 +195,8 @@ export function ConceptPath({ concepts, topics: list, focus, onFocus, onBack, ..
   const all = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
   const now = all.get(focus) ?? concepts[0];
   const [seen, setSeen] = useState<string[]>([]);
+  const [turn, setAngle] = useState(TURN.start);
+  const setTurn = useCallback((to: number) => setAngle(Math.max(-TURN.most, Math.min(TURN.most, to))), []);
   const go = useCallback(
     (id: string) => {
       if (id === now.id || !all.has(id)) return;
@@ -236,15 +237,28 @@ export function ConceptPath({ concepts, topics: list, focus, onFocus, onBack, ..
             >
               <Undo2 aria-hidden className="size-4" /> Last idea
             </button>
+            <div role="group" aria-label="Turn the path" className="flex overflow-hidden rounded-xl border border-[#cbd5e3] bg-white">
+              {(
+                [
+                  ["Turn left", RotateCcw, turn - 0.16],
+                  ["Face the front", Layers, 0],
+                  ["Turn right", RotateCw, turn + 0.16],
+                ] as const
+              ).map(([name, Icon, to]) => (
+                <button key={name} type="button" aria-label={name} title={name} onClick={() => setTurn(to)} className="grid h-10 w-10 place-items-center border-l border-[#e3eaf3] text-[#0b1530] first:border-l-0 hover:bg-[#f4f8fe] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1c47a8]">
+                  <Icon aria-hidden className="size-4" />
+                </button>
+              ))}
+            </div>
           </div>
-          <Stage concepts={concepts} all={all} standing={standing} now={now} go={go} />
+          <Stage concepts={concepts} all={all} standing={standing} now={now} go={go} turn={turn} setTurn={setTurn} />
           <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[#e3eaf3] px-4 py-3 text-sm text-[#41506b]">
-            <span>Choose an idea to move to it. Drag to turn the path.</span>
+            <span className="basis-full">Choose an idea to move to it. Each floor is a level of the course. Drag to turn it.</span>
             <span className="flex items-center gap-2">
               <span aria-hidden className="w-6 border-t-2 border-[#1c47a8]" /> builds the next idea
             </span>
             <span className="flex items-center gap-2">
-              <span aria-hidden className="w-6 border-t-2 border-dashed border-[#d96f0b]" /> grows into this later
+              <span aria-hidden className="w-6 border-t-2 border-dashed border-[#c25e06]" /> the same idea, at a higher level
             </span>
             {(["strong", "started", "new"] as const).map((s) => (
               <span key={s} className="flex items-center gap-1.5">
@@ -317,7 +331,7 @@ function Finder({ concepts, onPick }: { concepts: ViewConcept[]; onPick: (id: st
     setQ("");
   };
   return (
-    <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#cbd5e3] bg-[#f8fafd] px-3 py-2 focus-within:border-[#1c47a8]">
+    <label className="flex min-w-0 flex-1 basis-full items-center gap-2 rounded-xl border border-[#cbd5e3] bg-[#f8fafd] px-3 py-2 sm:basis-0 focus-within:border-[#1c47a8]">
       <Search aria-hidden className="size-4 shrink-0 text-[#5d6b85]" />
       <input list={list} value={q} onChange={(e) => {
           setQ(e.target.value);
@@ -325,7 +339,7 @@ function Finder({ concepts, onPick }: { concepts: ViewConcept[]; onPick: (id: st
           if (!/^(insertText|insertComp|delete)/.test((e.nativeEvent as InputEvent).inputType ?? "")) pick(e.target.value);
         }}
         onKeyDown={(e) => e.key === "Enter" && pick(q)}
-        placeholder={`Find an idea (${concepts.length})`} aria-label="Find an idea" className="min-w-0 flex-1 bg-transparent text-[#0b1530] !outline-none placeholder:text-[#5d6b85]" />
+        placeholder={`Find an idea (${concepts.length})`} aria-label="Find an idea" className="min-w-0 flex-1 bg-transparent text-[#0b1530] !shadow-none !outline-none placeholder:text-[#5d6b85]" />
       <datalist id={list}>
         {concepts.map((c) => (
           <option key={c.id} value={c.name} />
@@ -336,75 +350,51 @@ function Finder({ concepts, onPick }: { concepts: ViewConcept[]; onPick: (id: st
 }
 
 const KEYS: Record<string, "needs" | "next" | "up" | "down"> = { ArrowLeft: "needs", ArrowRight: "next", ArrowUp: "up", ArrowDown: "down" };
+const points = (list: { x: number; y: number }[]) => list.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-function Stage({ concepts, all, standing, now, go }: { concepts: ViewConcept[]; all: ReadonlyMap<string, ViewConcept>; standing: ReadonlyMap<string, Standing | null>; now: ViewConcept; go: (id: string) => void }) {
+function Stage({ concepts, all, standing, now, go, turn, setTurn }: { concepts: ViewConcept[]; all: ReadonlyMap<string, ViewConcept>; standing: ReadonlyMap<string, Standing | null>; now: ViewConcept; go: (id: string) => void; turn: number; setTurn: (to: number) => void }) {
   const { ref, width } = useWidth();
   const small = width < 620;
-  const [view, setView] = useState(VIEW);
-  const drag = useRef<{ x: number; y: number; from: typeof VIEW } | null>(null);
-  const { spots, links } = useMemo(() => around(concepts, now.id, small ? 1 : 2), [concepts, now.id, small]);
-  const height = (small ? 340 : 440) + new Set(spots.map((s) => s.floor)).size * (small ? 32 : 44);
+  const near = width < 880;
+  const drag = useRef<{ x: number; from: number } | null>(null);
+  // The idea under the pointer or the keyboard: its own lines come forward and the rest step back.
+  const [hot, setHot] = useState<string | null>(null);
+  const { spots, links, left } = useMemo(() => around(concepts, now.id, near ? 1 : 2), [concepts, now.id, near]);
+  const boxes = useMemo(() => new Map(spots.map((s) => [s.id, boxOf(all.get(s.id)!.name, s.id === now.id, small)])), [spots, all, now.id, small]);
+  const { height, shelves, at, columns } = useMemo(() => pathScene(spots, boxes, width, turn, small), [spots, boxes, width, turn, small]);
+  // The highest floor this course holds: anything above it is for later.
+  const mine = useMemo(() => Math.max(0, ...concepts.filter((c) => c.open).map((c) => c.level)), [concepts]);
 
-  // Ideas slide from where they were to where they belong; new ones grow out of the idea that was opened.
-  const last = useRef(new Map<string, [number, number, number]>());
+  // Ideas slide from where they stood to where they belong; new ones come out of the idea that was opened.
+  const last = useRef<ReadonlyMap<string, Stand>>(new Map());
+  const [from, setFrom] = useState<ReadonlyMap<string, Stand>>(new Map());
   const [t, setT] = useState(1);
-  const gap = small ? { x: 135, y: 118, z: 92 } : { x: Math.min(250, width / 4.4), y: 128, z: 118 };
-  // Only the floors in the picture take room: they are stacked evenly, whatever lies between them.
-  const floors = [...new Set(spots.map((s) => s.floor))].sort((a, b) => a - b);
-  const high = (floor: number) => (floors.indexOf(floor) - floors.indexOf(0)) * gap.y;
-  const goal = (s: Spot): [number, number, number] => [s.step * gap.x, high(s.floor), s.lane * gap.z];
-  const [from, setFrom] = useState<ReadonlyMap<string, [number, number, number]>>(new Map());
-  useEffect(() => {
-    setFrom(new Map(last.current));
-    last.current = new Map(spots.map((s) => [s.id, goal(s)]));
-    if (calm() || typeof requestAnimationFrame === "undefined") return setT(1);
+  useLayoutEffect(() => {
+    if (!last.current.size || calm() || typeof requestAnimationFrame === "undefined") return setT(1);
+    setFrom(last.current);
     let frame = 0;
     const began = performance.now();
-    const tick = (at: number) => {
-      const p = Math.min(1, (at - began) / 420);
+    const tick = (time: number) => {
+      const p = Math.min(1, Math.max(0, (time - began) / 460));
       setT(1 - (1 - p) ** 3);
       if (p < 1) frame = requestAnimationFrame(tick);
     };
     setT(0);
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new size or turn redraws in place; only a new idea moves things
   }, [spots]);
-
-  const middle = (high(floors[0] ?? 0) + high(floors[floors.length - 1] ?? 0)) / 2;
-  const tall = Math.max(0, floors.length - 1) * gap.y;
-  const zoom = Math.min(1, (height - 130) / Math.max(1, tall + 120));
-  const project = ([x, y, z]: readonly [number, number, number]): Point => {
-    const cos = Math.cos(view.yaw);
-    const sin = Math.sin(view.yaw);
-    const across = x * cos + z * sin;
-    const deep = -x * sin + z * cos;
-    const up = (y - middle) * Math.cos(view.pitch) + deep * Math.sin(view.pitch);
-    const away = -(y - middle) * Math.sin(view.pitch) + deep * Math.cos(view.pitch);
-    const scale = (900 / (900 + away)) * zoom;
-    return { x: width / 2 + across * scale, y: height / 2 - up * scale, scale, depth: away };
+  useLayoutEffect(() => {
+    last.current = at;
+  }, [at]);
+  const stand = (id: string): Stand => {
+    const to = at.get(id)!;
+    const a = t < 1 ? (from.get(id) ?? from.get(now.id)) : undefined;
+    return a ? { ...to, x: mix(a.x, to.x, t), y: mix(a.y, to.y, t), foot: { x: mix(a.foot.x, to.foot.x, t), y: mix(a.foot.y, to.foot.y, t) } } : to;
   };
-  const start = from.get(now.id) ?? [0, 0, 0];
-  const wide = (small ? 1.35 : 2.45) * gap.x;
-  const back = 1.9 * gap.z;
-  const labels = floors.map((f) => {
-    const p = project([-wide, high(f) - 20, -back]);
-    const q = project([-wide, high(f) - 20, back]);
-    return { floor: f, y: Math.min(height - 40, Math.max(14, (p.x < q.x ? p : q).y + 12)) };
-  });
-  const flat = spots.map((s) => project(goal(s).map((v, i) => (from.get(s.id) ?? start)[i] * (1 - t) + v * t) as [number, number, number]));
-  // Whatever the angle, no name covers another, a floor's label or the buttons.
-  const free = spread(
-    [
-      ...spots.map((s, i) => ({ x: flat[i].x, y: flat[i].y, w: boxOf(all.get(s.id)!.name, s.id === now.id, small).w, h: boxOf(all.get(s.id)!.name, s.id === now.id, small).h, fixed: s.id === now.id })),
-      ...labels.map((l) => ({ x: 52, y: l.y, w: 96, h: 18, fixed: true })),
-      { x: width - 50, y: height - 30, w: 100, h: 52, fixed: true },
-      { x: width / 2, y: 16, w: width, h: 32, fixed: true },
-    ],
-    width,
-    height,
-  );
-  const at = new Map(spots.map((s, i) => [s.id, { ...free[i], depth: flat[i].depth }]));
+  const lit = hot && at.has(hot) ? hot : now.id;
+  const joined = new Set(links.filter((l) => l.from === lit || l.to === lit).flatMap((l) => [l.from, l.to]));
+  const here = columns.find((c) => c.step === 0)?.x ?? width / 2;
 
   return (
     <div
@@ -412,8 +402,8 @@ function Stage({ concepts, all, standing, now, go }: { concepts: ViewConcept[]; 
       role="group"
       aria-label={`Concept path around ${now.name}. Left arrow: what comes first. Right arrow: what comes next. Up and down arrows: the same idea at another level.`}
       tabIndex={0}
-      className="relative touch-pan-y overflow-hidden bg-[radial-gradient(circle_at_50%_40%,#ffffff,#eaf0f9)] outline-none select-none focus-visible:ring-2 focus-visible:ring-[#1c47a8] focus-visible:ring-inset"
-      style={{ height, cursor: "grab" }}
+      className="relative cursor-grab touch-pan-y overflow-hidden bg-[linear-gradient(180deg,#f9fbfe_0%,#e9eff8_100%)] outline-none select-none focus-visible:ring-2 focus-visible:ring-[#1c47a8] focus-visible:ring-inset active:cursor-grabbing"
+      style={{ height }}
       onKeyDown={(e) => {
         const way = KEYS[e.key];
         const to = way && now[way][0];
@@ -422,11 +412,10 @@ function Stage({ concepts, all, standing, now, go }: { concepts: ViewConcept[]; 
         if (to) go(to);
       }}
       onPointerDown={(e) => {
-        if (!(e.target as HTMLElement).closest("button")) drag.current = { x: e.clientX, y: e.clientY, from: view };
+        if (!(e.target as HTMLElement).closest("button")) drag.current = { x: e.clientX, from: turn };
       }}
       onPointerMove={(e) => {
-        const d = drag.current;
-        if (d) setView({ yaw: Math.max(-1.25, Math.min(1.25, d.from.yaw + (e.clientX - d.x) / 220)), pitch: Math.max(0.08, Math.min(0.95, d.from.pitch + (e.clientY - d.y) / 260)) });
+        if (drag.current) setTurn(drag.current.from + (e.clientX - drag.current.x) / 700);
       }}
       onPointerUp={() => (drag.current = null)}
       onPointerLeave={() => (drag.current = null)}
@@ -434,88 +423,123 @@ function Stage({ concepts, all, standing, now, go }: { concepts: ViewConcept[]; 
     >
       <svg aria-hidden width={width} height={height} className="absolute inset-0">
         <defs>
-          <marker id="path-end" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
-            <path d="M0 0 8 4 0 8z" fill="#5d6b85" />
-          </marker>
+          <filter id="path-soft" x="-10%" y="-40%" width="120%" height="200%">
+            <feGaussianBlur stdDeviation="9" />
+          </filter>
+          {TONE.map((colour, i) => (
+            <linearGradient key={colour} id={`path-floor-${i}`} x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stopColor="#fff" stopOpacity=".96" />
+              <stop offset="1" stopColor={colour} stopOpacity=".2" />
+            </linearGradient>
+          ))}
+          {["#1c47a8", "#c25e06", "#94a3b8"].map((colour, i) => (
+            <marker key={colour} id={`path-end-${i}`} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+              <path d="M1 1 9 5 1 9z" fill={colour} />
+            </marker>
+          ))}
         </defs>
-        {floors.map((f) => {
-          const level = now.level + f;
-          const corners = ([[-wide, -back], [wide, -back], [wide, back], [-wide, back]] as const).map(([x, z]) => project([x, high(f) - 20, z]));
-          return <polygon key={f} points={corners.map((p) => `${p.x},${p.y}`).join(" ")} fill={TONE[level]} fillOpacity={f === 0 ? 0.1 : 0.05} stroke={TONE[level]} strokeOpacity={0.35} />;
-        })}
-        {links.map((l) => {
-          const a = at.get(l.from)!;
-          const b = at.get(l.to)!;
-          const near = l.from === now.id || l.to === now.id;
-          // The arrow stops halfway-and-a-bit, where no box hides it.
-          const m = { x: a.x + (b.x - a.x) * 0.56, y: a.y + (b.y - a.y) * 0.56 };
-          const look = { stroke: l.up ? "#d96f0b" : near ? "#1c47a8" : "#5d6b85", strokeWidth: near ? 2.2 : 1.2, strokeOpacity: near ? 0.95 : 0.4, strokeDasharray: l.up ? "6 5" : undefined };
+        {shelves.map((f) => {
+          const level = now.level + f.floor;
+          const main = f.floor === 0;
           return (
-            <g key={`${l.from}-${l.to}-${l.up}`}>
-              <line x1={a.x} y1={a.y} x2={m.x} y2={m.y} {...look} markerEnd="url(#path-end)" />
-              <line x1={m.x} y1={m.y} x2={b.x} y2={b.y} {...look} />
+            <g key={f.floor} opacity={0.35 + 0.65 * t}>
+              <polygon points={points(f.front.map((p, i) => (i < 2 ? p : { x: p.x, y: p.y + 12 })))} fill="#0b1530" opacity={0.16} filter="url(#path-soft)" />
+              <polygon points={points(f.side)} fill={TONE[level]} />
+              <polygon points={points(f.side)} fill="#0b1530" opacity={0.28} />
+              <polygon points={points(f.top)} fill="#fff" />
+              <polygon points={points(f.top)} fill={`url(#path-floor-${level})`} stroke={TONE[level]} strokeOpacity={main ? 0.75 : 0.4} strokeLinejoin="round" />
+              {f.marks.map(([a, b], i) => (
+                <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={TONE[level]} strokeOpacity={0.16} />
+              ))}
+              <polygon points={points(f.front)} fill={TONE[level]} fillOpacity={main ? 1 : 0.86} />
+              <text transform={`matrix(1 ${f.slope} 0 1 ${f.label.x} ${f.label.y})`} dominantBaseline="central" textAnchor={small ? "end" : "start"} fill="#fff" fontSize={small ? 11 : 12.5} fontWeight={700}>
+                {FLOORS[level]}
+                {level > mine && <tspan fontWeight={500}>{" · later"}</tspan>}
+              </text>
             </g>
           );
         })}
+        {spots.map((s) => {
+          const p = stand(s.id);
+          const colour = TONE[now.level + s.floor];
+          const r = s.id === now.id ? 1.5 : 1;
+          return (
+            <g key={s.id}>
+              <ellipse cx={p.foot.x} cy={p.foot.y} rx={15 * r} ry={5.5 * r} fill={colour} opacity={0.2} />
+              <ellipse cx={p.foot.x} cy={p.foot.y} rx={5 * r} ry={2.2 * r} fill={colour} />
+              <line x1={p.foot.x} y1={p.foot.y} x2={p.foot.x} y2={p.y} stroke={colour} strokeWidth={2} />
+            </g>
+          );
+        })}
+        {[...links]
+          .sort((a, b) => Number(a.from === lit || a.to === lit) - Number(b.from === lit || b.to === lit))
+          .map((l) => {
+            const own = l.from === lit || l.to === lit;
+            const d = pathLine(stand(l.from), stand(l.to), l.up);
+            const kind = !own ? 2 : l.up ? 1 : 0;
+            const colour = ["#1c47a8", "#c25e06", "#94a3b8"][kind];
+            return (
+              <g key={`${l.from}-${l.to}-${l.up}`} fill="none" strokeLinecap="round">
+                {own && <path d={d} stroke="#fff" strokeWidth={6} strokeOpacity={0.85} />}
+                <path d={d} stroke={colour} strokeWidth={own ? 2.4 : 1.4} strokeOpacity={own ? 1 : 0.6} strokeDasharray={l.up ? "7 6" : undefined} markerEnd={`url(#path-end-${kind})`} />
+                {own && !l.up && <path d={d} stroke="#a9c4ff" strokeWidth={2.4} className="rs-path-flow" />}
+              </g>
+            );
+          })}
       </svg>
-      {labels.map((l) => (
-        <span key={l.floor} className="pointer-events-none absolute left-2 -translate-y-1/2 text-xs font-bold whitespace-nowrap" style={{ top: l.y, color: TONE[now.level + l.floor] }}>
-          {FLOORS[now.level + l.floor]}
-        </span>
-      ))}
       {spots.map((s) => {
         const c = all.get(s.id)!;
-        const p = at.get(s.id)!;
+        const p = stand(s.id);
         const main = s.id === now.id;
-        const far = Math.abs(s.step) > 1;
-        const size = boxOf(c.name, main, small);
         const state = standing.get(c.id);
+        const quiet = !main && !joined.has(s.id);
         return (
           <button
             key={s.id}
             type="button"
+            title={FLOORS[c.level]}
             onClick={() => go(s.id)}
+            onPointerEnter={() => setHot(s.id)}
+            onPointerLeave={() => setHot(null)}
+            onFocus={() => setHot(s.id)}
+            onBlur={() => setHot(null)}
             aria-current={main ? "true" : undefined}
-            className={`absolute grid place-items-center rounded-xl border-2 px-1.5 text-center leading-tight font-bold shadow-[0_8px_18px_-10px_rgba(11,21,48,.5)] ${main ? "text-white" : "bg-white text-[#0b1530] hover:bg-[#f4f8fe]"} ${small ? "text-xs" : "text-sm"}`}
+            className={`absolute flex items-center justify-center gap-2 rounded-xl border text-center leading-tight font-bold transition-[background-color,box-shadow,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] ${main ? "text-white" : `bg-white hover:bg-[#f4f8fe] ${quiet ? "text-[#41506b]" : "text-[#0b1530]"}`} ${small ? "px-1 text-xs" : "px-3 text-sm"}`}
             style={{
               left: p.x,
               top: p.y,
-              width: size.w,
-              height: size.h,
+              width: p.w,
+              height: p.h,
               transform: "translate(-50%, -50%)",
-              zIndex: main ? 900 : Math.round(500 - p.depth),
-              borderColor: TONE[c.level],
-              ...(main && { background: TONE[c.level] }),
-              ...(far && { color: "#41506b" }),
+              zIndex: main ? 900 : Math.round(p.foot.y),
+              borderColor: main ? "#fff" : quiet ? "#cbd5e3" : TONE[c.level],
+              background: main ? TONE[c.level] : undefined,
+              boxShadow: main ? `0 0 0 5px ${TONE[c.level]}2e, 0 16px 28px -10px ${TONE[c.level]}b0` : "0 1px 2px rgba(11,21,48,.08), 0 10px 18px -10px rgba(11,21,48,.4)",
             }}
           >
+            {state && (
+              <span className={`size-3 shrink-0 rounded-full ${small ? "absolute -top-1 -right-1" : ""}`} style={dot(state.state)}>
+                <span className="sr-only">{`${STATE[state.state].word}: `}</span>
+              </span>
+            )}
             <span>
-              {size.lines.map((line, i) => (
+              {boxes.get(s.id)!.lines.map((line, i) => (
                 <span key={i} className="block whitespace-nowrap">
                   {i ? ` ${line}` : line}
                 </span>
               ))}
             </span>
-            {state && (
-              <span className="absolute -top-1.5 -right-1.5 size-3.5 rounded-full" style={dot(state.state)}>
-                <span className="sr-only">{`: ${STATE[state.state].word}`}</span>
-              </span>
-            )}
           </button>
         );
       })}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 grid grid-cols-3 px-3 py-2.5 text-xs font-bold text-[#41506b]">
-        <span>{small ? "← First" : "← What comes first"}</span>
-        <span className="text-center text-[#0b1530]">You are here</span>
-        <span className="text-right">{small ? "Next →" : "What comes next →"}</span>
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-9 text-xs font-bold text-[#41506b]">
+        {columns[0].step < 0 && <span className="absolute top-3 left-4">{small ? "← First" : "← What comes first"}</span>}
+        <span className="absolute top-2 -translate-x-1/2 rounded-full bg-[#0b1530] px-3 py-1 text-white" style={{ left: here }}>
+          You are here
+        </span>
+        {columns[columns.length - 1].step > 0 && <span className="absolute top-3 right-4">{small ? "Next →" : "What comes next →"}</span>}
       </div>
-      <div className="absolute right-3 bottom-3 z-[950] flex gap-1.5">
-        {([["Turn left", -0.35, RotateCcw], ["Turn right", 0.35, RotateCw]] as const).map(([name, by, Icon]) => (
-          <button key={name} type="button" aria-label={name} title={name} onClick={() => setView((v) => ({ ...v, yaw: Math.max(-1.25, Math.min(1.25, v.yaw + by)) }))} className="grid size-9 place-items-center rounded-lg border border-[#cbd5e3] bg-white text-[#0b1530] hover:bg-[#f4f8fe]">
-            <Icon aria-hidden className="size-4" />
-          </button>
-        ))}
-      </div>
-          </div>
+      {left > 0 && <p className={`absolute bottom-2 z-[950] rounded-md bg-white/90 px-2 py-0.5 text-xs font-semibold text-[#41506b] ${small ? "left-3" : "right-3"}`}>{`${left} more in the lists ${small ? "below" : "beside this"}`}</p>}
+    </div>
   );
 }
