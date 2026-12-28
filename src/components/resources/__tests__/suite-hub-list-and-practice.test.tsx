@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import type { RemarkItem } from "@/lib/resources/remarks";
 import type { ListItem } from "@/lib/resources/suite-dashboard";
+import type { WritingItem } from "@/lib/resources/writing";
 import { bankQuestion, dpDashboard, dpMock, mypDashboard } from "./suite-fixtures";
 
 /** The practice paper maker, the MYP mock filter, the command-term filter, Save / Remind me later and My list. */
@@ -32,6 +33,7 @@ const actions = vi.hoisted(() => ({
   submitMockAction: vi.fn(),
   roomAction: vi.fn(),
   conceptMapAction: vi.fn(),
+  saveWritingAction: vi.fn(),
 }));
 vi.mock("@/app/(dashboard)/student/resources/suite-actions", () => actions);
 vi.mock("@/app/(dashboard)/student/resources/actions", () => ({ saveTicksAction: vi.fn(), reportMistakeAction: vi.fn() }));
@@ -312,6 +314,124 @@ describe("Concept room", () => {
     expect(screen.queryByText("Divide, do not multiply.")).toBeNull();
     await click(/x = 8/);
     expect(screen.getByText("Divide, do not multiply.")).toBeInTheDocument();
+  });
+
+  it("reads the same idea simply, in full or in depth: for the whole room, or one part alone", async () => {
+    window.localStorage.clear();
+    const part = (id: string) => ({ id, title: `Part ${id}`, kind: "idea", html: `<p>Full ${id}</p>`, easy: `<p>Easy ${id}</p>`, deep: `<p>Deep ${id}</p>` });
+    actions.roomAction.mockResolvedValue({ ok: true, room: { ...view, sections: [part("a"), part("b"), view.sections[1]] } });
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Concept room/);
+    const shown = () => ["Easy a", "Full a", "Deep a", "Easy b", "Full b", "Deep b"].filter((t) => screen.queryByText(t)).join();
+    const whole = screen.getByRole("group", { name: "How much detail in these notes" });
+    expect(shown()).toBe("Full a,Full b");
+    await click("In depth", whole);
+    expect(shown()).toBe("Full a,Deep a,Full b,Deep b");
+    await click("Simple", screen.getByRole("group", { name: "How much detail for Part a" }));
+    expect(shown()).toBe("Easy a,Full b,Deep b");
+    await click("Simple", whole);
+    expect(shown()).toBe("Easy a,Easy b");
+    // The choice is kept on this device; a part with one text has no switch.
+    expect(window.localStorage.getItem("ibg_notes_depth")).toBe("simple");
+    expect(screen.queryByRole("group", { name: "How much detail for The garden" })).toBeNull();
+    window.localStorage.clear();
+  });
+
+  describe("writing", () => {
+    const recall = { id: "recall", title: "Say it", kind: "recall", items: [{ a: '<p>Why a <button type="button" data-term="curve">curve</button>?</p>', b: "<p>It bends.</p>" }] };
+    const wrote = (extra: Partial<WritingItem> = {}): WritingItem => ({ ref: "algebra/quadratics#recall/0", topic: "algebra/quadratics", title: "Quadratics", section: "recall", part: "Say it", ask: "<p>Why a curve?</p>", text: "It goes round", said: null, at: "2026-12-20T10:00:00.000Z", ...extra });
+    const open = async (writing: WritingItem[] | null = []) => {
+      actions.roomAction.mockResolvedValue({ ok: true, room: { ...view, sections: [view.sections[0], recall] } });
+      const dash = taught();
+      dash.writing = writing;
+      render(<SuiteHub slug="m" title="MYP" dash={dash} examPath="/exam/m" />);
+    };
+    const type = async (box: HTMLElement, text: string) => {
+      await act(async () => {
+        fireEvent.change(box, { target: { value: text } });
+        fireEvent.blur(box);
+        // It goes once the press that left the box is over.
+        await new Promise((done) => setTimeout(done, 5));
+      });
+    };
+
+    it("saves by itself, shows ours beside it, and lists it with where it was written", async () => {
+      actions.saveWritingAction.mockResolvedValue({ ok: true });
+      await open();
+      await tab(/Concept room/);
+      expect(screen.queryByText("It bends.")).toBeNull();
+      await type(screen.getByLabelText("Your answer"), "It turns at the top");
+      expect(actions.saveWritingAction).toHaveBeenCalledWith("m", "algebra/quadratics", "recall", "0", { text: "It turns at the top", said: null });
+      expect(screen.getByText(/^Saved /)).toBeInTheDocument();
+      await click("Compare with ours");
+      expect(screen.getByText("It bends.")).toBeInTheDocument();
+      await click("Not yet");
+      expect(actions.saveWritingAction).toHaveBeenLastCalledWith("m", "algebra/quadratics", "recall", "0", { text: "It turns at the top", said: "not" });
+      await click("See all my writing");
+      expect(screen.getByRole("heading", { name: /^My writing/ })).toBeInTheDocument();
+      expect(screen.getByText("It turns at the top")).toBeInTheDocument();
+      // What was asked comes along as words: nothing in it can be pressed here.
+      expect(screen.getByText(/Why a curve/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "curve" })).toBeNull();
+      // Back at that place, ours is already open beside it.
+      await click("Open Say it in the notes");
+      expect(screen.getByLabelText("Your answer")).toHaveValue("It turns at the top");
+      expect(screen.getByText("It bends.")).toBeInTheDocument();
+    });
+
+    it("never loses words it could not save, and tries again", async () => {
+      actions.saveWritingAction.mockRejectedValue(new Error("offline"));
+      await open();
+      await tab(/Concept room/);
+      await type(screen.getByLabelText("Your answer"), "Mine");
+      expect(screen.getByRole("alert")).toHaveTextContent("Not saved yet.");
+      await tab(/My list/);
+      expect(screen.getByText("· Not saved yet")).toBeInTheDocument();
+      actions.saveWritingAction.mockResolvedValue({ ok: true });
+      await tab(/Concept room/);
+      expect(screen.getByLabelText("Your answer")).toHaveValue("Mine");
+      await click("Try again");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(actions.saveWritingAction).toHaveBeenLastCalledWith("m", "algebra/quadratics", "recall", "0", { text: "Mine", said: null });
+    });
+
+    it("saves what was just typed when the student leaves", async () => {
+      actions.saveWritingAction.mockResolvedValue({ ok: true });
+      await open();
+      await tab(/Concept room/);
+      fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "Half a" } });
+      expect(actions.saveWritingAction).not.toHaveBeenCalled();
+      await tab(/Mock exams/);
+      expect(actions.saveWritingAction).toHaveBeenCalledWith("m", "algebra/quadratics", "recall", "0", { text: "Half a", said: null });
+    });
+
+    it("keeps one note under any part", async () => {
+      actions.saveWritingAction.mockResolvedValue({ ok: true });
+      await open();
+      await tab(/Concept room/);
+      await act(async () => {
+        fireEvent.click(screen.getAllByRole("button", { name: "Write a note here" })[0]);
+      });
+      await type(screen.getByLabelText("My note"), "Ask about this");
+      expect(actions.saveWritingAction).toHaveBeenCalledWith("m", "algebra/quadratics", "idea", "note", { text: "Ask about this", said: null });
+    });
+
+    it("shows no box over writing it could not read", async () => {
+      await open(null);
+      await tab(/Concept room/);
+      expect(screen.getByText(/could not be opened just now/)).toBeInTheDocument();
+      expect(screen.queryByLabelText("Your answer")).toBeNull();
+      await click("Compare with ours");
+      expect(screen.getByText("It bends.")).toBeInTheDocument();
+    });
+
+    it("filters by how close it was", async () => {
+      await open([wrote({ said: "not" }), wrote({ ref: "algebra/quadratics#idea/note", section: "idea", part: "The curve", ask: null, text: "My own words" })]);
+      await tab(/My list/);
+      await click(/^Not yet 1/);
+      expect(screen.getByText("It goes round")).toBeInTheDocument();
+      expect(screen.queryByText("My own words")).toBeNull();
+    });
   });
 
   describe("concept path", () => {

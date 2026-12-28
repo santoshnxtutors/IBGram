@@ -106,7 +106,7 @@ type HubProps = { slug: string; title: string; dash: Dashboard; examPath: string
 
 export function SuiteHub(props: HubProps) {
   return (
-    <MyListProvider slug={props.slug} list={props.dash.list} remarks={props.dash.remarks}>
+    <MyListProvider slug={props.slug} list={props.dash.list} remarks={props.dash.remarks} writing={props.dash.writing}>
       <Hub {...props} />
     </MyListProvider>
   );
@@ -323,7 +323,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
             </button>
           </Panel>
         )}
-        {tab === "list" && <MyListTab openTopic={(path) => setTab("bank", path)} />}
+        {tab === "list" && <MyListTab openTopic={(path) => setTab("bank", path)} openNotes={(path, section) => setTab("learn", path, section)} />}
         {tab === "home" && <HomeTab dash={dash} setTab={setTab} labels={labels} />}
         {tab === "learn" && taught > 0 && <LearnTab slug={slug} dash={dash} initialTopic={focusTopic} section={focusSection} labels={labels} setTab={setTab} />}
         {tab === "bank" && <BankTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} readIdea={(path, section) => setTab("learn", path, section)} />}

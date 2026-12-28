@@ -16,11 +16,14 @@ import { hasReveal } from "@/lib/resources/reveal";
 import { isDue, MAX_REMIND_DAYS, REVIEW_DAYS, type RemindChoice } from "@/lib/resources/review-plan";
 import { inView, isEmpty, REMARK_VIEWS, type RemarkItem, type RemarkView, topReason, VIEW_WORDS, WHY_WORDS, WHYS } from "@/lib/resources/remarks";
 import type { Dashboard, ListItem } from "@/lib/resources/suite-dashboard";
+import { type Said, SAID_WORDS, SAIDS, type WritingItem } from "@/lib/resources/writing";
 
+import { Rich } from "../Rich";
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
 import { ListContext as Context, type Place, type Plan } from "./list-context";
 import { button, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
 import { RemarkBar, RemarkTags } from "./Remarks";
+import { SAID_LOOK } from "./Writing";
 
 /**
  * My list: questions and topics a student keeps, when to be reminded of them, and the mistakes still
@@ -30,7 +33,7 @@ import { RemarkBar, RemarkTags } from "./Remarks";
 const NO_LIST: Dashboard["list"] = { saved: [], mistakes: [], mistakesTotal: 0 };
 
 /** The exam room passes remarks only: its results carry the same strip under each question. */
-export function MyListProvider({ slug, list = NO_LIST, remarks: before = [], children }: { slug: string; list?: Dashboard["list"]; remarks?: RemarkItem[]; children: ReactNode }) {
+export function MyListProvider({ slug, list = NO_LIST, remarks: before = [], writing: wrote = null, children }: { slug: string; list?: Dashboard["list"]; remarks?: RemarkItem[]; writing?: WritingItem[] | null; children: ReactNode }) {
   const [saved, setSaved] = useState(list.saved);
   const [mistakes, setMistakes] = useState(list.mistakes);
   const [total, setTotal] = useState(list.mistakesTotal);
@@ -42,6 +45,14 @@ export function MyListProvider({ slug, list = NO_LIST, remarks: before = [], chi
       // The latest first, as the server lists them.
       const rest = [...all].filter(([id]) => id !== ref);
       return new Map(item && !isEmpty(item) ? [[ref, item], ...rest] : rest);
+    });
+  }, []);
+  const [writing, setWriting] = useState<ReadonlyMap<string, WritingItem> | null>(() => wrote && new Map(wrote.map((w) => [w.ref, w])));
+  const write = useCallback((ref: string, item: WritingItem | null) => {
+    setWriting((all) => {
+      if (!all) return all;
+      const rest = [...all].filter(([id]) => id !== ref);
+      return new Map(item ? [[ref, item], ...rest] : rest);
     });
   }, []);
   const tried = useCallback((ref: string, result: { got: number; max: number }) => {
@@ -71,7 +82,7 @@ export function MyListProvider({ slug, list = NO_LIST, remarks: before = [], chi
       if (done) setTotal((n) => Math.max(0, n - 1));
     } else setSaved(change);
   }, []);
-  const value = useMemo(() => ({ slug, saved, mistakes, mistakesTotal: total, remarks, now, keep, drop, replan, remark, tried }), [slug, saved, mistakes, total, remarks, now, keep, drop, replan, remark, tried]);
+  const value = useMemo(() => ({ slug, saved, mistakes, mistakesTotal: total, remarks, writing, now, keep, drop, replan, remark, write, tried }), [slug, saved, mistakes, total, remarks, writing, now, keep, drop, replan, remark, write, tried]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -195,7 +206,7 @@ export function SaveButton({ place, noun }: { place: Place; noun: "question" | "
 
 const AT_ONCE = 10;
 
-export function MyListTab({ openTopic }: { openTopic: (path: string) => void }) {
+export function MyListTab({ openTopic, openNotes }: { openTopic: (path: string) => void; openNotes: (topic: string, section: string) => void }) {
   const list = useContext(Context);
   const [run, setRun] = useState<{ title: string; items: RunItem[] } | null>(null);
   const [only, setOnly] = useState("all");
@@ -203,7 +214,7 @@ export function MyListTab({ openTopic }: { openTopic: (path: string) => void }) 
   if (run) return <ReviewRun title={run.title} items={run.items} slug={list.slug} onDone={() => setRun(null)} />;
 
   const { now } = list;
-  const everything = [...list.saved, ...list.mistakes, ...list.remarks.values()];
+  const everything = [...list.saved, ...list.mistakes, ...list.remarks.values(), ...(list.writing?.values() ?? [])];
   const topics = [...new Map(everything.flatMap((x) => (x.topic ? [[x.topic, x.title] as const] : []))).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   // A topic whose last item has gone is no longer a filter.
   const topic = topics.some(([path]) => path === only) ? only : "all";
@@ -226,7 +237,7 @@ export function MyListTab({ openTopic }: { openTopic: (path: string) => void }) 
         <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Come back to what matters</h2>
         <p className="max-w-2xl text-[#41506b]">
           Press Save on any question or topic to keep it here, with a reminder if you want one. Questions you lost marks on are added for you, and so is what you
-          said under each question.
+          said under each question, and what you write in the Concept room.
         </p>
         {topics.length > 1 && (
           <label className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-[#41506b]">
@@ -247,6 +258,8 @@ export function MyListTab({ openTopic }: { openTopic: (path: string) => void }) 
         {due.length === 0 ? <Quiet>Nothing is due today.</Quiet> : <Items items={due} openTopic={openTopic} />}
       </Section>
 
+      {list.writing && <MyWriting key={`${topic}-writing`} items={here([...list.writing.values()])} openNotes={openNotes} />}
+
       <Section title="Mistakes to fix" count={mistakesTotal} action={ready.length > 0 && { label: many(ready.length), run: () => practise("Mistakes to fix", ready) }}>
         <p className="mb-2 text-sm text-[#5d6b85]">Each “Got it” brings a mistake back a little later, until it is fixed for good. “Still tricky” brings it back tomorrow.</p>
         {mistakes.length === 0 ? <Quiet>No mistakes waiting. Questions you lose marks on appear here.</Quiet> : <Items items={mistakes.slice(0, 20)} openTopic={openTopic} />}
@@ -266,6 +279,7 @@ export function MyListTab({ openTopic }: { openTopic: (path: string) => void }) 
 type RunItem = ListItem & { loose?: true };
 
 const ROWS = 20;
+const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#cbd5e3] hover:bg-[#f4f8fe]"}`;
 
 /** Everything the student said about questions: by how it felt, by reason, and topic by topic. */
 function MyRemarks({ items, practise, many }: { items: RemarkItem[]; practise: (title: string, items: RunItem[]) => void; many: (n: number) => string }) {
@@ -285,7 +299,6 @@ function MyRemarks({ items, practise, many }: { items: RemarkItem[]; practise: (
   const title = view === "all" ? "My remarks" : VIEW_WORDS[view];
   const rows = all ? shown : shown.slice(0, ROWS);
   const groups = [...new Set(rows.map((r) => r.title))].map((name) => ({ name, rows: rows.filter((r) => r.title === name) }));
-  const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#cbd5e3] hover:bg-[#f4f8fe]"}`;
   return (
     <Section title="My remarks" count={items.length} action={shown.length > 0 && { label: many(shown.length), run: () => practise(title, shown.map(runItem)) }}>
       {items.length === 0 ? (
@@ -343,6 +356,67 @@ function MyRemarks({ items, practise, many }: { items: RemarkItem[]; practise: (
               </ul>
             </div>
           ))}
+          {shown.length > rows.length && (
+            <button type="button" className={`${button.quiet} mt-3`} onClick={() => setAll(true)}>
+              {`Show all ${shown.length}`}
+            </button>
+          )}
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** Everything written in the Concept Rooms: what was asked, their words, how close they came, and the way back to that place. */
+function MyWriting({ items, openNotes }: { items: WritingItem[]; openNotes: (topic: string, section: string) => void }) {
+  const [view, setView] = useState<Said | "note" | "all">("all");
+  const [all, setAll] = useState(false);
+  const is = (w: WritingItem, v: typeof view) => v === "all" || (v === "note" ? w.ask === null : w.said === v);
+  const views = (["all", ...[...SAIDS].reverse(), "note"] as const).map((v) => ({ v, n: items.filter((w) => is(w, v)).length })).filter((x) => x.v === "all" || x.n > 0 || x.v === view);
+  const shown = items.filter((w) => is(w, view));
+  const rows = all ? shown : shown.slice(0, ROWS);
+  return (
+    <Section title="My writing" count={items.length} action={false}>
+      {items.length === 0 ? (
+        <Quiet>Write in any box in the Concept room. Your words are kept here, with the part you wrote them in.</Quiet>
+      ) : (
+        <>
+          {views.length > 1 && (
+            <div role="group" aria-label="Filter my writing" className="flex flex-wrap gap-1.5">
+              {views.map(({ v, n }) => (
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={chip(view === v)}>
+                  {v === "all" ? "All" : v === "note" ? "My notes" : SAID_WORDS[v]} <span className="ml-0.5 font-mono text-xs opacity-80">{n}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {[...new Set(rows.map((w) => w.topic))].map((path) => {
+            const here = rows.filter((w) => w.topic === path);
+            return (
+              <div key={path} className="mt-4">
+                <h4 className="font-bold text-[#0b1530]">
+                  {here[0].title} <span className="ml-1 font-mono text-xs font-medium text-[#5d6b85]">{shown.filter((w) => w.topic === path).length}</span>
+                </h4>
+                <ul className="mt-2 grid items-stretch gap-3 lg:grid-cols-2">
+                  {here.map((w) => (
+                    <li key={w.ref} className="flex min-w-0 flex-col gap-2 rounded-xl border border-[#e3eaf3] p-4">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#5d6b85]">
+                        <span className="font-semibold text-[#41506b]">{w.part}</span>
+                        <span>{`· ${day(w.at)}`}</span>
+                        {w.unsaved && <span className="font-semibold text-[#b42318]">· Not saved yet</span>}
+                        {w.said && <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${SAID_LOOK[w.said]}`}>{SAID_WORDS[w.said]}</span>}
+                      </p>
+                      {w.ask && <Rich html={w.ask} className="text-[#0b1530]" />}
+                      <p className={`max-h-56 overflow-y-auto rounded-lg px-3 py-2 break-words whitespace-pre-wrap ${w.ask ? "bg-[#f3f7fe]" : "bg-[#fffaf0]"} ${w.text ? "text-[#0b1530]" : "text-[#5d6b85]"}`}>{w.text || "Nothing written: done on paper."}</p>
+                      <button type="button" onClick={() => openNotes(w.topic, w.section)} aria-label={`Open ${w.part} in the notes`} className="mt-auto self-start font-semibold text-[#1c47a8] hover:underline">
+                        {w.ask ? "Open it beside ours" : "Open it in the notes"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
           {shown.length > rows.length && (
             <button type="button" className={`${button.quiet} mt-3`} onClick={() => setAll(true)}>
               {`Show all ${shown.length}`}

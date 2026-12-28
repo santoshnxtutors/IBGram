@@ -1,9 +1,10 @@
 import { evaluate, parse } from "@/lib/studio/maths";
 
 import { type ConceptMap, type SectionIndex, termWriter } from "./concept-map";
-import { diagramErrors } from "./diagram";
+import { diagramErrors, replaceDiagrams } from "./diagram";
 import { readout, valueOf, withParams, type Play } from "./room-graph";
 import { plainText, renderRich, texErrors } from "./rich";
+import { NOTE } from "./writing";
 
 /**
  * The Concept Room: one topic taught, step by step, beside its question bank.
@@ -19,8 +20,11 @@ export type Step = { do: string; why?: string; blank?: boolean };
 /** A quick check inside the reading: every option says why it is right, or what went wrong to get there. */
 export type Check = { q: string; options: { t: string; say: string; right?: boolean }[] };
 
-/** `stage` opens a new part of the room ("Understand", "Do") and holds until the next one. */
-type Base = { id: string; title: string; extended?: boolean; skills?: string[]; drill?: string; stage?: string; check?: Check[] };
+/**
+ * `stage` opens a new part of the room ("Understand", "Do") and holds until the next one.
+ * `easy`: an idea's text again in fewer, simpler words. `deep`: read after the text, by those who want the reasons and more examples.
+ */
+type Base = { id: string; title: string; extended?: boolean; skills?: string[]; drill?: string; stage?: string; check?: Check[]; easy?: string; deep?: string };
 export type RoomSection = Base &
   (
     /** The whole idea before any detail: what it is, how it goes (`flow`, a few short steps) and the one point to keep. */
@@ -75,7 +79,7 @@ function playErrors(play: Play): string[] {
 
 /** Every rich text of a section, for checking. */
 export function textsOf(s: RoomSection): string[] {
-  return [...ownTexts(s), ...(s.check ?? []).flatMap((c) => [c.q, ...c.options.flatMap((o) => [o.t, o.say])])];
+  return [...ownTexts(s), ...[s.easy, s.deep].filter((t) => t !== undefined), ...(s.check ?? []).flatMap((c) => [c.q, ...c.options.flatMap((o) => [o.t, o.say])])];
 }
 
 function ownTexts(s: RoomSection): string[] {
@@ -125,6 +129,7 @@ export function roomErrors(room: Room): string[] {
     }
     if (textsOf(s).some((t) => !isText(t))) say("has an empty text");
     for (const t of textsOf(s)) for (const e of [...texErrors(t ?? ""), ...diagramErrors(t ?? "")]) say(e);
+    if (s.easy !== undefined && s.kind !== "idea" && s.kind !== "deeper") say("only an idea has a simpler text");
     if (s.kind === "finish" && !s.steps.some((x) => x.blank)) say("leaves nothing to finish");
     if (s.kind === "compare" && s.ways.length !== 2) say("compares two ways");
     if (s.kind === "spot" && !s.lines[s.wrong]) say("names no wrong line");
@@ -149,6 +154,9 @@ export type ViewSection = Pick<Base, "id" | "title" | "extended" | "drill" | "sk
   ways?: { name: string; steps: string[] }[];
   /** "spot" only: the line that goes wrong. */
   wrong?: number;
+  /** The same idea in simpler words, and what to read after it to go further. */
+  easy?: string;
+  deep?: string;
 };
 export type ViewRoom = { title: string; minutes: number; big: string; sections: ViewSection[]; more: number };
 
@@ -162,7 +170,9 @@ function viewSection(s: RoomSection, write: Write): ViewSection {
   if (s.stage) base.stage = s.stage;
   // An option is a button, so no word inside it may be one too.
   const checked = (view: ViewSection): ViewSection => (s.check ? { ...view, check: s.check.map((c) => ({ q: w(c.q), options: c.options.map((o) => ({ a: renderRich(o.t), b: w(o.say), right: !!o.right })) })) } : view);
-  return checked(ownView(s, base, w));
+  // The simple text is read instead of the full one, so it explains its words afresh; the deep one is read after it.
+  const view = ownView(s, base, w);
+  return checked({ ...view, ...(s.easy && { easy: write(s.easy, new Set()) }), ...(s.deep && { deep: w(s.deep) }) });
 }
 
 function ownView(s: RoomSection, base: ViewSection, w: (text: string) => string): ViewSection {
@@ -202,12 +212,20 @@ function ownView(s: RoomSection, base: ViewSection, w: (text: string) => string)
   }
 }
 
-/** The room as this learner may read it: no Extended / HL sections for a lower tier, the opening only for a trial. */
-export function toViewRoom(room: Room, { extended, trial, map = null, topic }: { extended: boolean; trial: boolean; map?: ConceptMap | null; topic?: string }): ViewRoom {
+type Reader = { extended: boolean; trial: boolean };
+
+/** The sections this learner may read: no Extended / HL ones for a lower tier, the opening only for a trial. */
+export function openSections(room: Room, { extended, trial }: Reader): { shown: RoomSection[]; more: number } {
   const open = room.sections.filter((s) => extended || !s.extended);
   const shown = trial ? open.slice(0, TRIAL_SECTIONS) : open;
+  return { shown, more: open.length - shown.length };
+}
+
+/** The room as this learner may read it. */
+export function toViewRoom(room: Room, { map = null, topic, ...reader }: Reader & { map?: ConceptMap | null; topic?: string }): ViewRoom {
+  const { shown, more } = openSections(room, reader);
   const write = termWriter(map, topic);
-  return { title: room.title, minutes: room.minutes, big: plainText(room.big), sections: shown.map((s) => viewSection(s, write)), more: open.length - shown.length };
+  return { title: room.title, minutes: room.minutes, big: plainText(room.big), sections: shown.map((s) => viewSection(s, write)), more };
 }
 
 /** What the course page needs to know about a room, with none of its text. */
@@ -220,4 +238,27 @@ export function sectionsBySkill(sections: readonly SectionIndex[], extended: boo
   const out: Record<string, string> = {};
   for (const s of sections) if (extended || !s.extended) for (const k of s.skills ?? []) out[k] ??= s.id;
   return out;
+}
+
+/** Every place in a section that takes writing, with what it asks (rich text, no pictures). Lists grow at the end, so a place keeps its writing. */
+export function placesOf(s: RoomSection): Record<string, string | null> {
+  const plain = (text: string) => replaceDiagrams(text, () => "").trim();
+  const each = (asks: string[]) => Object.fromEntries(asks.map((q, i) => [String(i), plain(q)]));
+  const asked = (): Record<string, string> => {
+    switch (s.kind) {
+      case "try":
+        return { try: plain(s.stem) };
+      case "compare":
+        return { which: `${plain(s.stem)}\n\nWhich way would you choose here, and why?` };
+      case "finish":
+        return Object.fromEntries(s.steps.flatMap((x, i) => (x.blank ? [[`step-${i}`, `${plain(s.stem)}\n\n**Step ${i + 1}**`]] : [])));
+      case "mistakes":
+        return each(s.items.map((i) => i.wrong));
+      case "recall":
+        return each(s.items.map((i) => i.q));
+      default:
+        return {};
+    }
+  };
+  return { [NOTE]: null, ...asked() };
 }

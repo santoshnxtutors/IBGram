@@ -6,10 +6,12 @@ import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { ladderState, markQuestion, markSet } from "@/lib/resources/marking";
 import { toViewMap } from "@/lib/resources/concept-map";
+import { cleanWriting } from "@/lib/resources/writing";
+import { saveWriting } from "@/lib/resources/writing-db";
 import { cleanRemark, type RemarkItem } from "@/lib/resources/remarks";
 import { saveRemark } from "@/lib/resources/remarks-db";
 import { mapOf, roomIndex, roomOf } from "@/lib/resources/rooms";
-import { toViewRoom, TRIAL_SECTIONS } from "@/lib/resources/room";
+import { openSections, placesOf, toViewRoom, TRIAL_SECTIONS } from "@/lib/resources/room";
 import { buildPractice, practiceOf } from "@/lib/resources/practice-paper";
 import { dpCourseOf, paperRules } from "@/lib/resources/programme";
 import { bankMarksOf, outlineOf, questionsOf, toView, toViewResult, type ViewResult } from "@/lib/resources/questions";
@@ -704,6 +706,25 @@ export async function roomAction(slug: string, topic: string) {
     const [room, map] = path ? await Promise.all([roomOf(g.open.pool.id, path), mapOf(g.open.pool.id)]) : [null, null];
     if (!room) return { ok: false as const, error: "This topic has no concept room yet." };
     return { ok: true as const, room: toViewRoom(room, { extended: g.open.extended, trial: !!g.trial, map, topic: path ?? undefined }) };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** What a student wrote at one place of a room they may read. Empty writing is taken away. */
+export async function saveWritingAction(slug: string, topic: string, section: string, place: string, input: unknown) {
+  try {
+    const g = await gate(slug, false, true);
+    if (!g.ok) return g;
+    const writing = cleanWriting(input);
+    const path = cleanTopic(g.open, topic);
+    const room = writing && path ? await roomOf(g.open.pool.id, path) : null;
+    if (!writing || !path || !room) return NOT_YOURS;
+    const s = openSections(room, { extended: g.open.extended, trial: !!g.trial }).shown.find((x) => x.id === section);
+    const places = s ? placesOf(s) : {};
+    if (!s || typeof place !== "string" || !Object.hasOwn(places, place)) return NOT_YOURS;
+    await saveWriting({ userId: g.userId, productId: g.open.pool.id, topic: path, section: s.id, place }, { part: s.title, ask: places[place] }, writing);
+    return { ok: true as const };
   } catch (error) {
     return failed(error);
   }
