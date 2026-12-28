@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 
 import {
+  clearReadNotificationsAction,
   markAllNotificationsReadAction,
   markNotificationReadAction,
   type NotificationActionResult,
@@ -62,7 +63,7 @@ export function InboxRowActions({ id, read }: { id: string; read: boolean }) {
   );
 }
 
-export function MarkAllReadBar({ unread }: { unread: number }) {
+export function MarkAllReadBar({ unread, total }: { unread: number; total: number }) {
   const [result, setResult] = useState<NotificationActionResult | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -71,6 +72,8 @@ export function MarkAllReadBar({ unread }: { unread: number }) {
     const id = setTimeout(() => setResult(null), 4000);
     return () => clearTimeout(id);
   }, [result]);
+
+  const readCount = total - unread;
 
   return (
     <div
@@ -96,6 +99,17 @@ export function MarkAllReadBar({ unread }: { unread: number }) {
           onClick={() => startTransition(async () => setResult(await markAllNotificationsReadAction()))}
         >
           Mark all read
+        </button>
+      )}
+
+      {readCount > 0 && (
+        <button
+          type="button"
+          style={{ ...CONTROL, height: "30px", color: "var(--ac-danger)" }}
+          disabled={pending}
+          onClick={() => startTransition(async () => setResult(await clearReadNotificationsAction()))}
+        >
+          Clear read ({readCount})
         </button>
       )}
 

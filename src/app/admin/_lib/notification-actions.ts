@@ -87,6 +87,30 @@ export async function markNotificationReadAction(form: FormData): Promise<Notifi
   }
 }
 
+/** Delete all read notifications for the signed-in staff member. */
+export async function clearReadNotificationsAction(): Promise<NotificationActionResult> {
+  try {
+    const ctx = await requireCapability(INBOX_CAPABILITY);
+
+    const deleted = await mutateAs(ctx, {
+      action: "notification.clear_read",
+      entityType: "Notification",
+      metadata: { staffId: ctx.staffId },
+      run: (tx) =>
+        tx.notification.deleteMany({
+          where: { staffId: ctx.staffId, readAt: { not: null } },
+        }),
+    });
+
+    if (deleted.count === 0) return { ok: true, message: "Nothing to clear." };
+
+    revalidatePath(PATH);
+    return { ok: true, message: `Cleared ${deleted.count} read notification${deleted.count === 1 ? "" : "s"}.` };
+  } catch (caught) {
+    return { ok: false, error: describe(caught) };
+  }
+}
+
 /**
  * Mark the whole inbox read.
  *

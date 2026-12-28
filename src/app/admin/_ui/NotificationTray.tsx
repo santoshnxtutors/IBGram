@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 
-import { markAllNotificationsReadAction } from "../_lib/notification-actions";
+import { clearReadNotificationsAction, markAllNotificationsReadAction } from "../_lib/notification-actions";
 
 export type TrayNotice = {
   id: string;
@@ -70,10 +70,23 @@ export function NotificationTray({
         setFailure(result.error);
         return;
       }
-      // The badge is server-rendered with the page; re-render it.
       router.refresh();
     });
   }
+
+  function clearRead() {
+    setFailure(null);
+    startTransition(async () => {
+      const result = await clearReadNotificationsAction();
+      if (!result.ok) {
+        setFailure(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  const readCount = notices.filter((n) => !n.unread).length;
 
   return (
     <div ref={root} className="relative">
@@ -113,17 +126,30 @@ export function NotificationTray({
                 {unread > 0 ? `${unread} unread` : "all read"}
               </span>
             </p>
-            {unread > 0 && (
-              <button
-                type="button"
-                onClick={markAllRead}
-                disabled={pending}
-                className="rounded-[var(--ac-radius-sm)] border px-2 py-1 text-[length:var(--ac-text-xs)] font-semibold disabled:opacity-60"
-                style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-ink-2)" }}
-              >
-                {pending ? "Marking…" : "Mark all read"}
-              </button>
-            )}
+            <span className="flex items-center gap-1.5">
+              {unread > 0 && (
+                <button
+                  type="button"
+                  onClick={markAllRead}
+                  disabled={pending}
+                  className="rounded-[var(--ac-radius-sm)] border px-2 py-1 text-[length:var(--ac-text-xs)] font-semibold disabled:opacity-60"
+                  style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-ink-2)" }}
+                >
+                  {pending ? "Marking…" : "Mark all read"}
+                </button>
+              )}
+              {readCount > 0 && (
+                <button
+                  type="button"
+                  onClick={clearRead}
+                  disabled={pending}
+                  className="rounded-[var(--ac-radius-sm)] border px-2 py-1 text-[length:var(--ac-text-xs)] font-semibold disabled:opacity-60"
+                  style={{ borderColor: "var(--ac-line-strong)", color: "var(--ac-danger)" }}
+                >
+                  Clear read
+                </button>
+              )}
+            </span>
           </div>
 
           {failure && (

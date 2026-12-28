@@ -144,7 +144,7 @@ export default async function AdminInboxPage() {
         getRowHref={(row) => row.href ?? undefined}
         // A missing table degrades to a sentence in place of the table.
         error={inbox.error}
-        banner={<MarkAllReadBar unread={inbox.unread} />}
+        banner={<MarkAllReadBar unread={inbox.unread} total={inbox.rows.length} />}
         empty={{
           title: "Nothing for you",
           detail:
