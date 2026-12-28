@@ -10,6 +10,7 @@ import type { ViewRoom, ViewSection } from "@/lib/resources/room";
 import type { TopicView } from "@/lib/resources/suite-dashboard";
 import type { CourseLabels } from "@/lib/resources/programme";
 
+import { LabInNote } from "../lab/MathsLab";
 import { Rich } from "../Rich";
 import { ConceptPath, pickTerm, TermCard } from "./ConceptPath";
 import { TypeBody, TypeHead, TypeList, TypeRun } from "./ExamType";
@@ -340,6 +341,7 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
       {s.type && <h4 className="mt-5 text-lg font-bold text-[#0b1530]">{`Model question (${s.type.marks} ${s.type.marks === 1 ? "mark" : "marks"})`}</h4>}
       {text && <Rich html={text} className="mt-3 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />}
       {s.play && !s.type && <RoomGraph play={s.play} />}
+      {s.lab && <LabInNote lab={s.lab} />}
       {s.kind === "types" && <TypeList view={around.view} badge={badge} goTo={around.goTo} />}
       {s.kind === "type" && <TypeBody s={s} titles={around.titles} goTo={around.goTo} onOurs={around.onOurs} busy={busy} />}
       {s.kind === "start" && <Start s={s} />}

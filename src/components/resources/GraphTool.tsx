@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 
+import { slidable, spell } from "@/lib/resources/letters";
 import { normaliseMaths } from "@/lib/resources/marking";
+import { withParams } from "@/lib/resources/room-graph";
 import { compile, CURVE_COLOURS, MathsSyntaxError } from "@/lib/studio/maths";
 
 import { FloatingWindow } from "./FloatingWindow";
+import { useLetters } from "./lab/bits";
 import { MathKeys } from "./MathKeys";
 
 /** The light tokens MathKeys draws with: the graph window is always white, whatever the page theme. */
@@ -54,11 +57,12 @@ type Fn = (x: number) => number;
 const START: [number, number, number, number] = [-10, 10, 10, -10];
 const MAX = CURVE_COLOURS.length;
 
-/** "y = x² − 3", "f(x)=2x+1" or just "2x+1": the function of x, ready for the parser. */
-function read(text: string): { fn: Fn } | { error: string } | null {
-  const body = normaliseMaths(text)
-    .replace(/^\s*(?:y|f\s*\(\s*x\s*\)|g\s*\(\s*x\s*\))\s*=\s*/i, "")
-    .trim();
+/** "y = x² − 3", "f(x)=2x+1" or just "2x+1": the right-hand side, each letter its own quantity. */
+const bodyOf = (text: string) => spell(normaliseMaths(text).replace(/^\s*(?:y|f\s*\(\s*x\s*\)|g\s*\(\s*x\s*\))\s*=\s*/i, "").trim());
+
+/** The function of x, with the sliders' values in place of the other letters. */
+function read(text: string, values: Record<string, number>): { fn: Fn } | { error: string } | null {
+  const body = withParams(bodyOf(text), values);
   if (!body) return null;
   try {
     const fn = compile(body);
@@ -128,7 +132,14 @@ export function GraphTool({ open, onClose, onToggle }: { open: boolean; onClose:
   const [typing, setTyping] = useState(false);
   const field = useRef<HTMLInputElement | null>(null);
 
-  const parsed = useMemo(() => rows.map((r) => ({ ...r, res: read(r.text) })), [rows]);
+  // "ax² + b": every letter but x (and y, which is the answer) gets a slider.
+  const { of, sliders } = useLetters();
+  const letters = useMemo(() => [...new Set(rows.flatMap((r) => slidable(bodyOf(r.text), "xy")))].sort(), [rows]);
+  const key = JSON.stringify(of(letters));
+  const parsed = useMemo(() => {
+    const values = JSON.parse(key) as Record<string, number>;
+    return rows.map((r) => ({ ...r, res: read(r.text, values) }));
+  }, [rows, key]);
   const fns = useMemo(
     () => parsed.flatMap((r, i) => (r.res && "fn" in r.res ? [{ fn: r.res.fn, colour: CURVE_COLOURS[i % MAX], n: i + 1 }] : [])),
     [parsed],
@@ -221,7 +232,7 @@ export function GraphTool({ open, onClose, onToggle }: { open: boolean; onClose:
       title="Graph"
       shortcut="g"
       dark={false}
-      tips="Type a function of x, like x^2 - 3, 2sin(x) or y = (x+1)/(x-2). Drag the graph to move it; scroll or pinch to zoom. Key points marks where curves cross the x-axis and where two curves meet. Alt+G opens or closes the graph."
+      tips="Type a function of x, like x^2 - 3, 2sin(x) or y = (x+1)/(x-2). Any other letter, as in ax^2 + b, gets a slider. Drag the graph to move it; scroll or pinch to zoom. Key points marks where curves cross the x-axis and where two curves meet. Alt+G opens or closes the graph."
       defaultW={340}
       minW={280}
       maxW={720}
@@ -274,6 +285,7 @@ export function GraphTool({ open, onClose, onToggle }: { open: boolean; onClose:
                   )}
                 </div>
               ))}
+              {sliders(letters)}
               <div className="flex items-center gap-2">
                 {rows.length < MAX && (
                   <button type="button" onClick={() => setRows((rs) => [...rs, { id: Date.now(), text: "" }])} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-bold text-[#1c47a8] hover:bg-[#eef2f8]">

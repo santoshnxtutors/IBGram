@@ -85,9 +85,10 @@ export function FloatingWindow({
   );
 
   const fit = useCallback((s: Saved): Saved => {
-    const w = s.min ? BAR_W : s.w;
+    // Never wider than the screen: on a phone the first width would run off its edge.
+    const open = Math.min(s.w, window.innerWidth - 2 * MARGIN);
     const h = box.current?.offsetHeight ?? (s.min ? 48 : 480);
-    return { ...s, ...clamp(s.x, s.y, w, h) };
+    return { ...s, w: open, ...clamp(s.x, s.y, s.min ? BAR_W : open, h) };
   }, []);
 
   // Alt + letter from anywhere opens or closes it.
