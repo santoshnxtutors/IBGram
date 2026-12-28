@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 
-import { readout, withParams, type Play } from "@/lib/resources/room-graph";
+import { readout, valueOf, withParams, type Play } from "@/lib/resources/room-graph";
 import { evaluate, parse } from "@/lib/studio/maths";
 
 const W = 640;
@@ -32,7 +32,17 @@ export function RoomGraph({ play }: { play: Play }) {
     }
     return d;
   }), [play.fn, play.fn2, values, x0, x1, y0, y1]);
-  const dots = (play.points ?? []).map((p) => p.map((v) => evaluate(parse(withParams(v, values)), 0))).filter((p) => p.every(Number.isFinite));
+  const place = (p: string[]) => p.map((v) => valueOf(v, values));
+  const dots = (play.points ?? []).map((p, i) => ({ at: place(p), name: play.names?.[i] })).filter((d) => d.at.every(Number.isFinite));
+  const shapes = (play.shapes ?? []).map((s) => ({ ...s, at: s.at.map(place) })).filter((s) => s.at.every((c) => c.every(Number.isFinite)));
+  const circles = (play.circles ?? []).map(place).filter((c) => c.every(Number.isFinite));
+  // A name sits on the far side of its dot from the middle of the figure, so the lines do not run through it.
+  const middle = [0, 1].map((k) => dots.reduce((sum, d) => sum + d.at[k], 0) / (dots.length || 1));
+  const nameAt = ([x, y]: number[]) => {
+    const [dx, dy] = [px(x) - px(middle[0]), py(y) - py(middle[1])];
+    const far = Math.hypot(dx, dy) || 1;
+    return { x: px(x) + (dx / far) * 20, y: py(y) + (far === 1 ? -20 : (dy / far) * 20) + 6 };
+  };
 
   const ticks = (from: number, to: number) => {
     const gap = to - from > 16 ? 5 : to - from > 8 ? 2 : 1;
@@ -48,7 +58,7 @@ export function RoomGraph({ play }: { play: Play }) {
       <p className="border-b border-[#e3eaf3] bg-[#f4f8fe] px-4 py-2.5 font-semibold text-[#0f2350]">{`Try it: ${play.task}`}</p>
       <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Graph. ${said.map((r) => `${r.label}: ${r.value}`).join(". ")}`} className="w-full rounded-lg bg-[#fbfcfe]">
-          {ticks(x0, x1).map((t) => (
+          {!play.plain && ticks(x0, x1).map((t) => (
             <g key={`x${t}`}>
               <line x1={px(t)} x2={px(t)} y1={0} y2={H} stroke="#e6ecf5" />
               {t !== 0 && (
@@ -58,7 +68,7 @@ export function RoomGraph({ play }: { play: Play }) {
               )}
             </g>
           ))}
-          {ticks(y0, y1).map((t) => (
+          {!play.plain && ticks(y0, y1).map((t) => (
             <g key={`y${t}`}>
               <line x1={0} x2={W} y1={py(t)} y2={py(t)} stroke="#e6ecf5" />
               {t !== 0 && (
@@ -68,19 +78,41 @@ export function RoomGraph({ play }: { play: Play }) {
               )}
             </g>
           ))}
-          <line x1={0} x2={W} y1={py(0)} y2={py(0)} stroke="#41506b" strokeWidth="1.5" />
-          <line x1={px(0)} x2={px(0)} y1={0} y2={H} stroke="#41506b" strokeWidth="1.5" />
+          {!play.plain && <line x1={0} x2={W} y1={py(0)} y2={py(0)} stroke="#41506b" strokeWidth="1.5" />}
+          {!play.plain && <line x1={px(0)} x2={px(0)} y1={0} y2={H} stroke="#41506b" strokeWidth="1.5" />}
+          {circles.map(([x, y, r], i) => (
+            <ellipse key={`c${i}`} cx={px(x)} cy={py(y)} rx={Math.abs(px(x + r) - px(x))} ry={Math.abs(py(y + r) - py(y))} fill="none" stroke="#7d8ba5" strokeWidth="2" />
+          ))}
+          {shapes.map((s, i) => (
+            <path
+              key={`s${i}`}
+              d={`M${s.at.map(([x, y]) => `${px(x).toFixed(1)} ${py(y).toFixed(1)}`).join("L")}${s.open ? "" : "Z"}`}
+              fill={s.open || s.dashed ? "none" : "#1c47a8"}
+              fillOpacity={0.1}
+              stroke={s.dashed ? "#c2570c" : "#1c47a8"}
+              strokeWidth="3"
+              strokeDasharray={s.dashed ? "9 5" : undefined}
+              strokeLinejoin="round"
+            />
+          ))}
           {path2 && <path d={path2} fill="none" stroke="#c2570c" strokeWidth="3" strokeDasharray="9 5" strokeLinejoin="round" />}
-          <path d={path} fill="none" stroke="#1c47a8" strokeWidth="3" strokeLinejoin="round" />
-          {dots.map(([x, y], i) => (
-            <circle key={i} cx={px(x)} cy={py(y)} r="6" fill="#0b1530" stroke="#fff" strokeWidth="2" />
+          {path && <path d={path} fill="none" stroke="#1c47a8" strokeWidth="3" strokeLinejoin="round" />}
+          {dots.map(({ at: [x, y], name }, i) => (
+            <g key={i}>
+              <circle cx={px(x)} cy={py(y)} r="6" fill="#0b1530" stroke="#fff" strokeWidth="2" />
+              {name && (
+                <text {...nameAt([x, y])} textAnchor="middle" fontSize="19" fontWeight="600" fill="#0b1530" stroke="#fbfcfe" strokeWidth="4" paintOrder="stroke">
+                  {name}
+                </text>
+              )}
+            </g>
           ))}
         </svg>
         <div className="flex flex-col gap-4">
           {play.params.map((p) => (
             <div key={p.name}>
               <label htmlFor={`${id}-${p.name}`} className="flex justify-between font-semibold text-[#0b1530]">
-                <i className="font-serif">{p.name}</i>
+                {p.label ? <span>{p.label}</span> : <i className="font-serif">{p.name}</i>}
                 <span className="font-mono">{String(values[p.name]).replace("-", "−")}</span>
               </label>
               <input
