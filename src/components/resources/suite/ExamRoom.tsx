@@ -451,7 +451,7 @@ function Room({
                     onClick={() => go(i)}
                     aria-current={current ? "step" : undefined}
                     aria-label={`Question ${i + 1}${done ? ", answered" : ", not answered"}${flags.has(x.id) ? ", flagged" : ""}`}
-                    className={`relative h-9 rounded-lg font-mono text-sm font-semibold ${current ? "ring-2 ring-[#f6871f]" : ""} ${done ? "bg-[#0f2350] text-white" : "bg-[#eef3f9] text-[#0b1530]"}`}
+                    className={`relative h-9 rounded-lg font-mono text-sm font-semibold ${current ? "ring-2 ring-[#f6871f]" : ""} ${done ? "bg-[#1b3a6b] text-white" : "bg-[#eef3f9] text-[#0b1530]"}`}
                   >
                     {i + 1}
                     {flags.has(x.id) && <span aria-hidden className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-[#f6871f] ring-2 ring-white" />}
@@ -463,7 +463,7 @@ function Room({
             ))}
             <ul className="mt-3 flex flex-col gap-1 text-xs text-[#41506b]">
               <li className="flex items-center gap-2">
-                <span className="size-3 rounded bg-[#0f2350]" /> Answered
+                <span className="size-3 rounded bg-[#1b3a6b]" /> Answered
               </li>
               <li className="flex items-center gap-2">
                 <span className="size-3 rounded bg-[#eef3f9] ring-1 ring-[#cbd5e3]" /> Not answered
@@ -649,7 +649,7 @@ function Results({
     <div className="min-h-screen bg-[#eef3f9] px-4 py-8 sm:px-6">
       <div className="mx-auto flex max-w-4xl flex-col gap-5">
         <div className="overflow-hidden rounded-2xl bg-white shadow-[0_20px_50px_-30px_rgba(11,21,48,.5)]">
-          <div className="bg-[#0f2350] px-6 py-6 text-white">
+          <div className="bg-[#1b3a6b] px-6 py-6 text-white">
             <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#f6b26b]">Paper handed in</p>
             <h1 className="mt-1 text-2xl font-extrabold">{title}</h1>
             <p className="mt-3 text-5xl font-extrabold">

@@ -88,7 +88,7 @@ function DpCard({ course, price }: { course: DpCourse; price: (slug: string) => 
   const usd = usdReference(now);
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-[1.25rem] border border-border bg-card">
-      <div className="surface-navy flex items-start justify-between gap-4 overflow-hidden bg-[#0f2350] p-5 sm:p-6">
+      <div className="surface-navy flex items-start justify-between gap-4 overflow-hidden bg-[#1b3a6b] p-5 sm:p-6">
         <div className="min-w-0">
           <h3 className="text-[1.35rem] font-extrabold leading-[1.15] tracking-[-0.02em] text-white text-balance sm:text-[1.6rem]">{course.name}</h3>
           <p className="mt-2 max-w-[34ch] text-[14px] font-medium leading-relaxed text-white/80">{about ? `${about.name}. ${about.line}` : full.title}</p>
@@ -180,7 +180,7 @@ function PackCard({ offer, price, saving, currency }: { offer: MypOffer; price: 
   const names = offer.subjects.map((s) => s.name);
   const count = NUMBER[offer.subjects.length] ?? String(offer.subjects.length);
   return (
-    <article className="surface-navy flex h-full min-w-0 flex-col gap-6 rounded-[1.25rem] bg-[#0f2350] p-5 text-white sm:p-7">
+    <article className="surface-navy flex h-full min-w-0 flex-col gap-6 rounded-[1.25rem] bg-[#1b3a6b] p-5 text-white sm:p-7">
       <div>
         <h4 className="text-[1.5rem] font-extrabold leading-[1.12] tracking-[-0.025em] text-white text-balance sm:text-[1.85rem]">{offer.subjects.length === 3 ? "All three sciences" : `All ${count} subjects`} in one pack</h4>
         <p className="mt-2 text-[15px] font-medium text-white/80">
@@ -303,7 +303,7 @@ function Family({ family, price }: { family: FamilyOffer; price: PriceView | und
   const usd = usdReference(price);
   return (
     <Link href={href(family.slug)} className={`group flex flex-col gap-6 rounded-[1.5rem] border border-border bg-card p-5 transition-colors hover:border-primary/60 sm:p-7 lg:flex-row lg:items-center lg:gap-10 ${focus}`}>
-      <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#0f2350] text-white">
+      <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#1b3a6b] text-white">
         <Users className="size-7" />
       </span>
       <span className="min-w-0 flex-1">

@@ -87,7 +87,7 @@ function Start({ s }: { s: ViewSection }) {
           </li>
         ))}
       </ol>
-      <div className="mt-5 rounded-xl bg-[#0f2350] px-5 py-4 text-white">
+      <div className="mt-5 rounded-xl bg-[#1b3a6b] px-5 py-4 text-white">
         <p className="text-sm font-bold text-[#ffb469]">The exact point</p>
         <Rich html={s.point ?? ""} className="mt-1 text-[17px]" />
       </div>
@@ -356,7 +356,7 @@ export function ConceptRoom({
           {view.more > 0 ? (
             <ErrorNote error={`Your trial opens the start of every room. ${view.more} more parts of this one open with the full course.`} slug={slug} tone="note" />
           ) : (
-            <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#0f2350] p-5 text-white sm:p-7">
+            <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#1b3a6b] p-5 text-white sm:p-7">
               <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                 <h3 className="text-xl font-extrabold">Now use it</h3>
                 <p>Climb the practice ladder from easy to exam level, or open the whole question bank for this topic.</p>

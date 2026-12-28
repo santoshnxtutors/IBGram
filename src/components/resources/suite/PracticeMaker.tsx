@@ -11,7 +11,7 @@ import type { PaperKey } from "@/lib/resources/types";
 
 import { button, Eyebrow, Panel } from "./parts";
 
-const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`;
+const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`;
 
 /**
  * "Make a practice paper": one criterion (MYP) or one paper (DP), 30 or 60 minutes, the whole course

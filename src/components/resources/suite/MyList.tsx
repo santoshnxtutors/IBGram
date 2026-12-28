@@ -285,7 +285,7 @@ function MyRemarks({ items, practise, many }: { items: RemarkItem[]; practise: (
   const title = view === "all" ? "My remarks" : VIEW_WORDS[view];
   const rows = all ? shown : shown.slice(0, ROWS);
   const groups = [...new Set(rows.map((r) => r.title))].map((name) => ({ name, rows: rows.filter((r) => r.title === name) }));
-  const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#cbd5e3] hover:bg-[#f4f8fe]"}`;
+  const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#cbd5e3] hover:bg-[#f4f8fe]"}`;
   return (
     <Section title="My remarks" count={items.length} action={shown.length > 0 && { label: many(shown.length), run: () => practise(title, shown.map(runItem)) }}>
       {items.length === 0 ? (

@@ -233,7 +233,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
                 type="button"
                 onClick={() => setTab(key)}
                 aria-current={on ? "page" : undefined}
-                className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${on ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${on ? "bg-[#1b3a6b] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
               >
                 <Icon aria-hidden className={`hidden size-4 min-[2100px]:block ${on ? "text-[#f6b26b]" : "text-[#7a88a3]"}`} />
                 <span className="whitespace-nowrap">{label}</span>
@@ -250,7 +250,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
           }}
           aria-pressed={focus}
           title={focus ? "Exit full screen (Esc)" : "Full screen: hide the menus, keep only the course"}
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${focus ? "bg-[#0f2350] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${focus ? "bg-[#1b3a6b] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           {focus ? <Minimize2 aria-hidden className="size-4" /> : <Maximize2 aria-hidden className="size-4 text-[#7a88a3]" />}
           {/* The way back is always in words, never only an icon. */}
@@ -356,7 +356,7 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="relative overflow-hidden rounded-2xl bg-[#0f2350] text-white shadow-[0_18px_40px_-24px_rgba(11,21,48,.7)]">
+      <section className="relative overflow-hidden rounded-2xl bg-[#1b3a6b] text-white shadow-[0_18px_40px_-24px_rgba(11,21,48,.7)]">
         <div aria-hidden className="absolute -right-24 -top-24 size-72 rounded-full bg-[#f6871f]/15 blur-2xl" />
         <div className="relative grid gap-6 p-6 sm:p-8 md:grid-cols-[minmax(0,1fr)_auto]">
           <div>
@@ -731,7 +731,7 @@ function TopicList({
           aria-pressed={lower.on}
           onClick={() => lower.set(!lower.on)}
           title={lower.on ? "Show the whole course again" : `Keep only the ${lower.label} part of the course`}
-          className={`self-start rounded-full px-3 py-1 text-xs font-semibold ${lower.on ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+          className={`self-start rounded-full px-3 py-1 text-xs font-semibold ${lower.on ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
         >
           {`${lower.label} topics only`}
         </button>
@@ -958,7 +958,7 @@ function BankTab({
   const marked = shown.filter((q) => results[q.id]);
   const got = marked.reduce((a, q) => a + results[q.id].got, 0);
   const max = marked.reduce((a, q) => a + results[q.id].max, 0);
-  const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`;
+  const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`;
   const pickPaper = (k: "all" | PaperKey) => {
     setOnPaper(k);
     if (!(course === "AA" && (k === "P1" || k === "P2"))) setOnSection("all");
@@ -1158,7 +1158,7 @@ function BankTab({
                       on
                         ? extra
                           ? "bg-gradient-to-br from-[#0b1530] to-[#3a2a07] text-white ring-2 ring-[#d4a537]"
-                          : "bg-[#0f2350] text-white"
+                          : "bg-[#1b3a6b] text-white"
                         : extra
                           ? "bg-[#fff8e6] text-[#5c4300] ring-1 ring-[#e9cf86] hover:ring-[#d4a537]"
                           : "bg-white text-[#0b1530] ring-1 ring-[#e3eaf3] hover:ring-[#9fb3d9]"
@@ -1478,7 +1478,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
                     return (
                       <li key={s.key}>
                         <label className={`flex items-center gap-3 rounded-lg px-2 py-1.5 ${s.total ? "cursor-pointer hover:bg-[#f4f8fe]" : "opacity-60"}`}>
-                          <input type="checkbox" disabled={!s.total} checked={!!picks[key]} onChange={() => togglePick(key, { topic: t.path, section: s.key })} className="size-4 accent-[#0f2350]" />
+                          <input type="checkbox" disabled={!s.total} checked={!!picks[key]} onChange={() => togglePick(key, { topic: t.path, section: s.key })} className="size-4 accent-[#1b3a6b]" />
                           <span className="min-w-0 flex-1 text-sm font-semibold text-[#0b1530]">{s.title}</span>
                           <Dots angles={s.angles} />
                           <State total={s.total} tried={s.tried} share={s.share} mastered={s.mastered} />
@@ -1492,7 +1492,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
                                 return (
                                   <li key={u.key}>
                                     <label className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1 hover:bg-[#f4f8fe]">
-                                      <input type="checkbox" checked={!!picks[uk]} onChange={() => togglePick(uk, { topic: t.path, section: u.key })} className="size-3.5 accent-[#0f2350]" />
+                                      <input type="checkbox" checked={!!picks[uk]} onChange={() => togglePick(uk, { topic: t.path, section: u.key })} className="size-3.5 accent-[#1b3a6b]" />
                                       <span className="min-w-0 flex-1 text-sm text-[#41506b]">{u.title}</span>
                                       <Dots angles={u.angles} />
                                       <State total={u.total} tried={u.tried} share={u.share} mastered={u.mastered} />
@@ -1522,7 +1522,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
                   <p className="px-2 text-xs font-semibold uppercase tracking-wide text-[#5d6b85]">{s.title}</p>
                   {s.leaves.filter((l) => l.total).map((l) => (
                     <label key={l.path} className={`flex items-center gap-3 rounded-lg px-2 py-1 ${l.total ? "cursor-pointer hover:bg-[#f4f8fe]" : "opacity-60"}`}>
-                      <input type="checkbox" disabled={!l.total} checked={skills.has(l.path)} onChange={() => toggleSkill(l.path)} className="size-3.5 accent-[#0f2350]" />
+                      <input type="checkbox" disabled={!l.total} checked={skills.has(l.path)} onChange={() => toggleSkill(l.path)} className="size-3.5 accent-[#1b3a6b]" />
                       <span className="min-w-0 flex-1 text-sm text-[#0b1530]">{l.title}</span>
                       <span className="font-mono text-[11px] text-[#5d6b85]">{l.total || ""}</span>
                       <State total={l.total} tried={l.tried} share={l.share} mastered={l.mastered} />
@@ -1629,7 +1629,7 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
               type="button"
               aria-pressed={onPaper === k}
               onClick={() => setOnPaper(k)}
-              className={`rounded-full px-3 py-1 text-sm font-semibold ${onPaper === k ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+              className={`rounded-full px-3 py-1 text-sm font-semibold ${onPaper === k ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
             >
               {k === "all" ? "All papers" : `Paper ${k.slice(1)}`}
             </button>
@@ -1644,7 +1644,7 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
               type="button"
               aria-pressed={mockKind === k.key}
               onClick={() => setMockKind(k.key)}
-              className={`rounded-full px-3 py-1 text-sm font-semibold ${mockKind === k.key ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+              className={`rounded-full px-3 py-1 text-sm font-semibold ${mockKind === k.key ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
             >
               {k.name}
               <span className={`ml-1.5 font-mono text-[11px] ${mockKind === k.key ? "text-white/75" : "text-[#7a88a3]"}`}>{k.count}</span>
@@ -1783,7 +1783,7 @@ function MockSetGrid({
                         aria-label={`${action}: ${set.title}, ${name}`}
                         className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
                           m.inProgress
-                            ? "bg-[#0f2350] text-white hover:bg-[#17356e] focus-visible:outline-[#f6871f]"
+                            ? "bg-[#1b3a6b] text-white hover:bg-[#25497f] focus-visible:outline-[#f6871f]"
                             : m.attempts.length
                               ? "border border-[#cbd5e3] bg-white text-[#0b1530] hover:bg-[#f4f8fe] focus-visible:outline-[#1c47a8]"
                               : "bg-[#f6871f] text-[#0b1530] hover:bg-[#ff9638] focus-visible:outline-[#0f2350]"

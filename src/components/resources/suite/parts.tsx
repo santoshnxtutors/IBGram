@@ -80,7 +80,7 @@ export const button = {
   primary:
     "inline-flex items-center justify-center gap-2 rounded-xl bg-[#f6871f] px-5 py-2.5 font-bold text-[#0b1530] transition-colors hover:bg-[#ff9638] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f2350] disabled:opacity-60",
   navy:
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-[#0f2350] px-5 py-2.5 font-bold text-white transition-colors hover:bg-[#17356e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6871f] disabled:opacity-60",
+    "inline-flex items-center justify-center gap-2 rounded-xl bg-[#1b3a6b] px-5 py-2.5 font-bold text-white transition-colors hover:bg-[#25497f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6871f] disabled:opacity-60",
   quiet:
     "inline-flex items-center justify-center gap-2 rounded-xl border border-[#cbd5e3] bg-white px-4 py-2 font-semibold text-[#0b1530] transition-colors hover:bg-[#f4f8fe] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] disabled:opacity-60",
 };

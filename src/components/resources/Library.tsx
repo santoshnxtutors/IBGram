@@ -53,7 +53,7 @@ export function ContinueCourse({ entry, course }: { entry: LibraryEntry; course:
     <section aria-labelledby="lead-heading" className="st-card min-w-0 overflow-hidden">
       <div
         className="grid min-w-0 gap-6 p-6 sm:p-7 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-end"
-        style={{ background: "var(--st-hero)", color: "var(--st-hero-ink)" }}
+        style={{ background: "radial-gradient(60% 160% at 100% 100%, var(--st-hero-glow), transparent) var(--st-hero)", color: "var(--st-hero-ink)" }}
       >
         <div className="flex min-w-0 items-start gap-4">
           <SubjectMark item={item} large />
