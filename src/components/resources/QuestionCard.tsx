@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Flag, Lightbulb, Loader2, Minus, X } from "lucide-react";
 
 import type { ViewPartResult, ViewQuestion, ViewResult } from "@/lib/resources/questions";
@@ -9,6 +9,7 @@ import { hasReveal, isRevealed, REVEAL_COPY, type RevealStage } from "@/lib/reso
 import { formatChemInput } from "@/lib/resources/chem";
 
 import { MathKeys } from "./MathKeys";
+import { afterPress } from "./press";
 import { ReportMistake } from "./ReportMistake";
 import { Rich } from "./Rich";
 
@@ -116,12 +117,18 @@ function TextPart({
 }) {
   const ref = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const [inUse, setInUse] = useState(false);
+  // The keys close only when a press is over: closing them moves the Check button from under it.
+  const leaving = useRef<(() => void) | null>(null);
+  useEffect(() => () => leaving.current?.(), []);
   const self = part.kind === "self";
   return (
     <div
-      onFocus={() => setInUse(true)}
+      onFocus={() => {
+        leaving.current?.();
+        setInUse(true);
+      }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInUse(false);
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) leaving.current = afterPress(() => setInUse(false));
       }}
     >
       {self ? (
