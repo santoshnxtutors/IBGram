@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { around, type ConceptMap, mapErrors, mapGaps, standingOf, gapBefore, termWriter, toViewMap, trailTo, unexplained } from "../concept-map";
+import { around, type ConceptMap, dpLabel, gapBefore, mapErrors, mapGaps, onRoute, standingOf, termWriter, toViewMap, trailTo, unexplained } from "../concept-map";
 
 const at = (topic: string, section?: string) => [{ suite: "c", topic, ...(section && { section }) }];
 const map = (): ConceptMap => ({
@@ -66,6 +66,27 @@ describe("Concept map", () => {
     expect(gapBefore(before, topics(area("lines/slope", 4, 0.5)))?.id).toBe("slope");
     expect(gapBefore(before, topics(area("lines/slope", 0, 0)))?.id).toBe("slope");
     expect(gapBefore(before, topics(area("lines/slope", 10, 0.9, true)))).toBeNull();
+  });
+
+  it("shows the DP floors as one course sees them, and always where an idea leads there", () => {
+    const at = (book: string, topic: string) => ({ suite: `dp-maths-${book}-hl`, topic: `n/${topic}` });
+    const dp: ConceptMap = {
+      concepts: [
+        { id: "log", name: "Logarithm", say: "s", level: 2, needs: [], up: ["laws"] },
+        { id: "laws", name: "Laws", say: "s", level: 3, needs: ["log"], at: [at("aa", "sl-1-7-laws"), at("ai", "ahl-1-9-laws")] },
+        { id: "complex", name: "Complex", say: "s", level: 4, needs: ["laws"], at: [at("aa", "ahl-1-12-complex")] },
+      ],
+    };
+    const view = toViewMap(dp, { suite: "myp", extended: true, trial: false, topics: new Map(), rooms: new Map(), trialSections: 2 });
+    expect(dpLabel(view[1])).toBe("AA SL 1.7 · AI HL 1.9");
+    expect([dpLabel(view[1], true), dpLabel(view[2], true)]).toEqual(["AA SL · AI HL", "AA"]);
+    expect(onRoute(view, "AI").map((c) => [c.id, c.level])).toEqual([["log", 2], ["laws", 4]]);
+    expect(onRoute(view, "AI")[1].next).toEqual([]);
+    expect(onRoute(view, "AI", "complex")).toHaveLength(3);
+    // One step only: the HL idea is two away and still stands on the board, joined to what is there.
+    const { spots, links } = around(view, "log", 1);
+    expect(spots.map((s) => s.id).sort()).toEqual(["complex", "laws", "log"]);
+    expect(links).toContainEqual({ from: "laws", to: "complex", up: false });
   });
 
   it("finds the gaps: words nobody explains and ideas joined to nothing", () => {
