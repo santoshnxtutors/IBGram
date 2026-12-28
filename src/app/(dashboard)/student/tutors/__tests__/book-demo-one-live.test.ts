@@ -64,6 +64,9 @@ vi.mock("@/lib/studio/demo-booking", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/studio/demo-booking")>()),
   announceDemo: vi.fn(async () => ({ chatOpened: true, studentEmailed: true, tutorEmailed: true })),
 }));
+vi.mock("@/lib/notify/user", () => ({
+  notifyUsers: vi.fn(async () => ({ created: 1, duplicates: 0, error: null })),
+}));
 
 const { bookDemo } = await import("../actions");
 
@@ -98,7 +101,7 @@ describe("bookDemo: one live demo per tutor", () => {
   });
 
   it("books the first one", async () => {
-    expect((await ask()).kind).toBe("booked");
+    expect((await ask()).kind).toBe("request");
     expect(tx.demoBooking.create).toHaveBeenCalledTimes(1);
   });
 });

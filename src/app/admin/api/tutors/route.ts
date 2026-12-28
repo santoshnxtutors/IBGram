@@ -148,6 +148,7 @@ export async function POST(request: NextRequest) {
             hourlyRate: data.hourlyRate ?? null,
             currency: (data.currency || "INR").toUpperCase(),
             faqs: data.faqs ?? [],
+            showInDirectory: data.showInDirectory ?? true,
           },
         });
 
@@ -180,6 +181,7 @@ export async function POST(request: NextRequest) {
             subjectSlug: slugifyAdmin(subjectName),
             curriculum: "IB" as const,
             priority,
+            level: data.subjectLevels?.[`IB:${subjectName}`]?.trim() || null,
           })),
           ...(data.igcseSubjects ?? []).map((subjectName, priority) => ({
             tutorId: created.id,
@@ -187,6 +189,7 @@ export async function POST(request: NextRequest) {
             subjectSlug: slugifyAdmin(subjectName),
             curriculum: "IGCSE" as const,
             priority,
+            level: data.subjectLevels?.[`IGCSE:${subjectName}`]?.trim() || null,
           })),
         ].filter((row) => row.subjectName && row.subjectSlug);
         if (subjectRows.length) await tx.tutorSubject.createMany({ data: subjectRows, skipDuplicates: true });
@@ -328,6 +331,8 @@ const createTutorSchema = z.object({
   methodology: z.string().max(4000).optional().nullable(),
   faqs: z.array(z.object({ question: z.string().min(1), answer: z.string().min(1) })).optional(),
   qualifications: z.array(z.object({ title: z.string().min(1), description: z.string().max(600).default("") })).optional(),
+  subjectLevels: z.record(z.string(), z.string()).optional(),
+  showInDirectory: z.boolean().optional(),
 });
 
 function buildCurriculumRows(tutorId: string, curriculums: string[] = ["IB"], ibProgrammes: string[] = []) {

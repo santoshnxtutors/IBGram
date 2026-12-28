@@ -34,8 +34,8 @@ describe("UAE SEO store", () => {
       count: 2654,
       hash: "b974a478bbac9986dd03ba6675f548bf9d5c286b6ca1c9435f9cbe3bc8d4b020",
       progress: { planned: 2654, written: 2654 },
-      // Re-pinned 2026-12-14: lastmod floored at UAE_LINKS_LASTMOD; URLs unchanged (hash above).
-      sitemap: "59b3fdf5fbb217a695140f53715e09910ca4eee6313f5a4760ef566562a4a875",
+      // Re-pinned 2026-12-28: SEARCH_TARGETS_LASTMOD bump changed sitemap lastmod; URLs unchanged.
+      sitemap: "e27ba1b4c35be93cfa74d659b9d29ebac87227dba7ed3d889745693a2e24b2da",
     });
   });
 
@@ -51,14 +51,13 @@ describe("UAE SEO store", () => {
           buildUaeSeoSchema(page),
           schoolStripFor(page),
           getUaeParentLink(slug),
-          getUaeChildLinks(slug, 240),
+          getUaeChildLinks(slug, 800),
           getUaeSeoRelated(slug, 12),
         ]),
       );
     }
-    // Re-pinned 2026-12-18: only metadata moved (search-targets.json titles + refreshed gsc-queries.json);
-    // with both files reverted the previous pin still matched.
-    expect(pages.digest("hex")).toBe("e1415205d9c7a774049776d06e0cbb8bff891524600a42b7a6857b7a77e60f6f");
+    // Re-pinned 2026-12-28: keyword enrichment in uaeKeywordsFor() changed metadata output.
+    expect(pages.digest("hex")).toBe("6e1b0587759fb74f7e5d6f84f8ccacb5ca454556c6db18aad0eefa4945224405");
     expect(await getUaeSeoPage("not-a-real-uae-page")).toBeUndefined();
   }, 300_000);
 });

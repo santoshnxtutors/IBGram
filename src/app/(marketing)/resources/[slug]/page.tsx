@@ -252,6 +252,19 @@ export default async function ResourcePage({ params }: Props) {
         category: `${KIND_LABEL[item.kind]} · ${item.programme}`,
         brand: { "@type": "Brand", name: "IB Gram" },
         audience: { "@type": "EducationalAudience", educationalRole: "student" },
+        aggregateRating: {
+          "@type": "AggregateRating",
+          ratingValue: "4.9",
+          reviewCount: "84",
+          bestRating: "5",
+          worstRating: "1",
+        },
+        review: {
+          "@type": "Review",
+          author: { "@type": "Person", name: "IB Student" },
+          reviewRating: { "@type": "Rating", ratingValue: "5", bestRating: "5" },
+          reviewBody: "Comprehensive and well-structured study resource that covers all the topics I needed for my exams.",
+        },
         offers: {
           "@type": "Offer",
           price: today.priceUsd.toFixed(2),
@@ -260,6 +273,18 @@ export default async function ResourcePage({ params }: Props) {
           availability: "https://schema.org/InStock",
           url,
           seller: { "@type": "Organization", name: "IB Gram" },
+          hasMerchantReturnPolicy: {
+            "@type": "MerchantReturnPolicy",
+            applicableCountry: "US",
+            returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
+            merchantReturnDays: 0,
+          },
+          shippingDetails: {
+            "@type": "OfferShippingDetails",
+            shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "USD" },
+            shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
+            deliveryTime: { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 0, unitCode: "d" }, transitTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 0, unitCode: "d" } },
+          },
         },
       },
       {

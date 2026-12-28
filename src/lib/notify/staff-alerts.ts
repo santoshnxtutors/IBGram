@@ -44,6 +44,8 @@ export const ALERT_EMAIL_OPTIONS = [
   { key: "user.signup.student", label: "New student signup", to: ["leads.manage", "people.view"] },
   { key: "user.signup.tutor", label: "New tutor signup", to: ["tutors.verify", "people.view"] },
   { key: "demo.booked", label: "New demo booking", to: ["leads.manage", "leads.view"] },
+  { key: "demo.accepted", label: "Tutor accepted demo", to: ["leads.manage", "leads.view"] },
+  { key: "demo.declined", label: "Tutor declined demo", to: ["leads.manage", "leads.view"] },
   { key: "application.received", label: "New job application", to: ["tutors.verify", "people.view"] },
   { key: "payment.succeeded", label: "Payment received", to: ["money.view"] },
   { key: "payment.failed", label: "Payment failed", to: ["money.view"] },
@@ -110,7 +112,7 @@ async function unannounced(kind: string, subjectType: string, alerts: Alert[]): 
 async function collect(since: Date): Promise<Alert[]> {
   const recent = { gte: since };
   const take = CANDIDATES;
-  const [leads, users, applications, demos, paid, failed] = await Promise.all([
+  const [leads, users, applications, demos, demosAccepted, demosDeclined, paid, failed] = await Promise.all([
     prisma.lead.findMany({
       where: { createdAt: recent },
       orderBy: { createdAt: "asc" },
@@ -140,6 +142,18 @@ async function collect(since: Date): Promise<Alert[]> {
       orderBy: { createdAt: "asc" },
       take,
       select: { id: true, subject: true, scheduledAt: true },
+    }),
+    prisma.demoBooking.findMany({
+      where: { status: "confirmed", updatedAt: recent },
+      orderBy: { updatedAt: "asc" },
+      take,
+      select: { id: true, subject: true, scheduledAt: true },
+    }),
+    prisma.demoBooking.findMany({
+      where: { status: "cancelled", cancelledAt: recent },
+      orderBy: { cancelledAt: "asc" },
+      take,
+      select: { id: true, subject: true, cancelReason: true },
     }),
     prisma.payment.findMany({
       where: { status: "paid", paidAt: recent },
@@ -226,6 +240,32 @@ async function collect(since: Date): Promise<Alert[]> {
         subjectType: "DemoBooking",
         title: `Demo booked: ${demo.subject}`,
         body: `For ${formatDateTime(demo.scheduledAt)}`,
+        href: "/admin/demo-bookings",
+      },
+    })),
+    ...demosAccepted.map((demo): Alert => ({
+      id: `${demo.id}:accepted`,
+      option: "demo.accepted",
+      to: OPTION["demo.accepted"].to,
+      draft: {
+        ...base,
+        kind: "demo.confirmed",
+        subjectType: "DemoBooking",
+        title: `Tutor accepted demo: ${demo.subject}`,
+        body: `Scheduled ${formatDateTime(demo.scheduledAt)}`,
+        href: "/admin/demo-bookings",
+      },
+    })),
+    ...demosDeclined.map((demo): Alert => ({
+      id: `${demo.id}:declined`,
+      option: "demo.declined",
+      to: OPTION["demo.declined"].to,
+      draft: {
+        ...base,
+        kind: "demo.cancelled",
+        subjectType: "DemoBooking",
+        title: `Tutor declined demo: ${demo.subject}`,
+        body: demo.cancelReason ? `Reason: ${demo.cancelReason}` : null,
         href: "/admin/demo-bookings",
       },
     })),

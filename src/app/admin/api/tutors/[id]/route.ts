@@ -123,6 +123,8 @@ const patchSchema = z.object({
   faqs: z.array(z.object({ question: z.string().min(1), answer: z.string().min(1) })).optional(),
   // Per-tutor "Qualifications & Background" cards (title + editable description).
   qualifications: z.array(z.object({ title: z.string().min(1), description: z.string().max(600).default("") })).optional(),
+  subjectLevels: z.record(z.string(), z.string()).optional(),
+  showInDirectory: z.boolean().optional(),
 });
 
 function uniqueClean(values: string[] | undefined): string[] {
@@ -308,6 +310,7 @@ export async function PATCH(
                 ? { currency: data.currency.toUpperCase() }
                 : {}),
               ...(data.faqs !== undefined ? { faqs: data.faqs } : {}),
+              ...(data.showInDirectory !== undefined ? { showInDirectory: data.showInDirectory } : {}),
             },
           });
 
@@ -440,8 +443,10 @@ export async function PATCH(
           // only, so a subject still listed keeps its rows and the LEVEL on
           // them (onboarding and the tutor's own editor set it, the public
           // profile shows it). Delete-and-recreate wiped every level on save.
-          if (data.ibSubjects || data.igcseSubjects) {
+          if (data.ibSubjects || data.igcseSubjects || data.subjectLevels) {
             const keyOf = (curriculum: string, name: string) => `${curriculum}|${name.trim().toLowerCase()}`;
+            const levelOf = (curriculum: string, name: string) =>
+              data.subjectLevels?.[`${curriculum}:${name}`]?.trim() || null;
             const wanted = [
               ...uniqueClean(data.ibSubjects).map((subjectName, priority) => ({ subjectName, curriculum: "IB" as const, priority })),
               ...uniqueClean(data.igcseSubjects).map((subjectName, priority) => ({ subjectName, curriculum: "IGCSE" as const, priority })),
@@ -449,15 +454,20 @@ export async function PATCH(
             const want = new Map(wanted.map((row) => [keyOf(row.curriculum, row.subjectName), row]));
             const current = await tx.tutorSubject.findMany({
               where: { tutorId: existing.id },
-              select: { id: true, subjectName: true, curriculum: true, priority: true },
+              select: { id: true, subjectName: true, curriculum: true, priority: true, level: true },
             });
 
             const stale = current.filter((row) => !want.has(keyOf(row.curriculum, row.subjectName))).map((row) => row.id);
             if (stale.length > 0) await tx.tutorSubject.deleteMany({ where: { id: { in: stale } } });
             for (const row of current) {
               const next = want.get(keyOf(row.curriculum, row.subjectName));
-              if (next && next.priority !== row.priority) {
-                await tx.tutorSubject.update({ where: { id: row.id }, data: { priority: next.priority } });
+              if (!next) continue;
+              const newLevel = data.subjectLevels ? levelOf(row.curriculum, row.subjectName) : undefined;
+              const updates: Record<string, unknown> = {};
+              if (next.priority !== row.priority) updates.priority = next.priority;
+              if (newLevel !== undefined && newLevel !== (row.level ?? null)) updates.level = newLevel;
+              if (Object.keys(updates).length > 0) {
+                await tx.tutorSubject.update({ where: { id: row.id }, data: updates });
               }
             }
 
@@ -468,6 +478,7 @@ export async function PATCH(
                 ...row,
                 tutorId: existing.id,
                 subjectSlug: row.subjectName.toLowerCase().replace(/\s+/g, "-"),
+                level: levelOf(row.curriculum, row.subjectName),
               }));
             if (fresh.length > 0) {
               await tx.tutorSubject.createMany({ data: fresh, skipDuplicates: true });

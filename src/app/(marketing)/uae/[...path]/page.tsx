@@ -64,7 +64,8 @@ function directoryFor(page: UaeSeoPage): LandingDirectory | undefined {
   // leaf does. At 18, Dubai linked 18 of its ~700 children and 560 pages stayed unreachable from
   // /uae/ no matter how the sideways links rotated. A hub listing its directory is ordinary for
   // this page type and is what makes the set crawlable.
-  const children = getUaeChildLinks(page.slug, page.kind === "city" ? 240 : 18);
+  // ponytail: 800 covers Dubai's ~700 children so every page is ≤2 hops from the city hub
+  const children = getUaeChildLinks(page.slug, page.kind === "city" ? 800 : 18);
   const related = getUaeSeoRelated(page.slug, 12);
 
   const groups = [

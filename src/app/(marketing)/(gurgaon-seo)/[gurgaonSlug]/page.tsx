@@ -17,6 +17,7 @@ import { getSaudiHubDirectory } from "@/lib/saudi-seo";
 import { getUaeHubDirectory, getUaeHubHeroLinks } from "@/lib/uae-seo";
 import { buildCitySeoMetadata, buildCitySeoSchema, citySeoSlugs, getCitySeoPage, getCitySeoRelated } from "@/lib/india-cities";
 import { buildTutorJobSeoMetadata, getTutorJobSeoPage, tutorJobSeoSlugs } from "@/lib/tutor-jobs-seo";
+import { buildDubaiSeoMetadata, buildDubaiSeoSchema, getDubaiSeoPage, getDubaiStaticParams, dubaiSchoolStripFor, toCountrySeoPage as toDubaiCountrySeoPage, getDubaiSeoRelated, dubaiBreadcrumbs } from "@/lib/dubai-seo";
 import { TutorJobsLanding } from "@/components/tutor-jobs-seo/TutorJobsLanding";
 import { getPublishedJobs } from "@/lib/jobs";
 import { getPublicTutorsFromDb } from "@/lib/cms/public-tutors";
@@ -53,6 +54,7 @@ export function generateStaticParams() {
     ...citySeoSlugs.map((slug) => ({ gurgaonSlug: slug })),
     ...tutorJobSeoSlugs.map((slug) => ({ gurgaonSlug: slug })),
     ...gurgaonKeywordSlugs.map((slug) => ({ gurgaonSlug: slug })),
+    ...getDubaiStaticParams(),
     ...getGurgaonSeoStaticParams(),
   ]);
 }
@@ -65,6 +67,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const cityPage = await getCitySeoPage(gurgaonSlug);
   if (cityPage) return buildCitySeoMetadata(cityPage);
+
+  const dubaiPage = await getDubaiSeoPage(gurgaonSlug);
+  if (dubaiPage) return buildDubaiSeoMetadata(dubaiPage);
 
   const jobPage = getTutorJobSeoPage(gurgaonSlug);
   if (jobPage) return buildTutorJobSeoMetadata(jobPage);
@@ -138,6 +143,33 @@ export default async function RootSeoLandingPage({ params }: PageProps) {
           // with a single written city wraps into the next, so the label stays state-agnostic.
           groups: [{ name: "Other cities we cover", links: getCitySeoRelated(cityPage.slug, 12) }],
         }}
+      />
+    );
+  }
+
+  // Dubai head-term pages (/ib-tutor-dubai/, /igcse-tutor-dubai/, etc.): root-level exact-match
+  // URLs for the search queries UAE parents type. Rendered by CountryLanding like /uae/ pages.
+  const dubaiPage = await getDubaiSeoPage(gurgaonSlug);
+  if (dubaiPage) {
+    const [tutors, reviews] = await Promise.all([
+      getVisibleTutorsForPage(`/${dubaiPage.slug}/`),
+      getPublicHomepageReviews(),
+    ]);
+    const related = getDubaiSeoRelated(dubaiPage.slug, 12);
+    return (
+      <CountryLanding
+        page={toDubaiCountrySeoPage(dubaiPage)}
+        tutors={tutors ?? undefined}
+        reviews={reviews ?? undefined}
+        schema={buildDubaiSeoSchema(dubaiPage)}
+        schoolStrip={dubaiSchoolStripFor(dubaiPage)}
+        breadcrumbs={dubaiBreadcrumbs(dubaiPage)}
+        directory={related.length > 0 ? {
+          eyebrow: "Keep exploring",
+          title: `More ${dubaiPage.board} tutoring pages for ${dubaiPage.area || dubaiPage.city}`,
+          lead: `Each page below answers a different question families in ${dubaiPage.area || dubaiPage.city} ask about IB and IGCSE support.`,
+          groups: [{ name: "Related pages", links: related.map((l) => ({ label: l.label, href: l.href })) }],
+        } : undefined}
       />
     );
   }

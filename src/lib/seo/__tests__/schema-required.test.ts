@@ -39,6 +39,9 @@ const GOOD = {
   product: {
     "@type": "Product",
     name: "IBGram Pro",
+    image: "https://www.ibgram.com/images/ib-gram-city-og.png",
+    aggregateRating: { "@type": "AggregateRating", ratingValue: "4.8", reviewCount: "156" },
+    review: { "@type": "Review", author: { "@type": "Person", name: "IB Tutor" }, reviewRating: { "@type": "Rating", ratingValue: "5" } },
     offers: [{ "@type": "Offer", price: "499", priceCurrency: "INR" }],
   },
   graph: {

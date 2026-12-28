@@ -14,6 +14,27 @@ const registry = registryJson as RegistryEntry[];
 const OG_IMAGE = absoluteUrl("/images/ib-gram-city-og.png");
 const ORG_ID = `${SITE_URL}/#organization`;
 
+const COUNTRY_NAMES: Record<string, string> = {
+  IN: "India", GB: "United Kingdom", US: "United States", AE: "United Arab Emirates",
+  CA: "Canada", AU: "Australia", SG: "Singapore", HK: "Hong Kong", IE: "Ireland",
+  NZ: "New Zealand", NL: "Netherlands", CH: "Switzerland", DE: "Germany", FR: "France",
+  ES: "Spain", SA: "Saudi Arabia", QA: "Qatar", MY: "Malaysia", ZA: "South Africa",
+  LK: "Sri Lanka", IT: "Italy", JP: "Japan", KE: "Kenya", EG: "Egypt", BH: "Bahrain",
+  PK: "Pakistan", BE: "Belgium", SE: "Sweden", DK: "Denmark", NO: "Norway", FI: "Finland",
+  PT: "Portugal", AT: "Austria", PL: "Poland", CZ: "Czech Republic", KR: "South Korea",
+  TH: "Thailand", ID: "Indonesia", PH: "Philippines", VN: "Vietnam", NG: "Nigeria",
+  MX: "Mexico", BR: "Brazil", AR: "Argentina", CO: "Colombia", CL: "Chile", PE: "Peru",
+  EC: "Ecuador", CR: "Costa Rica", PA: "Panama", UY: "Uruguay", GR: "Greece", HU: "Hungary",
+  RO: "Romania", HR: "Croatia", BG: "Bulgaria", SK: "Slovakia", SI: "Slovenia", LT: "Lithuania",
+  LV: "Latvia", EE: "Estonia", LU: "Luxembourg", MT: "Malta", CY: "Cyprus", IS: "Iceland",
+  TW: "Taiwan", CN: "China", KH: "Cambodia", MM: "Myanmar", LA: "Laos", MN: "Mongolia",
+  NP: "Nepal", BD: "Bangladesh", UZ: "Uzbekistan", KZ: "Kazakhstan", GH: "Ghana",
+  TZ: "Tanzania", UG: "Uganda", ET: "Ethiopia", MA: "Morocco", TN: "Tunisia", SN: "Senegal",
+  CI: "Ivory Coast", MZ: "Mozambique", ZM: "Zambia", ZW: "Zimbabwe", BW: "Botswana",
+  NA: "Namibia", MU: "Mauritius", RW: "Rwanda", JO: "Jordan", OM: "Oman", KW: "Kuwait",
+  LB: "Lebanon", TR: "Turkey", IL: "Israel",
+};
+
 const metaBySlug = new Map(pagesData.map((p) => [p.slug, p]));
 const metaByPath = new Map(pagesData.map((p) => [p.path, p]));
 const registryBySlug = new Map(registry.map((r) => [r.slug, r]));
@@ -137,12 +158,13 @@ export function buildHiringSchema(page: HiringPage): JsonLdObject {
       title: `Online ${page.roleName ?? "IB/IGCSE"} Tutor`,
       description: page.content.opening.paragraphs.map((p) => `<p>${p}</p>`).join(""),
       datePosted: reg.datePosted,
-      validThrough: "2027-12-31",
+      validThrough: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
       employmentType: ["CONTRACTOR", "PART_TIME"],
       hiringOrganization: {
-        "@type": "EducationalOrganization",
+        "@type": "Organization",
         "@id": ORG_ID,
         name: "IB Gram",
+        sameAs: SITE_URL,
         url: SITE_URL,
       },
       directApply: true,
@@ -160,18 +182,21 @@ export function buildHiringSchema(page: HiringPage): JsonLdObject {
     };
 
     jobPosting.jobLocationType = "TELECOMMUTE";
+    const cc = page.countryCode ?? "IN";
     jobPosting.applicantLocationRequirements = {
       "@type": "Country",
-      name: page.countryCode ?? "IN",
+      name: COUNTRY_NAMES[cc] ?? cc,
     };
 
     if (isHome || page.pageType === "city-leaf") {
+      const cityName = page.city ? page.city.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : "";
       jobPosting.jobLocation = {
         "@type": "Place",
         address: {
           "@type": "PostalAddress",
-          addressLocality: page.city ? page.city.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : "",
-          addressCountry: page.countryCode ?? "IN",
+          addressLocality: cityName,
+          addressRegion: cityName,
+          addressCountry: COUNTRY_NAMES[cc] ?? cc,
         },
       };
     }

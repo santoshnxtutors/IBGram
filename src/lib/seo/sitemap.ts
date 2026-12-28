@@ -28,6 +28,7 @@ import { getMumbaiSeoSitemapEntries } from "@/lib/mumbai-seo";
 import { getUaeSeoSitemapEntries } from "@/lib/uae-seo";
 import { getSaudiSeoSitemapEntries } from "@/lib/saudi-seo";
 import { getHiringSitemapEntries } from "@/lib/hiring-seo";
+import { getDubaiSeoSitemapEntries } from "@/lib/dubai-seo";
 
 const LAST_MODIFIED = "2026-09-04";
 const COURSE_SUBJECT_SLUGS = ["pyp", "myp", "dp", "cp", "mathematics", "sciences", "individuals", "individuals-and-societies", "english", "language", "arts"];
@@ -54,6 +55,7 @@ export function getSeoSitemapEntries(): MetadataRoute.Sitemap {
     ...getCitySeoSitemapEntries(),
     ...getMumbaiSeoSitemapEntries(),
     ...getUaeSeoSitemapEntries(),
+    ...getDubaiSeoSitemapEntries(),
     ...getTutorJobSitemapEntries(),
   ]);
 }
@@ -105,7 +107,7 @@ export function getSectionedSitemapEntries(): Record<SitemapSection, MetadataRou
       ...getMypSubjectSitemapEntries(),
     ],
     saudi: [...getSaudiSeoSitemapEntries()],
-    uae: [...getUaeSeoSitemapEntries()],
+    uae: [...getUaeSeoSitemapEntries(), ...getDubaiSeoSitemapEntries()],
     mumbai: [...getMumbaiSeoSitemapEntries()],
     gurgaon: [...getGurgaonSeoSitemapEntries(), ...getGurgaonKeywordSitemapEntries()],
     cities: [...getCitySeoSitemapEntries(), ...getIndexableCitySitemapEntries(), ...getIndiaKeywordSitemapEntries()],

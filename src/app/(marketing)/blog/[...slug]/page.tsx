@@ -324,6 +324,48 @@ export default async function BlogPostPage({ params }: Props) {
           </div>
         )}
 
+        {/* Country service cross-links — blog→service backlinks for internal link equity */}
+        {post.country === "uae" && (
+          <nav className="mt-10 rounded-2xl border border-border/60 bg-muted/20 p-6" aria-label="IB tutoring in the UAE">
+            <h2 className="text-lg font-black tracking-tight text-foreground">IB &amp; IGCSE Tutoring in the UAE</h2>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[
+                { href: "/uae/", label: "UAE Tutors" },
+                { href: "/uae/dubai/", label: "Dubai Tutors" },
+                { href: "/uae/abu-dhabi/", label: "Abu Dhabi Tutors" },
+                { href: "/uae/sharjah/", label: "Sharjah Tutors" },
+                { href: "/uae/ajman/", label: "Ajman Tutors" },
+                { href: "/uae/dubai/ib-maths-tutor/", label: "IB Maths Tutor Dubai" },
+                { href: "/uae/dubai/ib-physics-tutor/", label: "IB Physics Tutor Dubai" },
+                { href: "/uae/dubai/ib-chemistry-tutor/", label: "IB Chemistry Tutor Dubai" },
+                { href: "/uae/dubai/ib-economics-tutor/", label: "IB Economics Tutor Dubai" },
+                { href: "/uae/dubai/ib-english-tutor/", label: "IB English Tutor Dubai" },
+              ].map((l) => (
+                <Link key={l.href} href={l.href} className="rounded-full border border-border/60 bg-background/80 px-3 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary">
+                  {l.label}
+                </Link>
+              ))}
+            </div>
+          </nav>
+        )}
+        {post.country === "saudi-arabia" && (
+          <nav className="mt-10 rounded-2xl border border-border/60 bg-muted/20 p-6" aria-label="IB tutoring in Saudi Arabia">
+            <h2 className="text-lg font-black tracking-tight text-foreground">IB &amp; IGCSE Tutoring in Saudi Arabia</h2>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[
+                { href: "/saudi-arabia/", label: "Saudi Arabia Tutors" },
+                { href: "/saudi-arabia/riyadh/", label: "Riyadh Tutors" },
+                { href: "/saudi-arabia/jeddah/", label: "Jeddah Tutors" },
+                { href: "/saudi-arabia/dammam/", label: "Dammam Tutors" },
+              ].map((l) => (
+                <Link key={l.href} href={l.href} className="rounded-full border border-border/60 bg-background/80 px-3 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary">
+                  {l.label}
+                </Link>
+              ))}
+            </div>
+          </nav>
+        )}
+
         {/* CTA */}
         <div className="mt-12 rounded-[2rem] border border-primary/20 bg-card/40 p-8 text-center">
           <h2 className="text-2xl font-black tracking-tight text-foreground md:text-3xl">

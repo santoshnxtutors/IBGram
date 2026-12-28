@@ -78,7 +78,7 @@ import {
   type StudentProposal,
   type TutorPitch,
 } from "@/lib/student/proposals";
-import { DEMO_MINUTES, announceDemo, attachDemoSession, studioPath } from "@/lib/studio/demo-booking";
+import { DEMO_MINUTES } from "@/lib/studio/demo-booking";
 import { checkBooking, type BookingProblem } from "@/lib/tutor/availability";
 import { applyTransition, type Proposal } from "@/lib/tutor/proposal-state";
 import {
@@ -1057,13 +1057,11 @@ export async function bookDemo(input: {
           subject,
           scheduledAt: when,
           notes,
-          status: "confirmed",
+          status: "requested",
           ...guardianColumns,
         },
         select: { id: true },
       });
-      // The row the admin desk and the family's request list read, already
-      // answered: nobody had to schedule this one.
       await tx.demoRequest.create({
         data: {
           studentId: user.id,
@@ -1071,59 +1069,45 @@ export async function bookDemo(input: {
           subject,
           preferredAt: when,
           notes,
-          status: "scheduled",
+          status: "pending",
           demoBookingId: booking.id,
         },
       });
-      const sessionId = await attachDemoSession(tx, {
-        bookingId: booking.id,
-        tutorId: tutor.id,
-        tutorUserId,
-        studentId: user.id,
-        studentName,
-        subject,
-        scheduledAt: when,
-        durationMinutes: DEMO_MINUTES,
-        createdById: user.id,
-        zone: hours.timezone,
-      });
-      return { kind: "booked" as const, sessionId, guardianToken };
+      return { kind: "booked" as const, bookingId: booking.id, guardianToken };
     });
 
     if (outcome.kind === "request") return requested(outcome);
     if (outcome.kind !== "booked") return outcome;
-    // After the commit: sent from inside it, the email could announce a booking
-    // that then rolled back.
+
     const emailed =
       guardian && outcome.guardianToken ? await emailGuardianLink({ ...guardian, token: outcome.guardianToken }) : false;
 
-    await announceDemo({
-      sessionId: outcome.sessionId,
-      subject,
-      startsAt: when,
-      minutes: DEMO_MINUTES,
-      zone: hours.timezone,
-      student: { id: user.id, email: user.email, name: studentName },
-      tutor: { userId: tutorUserId, email: tutorEmail, name },
-    });
+    // Notify the tutor about the pending demo request.
+    await notifyUsers(
+      {
+        title: `New demo request: ${subject}`,
+        body: `${studentName} wants a demo on ${when.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}. Accept or decline on your work page.`,
+        href: "/tutor/work",
+        kind: "demo.requested",
+        subjectType: "DemoBooking",
+        subjectId: outcome.bookingId,
+        priority: "normal",
+      },
+      [tutorUserId],
+    );
 
     revalidatePath(PATH);
     revalidatePath("/student/schedule");
     revalidatePath("/student");
     return {
-      kind: "booked",
-      message: `Booked: ${subject} with ${name}. The classroom opens ten minutes before the start.${
+      kind: "request",
+      message: `Demo request sent to ${name}. ${first} will confirm it or offer another time — you will see the answer on your schedule.${
         !guardian
           ? ""
           : emailed
             ? ` We have emailed ${guardian.guardianEmail} to confirm their agreement.`
             : ` We could not email ${guardian.guardianEmail} to confirm their agreement. Invite them under Parent and family on your Account page, and they can agree from their own login.`
       }`,
-      sessionId: outcome.sessionId,
-      studioHref: studioPath(outcome.sessionId),
-      startsAt: when.toISOString(),
-      minutes: DEMO_MINUTES,
-      subject,
     };
   } catch {
     // Swallowed for the reason `respondToProposal` gives: a thrown server

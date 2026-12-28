@@ -47,6 +47,7 @@ const h = {
   minorConsentFor: vi.fn(),
   blockRefusal: vi.fn(),
   announceDemo: vi.fn(),
+  notifyUsers: vi.fn(),
   requestGuardianConsent: vi.fn(),
   recordGuardianRequest: vi.fn(),
   emailGuardianLink: vi.fn(),
@@ -58,6 +59,7 @@ vi.mock("@/lib/auth/server", () => ({ getServerUser: h.getServerUser }));
 vi.mock("@/lib/leads/ingest", () => ({ ingestLead: vi.fn() }));
 vi.mock("@/lib/chat/service", () => ({ MESSAGE_MAX: 4000, openConversation: vi.fn(), postMessage: vi.fn() }));
 vi.mock("@/lib/chat/safety", () => ({ blockRefusal: h.blockRefusal }));
+vi.mock("@/lib/notify/user", () => ({ notifyUsers: h.notifyUsers }));
 vi.mock("@/lib/booking/checkout-loader", () => ({ minorConsentFor: h.minorConsentFor }));
 vi.mock("@/lib/student/guardian-consent", () => ({
   GUARDIAN_CAP_MESSAGE: "Too many today.",
@@ -115,6 +117,7 @@ beforeEach(() => {
   h.minorConsentFor.mockResolvedValue({ ok: false, code: "AGE_UNKNOWN", ask: "date-of-birth", message: "We need a date of birth." });
   h.blockRefusal.mockResolvedValue(null);
   h.announceDemo.mockResolvedValue({ chatOpened: true, studentEmailed: true, tutorEmailed: true });
+  h.notifyUsers.mockResolvedValue({ created: 1, duplicates: 0, error: null });
   h.guardianCapReached.mockResolvedValue(false);
   h.recordGuardianRequest.mockResolvedValue("tok-1");
   h.emailGuardianLink.mockResolvedValue(true);
@@ -153,39 +156,29 @@ describe("bookDemo — a time inside the tutor's hours", () => {
     // request path lets through, so this booking also proves the gate agrees.
     const reply = await ask();
 
-    expect(reply).toMatchObject({ kind: "booked", sessionId: "s-1", studioHref: "/studio/s-1/", minutes: 60 });
+    expect(reply).toMatchObject({ kind: "request" });
+    expect(reply.message).toContain("Demo request sent");
 
     expect(tx.demoBooking.create.mock.calls[0]![0].data).toMatchObject({
       studentId: "u-s-1",
       tutorId: "u-t-1",
-      status: "confirmed",
+      status: "requested",
       scheduledAt: new Date(INSIDE),
       notes: "Stuck on vectors",
     });
     expect(tx.demoRequest.create.mock.calls[0]![0].data).toMatchObject({
       tutorId: "t-1",
-      status: "scheduled",
+      status: "pending",
       demoBookingId: "b-1",
     });
-    expect(tx.teachingSession.create.mock.calls[0]![0].data).toMatchObject({
-      bookingId: "b-1",
-      tutorId: "t-1",
-      studentId: "u-s-1",
-      durationMinutes: 60,
-      status: "scheduled",
-      mode: "online",
-    });
-    // Every older reader of the booking's join link lands in the same room.
-    expect(tx.demoBooking.update.mock.calls[0]![0]).toEqual({
-      where: { id: "b-1" },
-      data: { meetLink: "/studio/s-1/" },
-    });
-    expect(tx.notification.create.mock.calls[0]![0].data).toMatchObject({ userId: "u-t-1", href: "/tutor/schedule" });
-    expect(h.announceDemo.mock.calls[0]![0]).toMatchObject({
-      sessionId: "s-1",
-      zone: "Asia/Kolkata",
-      tutor: { userId: "u-t-1", email: "priya@example.com" },
-    });
+    // No session or studio room yet — that happens when the tutor accepts.
+    expect(tx.teachingSession.create).not.toHaveBeenCalled();
+    expect(h.announceDemo).not.toHaveBeenCalled();
+    // The tutor gets notified about the pending request.
+    expect(h.notifyUsers).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "demo.requested", subjectType: "DemoBooking" }),
+      ["u-t-1"],
+    );
   });
 
   it("takes the tutor's row lock before it reads the hour", async () => {
@@ -347,7 +340,7 @@ describe("bookDemo — refusals before anything is read", () => {
   });
 
   it("answers a failed write with a sentence, not a thrown digest", async () => {
-    tx.teachingSession.create.mockRejectedValue(Object.assign(new Error("boom"), { code: "P2003" }));
+    tx.demoBooking.create.mockRejectedValue(Object.assign(new Error("boom"), { code: "P2003" }));
 
     const reply = await ask();
 
@@ -395,7 +388,7 @@ describe("bookDemo — a guardian's email from the sheet", () => {
     expect(h.emailGuardianLink.mock.invocationCallOrder[0]).toBeGreaterThan(
       tx.demoBooking.create.mock.invocationCallOrder[0]!,
     );
-    expect(reply.kind).toBe("booked");
+    expect(reply.kind).toBe("request");
     expect(reply.message).toContain("emailed mum@example.com");
     const created = tx.demoBooking.create.mock.calls[0]?.[0] as { data: Record<string, unknown> } | undefined;
     expect(created?.data).not.toHaveProperty("guardianConsentAt");
@@ -407,7 +400,7 @@ describe("bookDemo — a guardian's email from the sheet", () => {
 
     const reply = await guardian();
 
-    expect(reply.kind).toBe("booked");
+    expect(reply.kind).toBe("request");
     expect(reply.message).not.toContain("We have emailed");
     expect(reply.message).toContain("We could not email mum@example.com");
     expect(reply.message).toContain("Parent and family on your Account page");
@@ -437,7 +430,7 @@ describe("bookDemo — a guardian's email from the sheet", () => {
   });
 
   it("emails nobody when the booking fails to write", async () => {
-    tx.teachingSession.create.mockRejectedValue(new Error("boom"));
+    tx.demoBooking.create.mockRejectedValue(new Error("boom"));
 
     expect((await guardian()).message).toBe("We could not book that. Please try again, or message the team.");
     expect(h.requestGuardianConsent).not.toHaveBeenCalled();

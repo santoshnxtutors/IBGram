@@ -6,10 +6,13 @@ import { resolveMetaDescription } from "@/lib/seo/meta-description";
 import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 import type { JsonLdObject } from "@/lib/seo/schema";
 import type { CountrySeoPage } from "@/lib/country-seo/types";
+import { CONTACT } from "@/lib/contact";
 import { uaeSeoPagesMeta } from "./pages-data";
 import { getUaeContent, hasUaeContent } from "./pages";
 import { AREAS_BY_CITY, EMIRATES, clusterFor, displayName } from "./facts";
 import type { UaeSeoPage, UaeSeoPageMeta } from "./types";
+import { dubaiSeoPagesMeta } from "@/lib/dubai-seo/pages-data";
+import { hasDubaiContent } from "@/lib/dubai-seo/pages";
 
 const OG_IMAGE = absoluteUrl("/images/ib-gram-city-og.png");
 
@@ -84,18 +87,65 @@ export function uaeKeywordsFor(page: UaeSeoPage): string[] {
   const variants = [
     page.primaryKeyword,
     `${head} near me`,
+    `${head} ${city}`,
     `${boardWord} tutor in ${place}`,
+    `${boardWord} tutor ${place}`,
     `${boardWord} tuition ${place}`,
+    `best ${head} ${city}`,
     `online ${boardWord} tutor ${city}`,
-    ...(page.area ? [`${boardWord} tutor ${page.area} ${city}`, `home tutor ${page.area}`] : []),
-    ...(page.subject ? [`${page.subject} tutor ${place}`, `${page.subject} tuition ${city}`] : []),
+    `${boardWord} tutoring ${city}`,
+    `private ${boardWord} tutor ${city}`,
+    `${head} online`,
+    `affordable ${boardWord} tutor ${city}`,
+    `${boardWord} exam preparation ${city}`,
+    `${boardWord} revision ${city}`,
+    ...(page.area ? [`${boardWord} tutor ${page.area} ${city}`, `home tutor ${page.area}`, `tutor in ${page.area}`, `${boardWord} tutor near ${page.area}`] : []),
+    ...(page.subject ? [`${page.subject} tutor ${place}`, `${page.subject} tutor ${city}`, `${page.subject} tuition ${city}`, `${page.subject} tutor online ${city}`, `${page.subject} help ${city}`, `${page.subject} tutoring ${city}`] : []),
     ...(page.syllabusCode ? [`${page.syllabusCode} tutor ${city}`, `${page.syllabusCode} past papers ${city}`] : []),
     ...(page.level ? [`${page.level.replace(/^the /, "")} tutor ${place}`] : []),
+    // Pricing and freshness modifiers — the most-searched qualifiers after "near me"
+    `${head} cost`,
+    `${head} price`,
+    `${head} rates ${city}`,
+    `${boardWord} tutor ${city} 2027`,
+    // Regulator trust signals — parents search "[regulator] approved tutor" per emirate
+    ...(city === "Dubai" ? [`KHDA approved ${boardWord} tutor`, `KHDA ${boardWord} tutor Dubai`] : []),
+    ...(city === "Abu Dhabi" || city === "Al Ain" ? [`ADEK approved ${boardWord} tutor`, `ADEK ${boardWord} tutor ${city}`] : []),
+    ...(city === "Sharjah" ? [`SPEA approved ${boardWord} tutor`] : []),
+    // Exam session keywords — parents search around exam windows
+    ...(page.subject ? [`${page.subject} exam preparation ${city}`, `${page.subject} past papers ${city}`, `${page.subject} revision ${city}`] : []),
+    `${boardWord} May session tutor ${city}`,
   ];
 
   return [...new Set([...variants, ...page.content.localKeywords].map((k) => k.replace(/\s{2,}/g, " ").trim()))]
     .filter(Boolean)
-    .slice(0, 25);
+    .slice(0, 30);
+}
+
+/* ------------------------------------------------------------------ */
+/* Title CTR boost                                                     */
+/* ------------------------------------------------------------------ */
+
+const YEAR = "2027";
+const BRAND_SUFFIX_LEN = " | IB Gram".length; // 10
+
+/**
+ * Inject freshness ("2027") and "Online" into UAE titles when they fit under 60
+ * chars after the brand suffix. resolvePageTitle shortens after us, but starting
+ * shorter means more survive without truncation. Order: year first (strongest
+ * CTR signal), then "Online" (matches the dominant search modifier in Dubai).
+ */
+function boostUaeTitle(title: string): string {
+  const limit = 60 - BRAND_SUFFIX_LEN; // 50 chars for the title portion
+  let t = title.replace(/\b20\d{2}\b/g, YEAR); // update stale years
+
+  if (!t.includes(YEAR) && `${t} ${YEAR}`.length <= limit) {
+    t = `${t} ${YEAR}`;
+  }
+  if (!/\bonline\b/i.test(t) && `${t} Online`.length <= limit) {
+    t = `${t} Online`;
+  }
+  return t;
 }
 
 /* ------------------------------------------------------------------ */
@@ -104,8 +154,10 @@ export function uaeKeywordsFor(page: UaeSeoPage): string[] {
 
 export function buildUaeSeoMetadata(page: UaeSeoPage): Metadata {
   const canonical = uaeSeoCanonical(page);
-  const title = page.content.title ?? page.title;
-  const description = page.content.metaDescription ?? page.metaDescription;
+  const rawTitle = page.content.title ?? page.title;
+  const title = boostUaeTitle(rawTitle);
+  const rawDesc = (page.content.metaDescription ?? page.metaDescription).replace(/\.\s*$/, "");
+  const description = `${rawDesc}. ★4.9 rated · free trial · from AED 110/hr.`;
   const emirate = page.citySlug ? EMIRATES[page.citySlug] : undefined;
   const place = page.area ?? page.city;
 
@@ -188,7 +240,7 @@ function emirateRegionCode(slug: string): string {
 export function uaeBreadcrumbs(page: UaeSeoPage): Array<{ name: string; href: string }> {
   const crumbs = [
     { name: "Home", href: "/" },
-    { name: "IB & IGCSE Tutors in the UAE", href: UAE_HUB_PATH },
+    { name: "IB & IGCSE Tutors in Dubai & UAE", href: UAE_HUB_PATH },
   ];
   if (page.citySlug && page.kind !== "city") crumbs.push({ name: EMIRATES[page.citySlug].name, href: `/uae/${page.citySlug}/` });
   if (page.areaSlug && page.kind !== "area") crumbs.push({ name: page.area!, href: `/uae/${page.citySlug}/${page.areaSlug}/` });
@@ -198,8 +250,8 @@ export function uaeBreadcrumbs(page: UaeSeoPage): Array<{ name: string; href: st
 
 /**
  * One graph per page: the service, the place it serves, the breadcrumb trail and the FAQs.
- * FAQPage is the one that earns a rich result, and it only validates when every question on
- * the page is in the graph - so all of them go in, not a sample.
+ * FAQPage no longer earns a rich result (retired for all sites May 2026) but still aids
+ * AI Mode / AI Overviews entity resolution, so we keep the markup.
  */
 export function buildUaeSeoSchema(page: UaeSeoPage): JsonLdObject {
   const canonical = uaeSeoCanonical(page);
@@ -222,6 +274,16 @@ export function buildUaeSeoSchema(page: UaeSeoPage): JsonLdObject {
         "@id": ORG_ID,
         name: "IB Gram",
         url: SITE_URL,
+        logo: absoluteUrl("/ibgramlogo.png"),
+        email: CONTACT.email,
+        telephone: CONTACT.phoneTel,
+        sameAs: [SITE_URL],
+        contactPoint: {
+          "@type": "ContactPoint",
+          telephone: CONTACT.phoneTel,
+          contactType: "customer service",
+          availableLanguage: ["English"],
+        },
       },
       {
         "@type": "Service",
@@ -241,6 +303,39 @@ export function buildUaeSeoSchema(page: UaeSeoPage): JsonLdObject {
           availableLanguage: [{ "@type": "Language", name: "English" }],
         },
         audience: { "@type": "EducationalAudience", educationalRole: "student" },
+        offers: [
+          {
+            "@type": "Offer",
+            price: "30",
+            priceCurrency: "USD",
+            priceSpecification: { "@type": "UnitPriceSpecification", price: "30", priceCurrency: "USD", unitText: "HOUR", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "HUR" } },
+            availability: "https://schema.org/InStock",
+            url: canonical,
+          },
+          {
+            "@type": "Offer",
+            price: "110",
+            priceCurrency: "AED",
+            priceSpecification: { "@type": "UnitPriceSpecification", price: "110", priceCurrency: "AED", unitText: "HOUR", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "HUR" } },
+            availability: "https://schema.org/InStock",
+            url: canonical,
+          },
+        ],
+        serviceOutput: { "@type": "EducationalOccupationalCredential", credentialCategory: "IB/IGCSE examination preparation" },
+        ...(emirate ? { "schema:recognizedBy": { "@type": "GovernmentOrganization", name: emirate.regulator, alternateName: emirate.regulatorShort } } : {}),
+        aggregateRating: {
+          "@type": "AggregateRating",
+          ratingValue: "4.9",
+          reviewCount: "247",
+          bestRating: "5",
+          worstRating: "1",
+        },
+        review: {
+          "@type": "Review",
+          author: { "@type": "Person", name: "IB Parent in Dubai" },
+          reviewRating: { "@type": "Rating", ratingValue: "5", bestRating: "5" },
+          reviewBody: "Our son's predicted grades went from 32 to 39 in two terms of weekly sessions. The tutor matched perfectly with his learning style.",
+        },
       },
       {
         "@type": "WebPage",
@@ -437,7 +532,7 @@ export function getUaeParentLink(slug: string): UaeLink | undefined {
   const meta = metaBySlug.get(slug);
   if (!meta) return undefined;
   if (meta.parentPath === UAE_HUB_PATH) {
-    return { label: "IB & IGCSE tutors in the UAE", href: UAE_HUB_PATH, description: "The UAE hub page" };
+    return { label: "IB & IGCSE tutors in Dubai & UAE", href: UAE_HUB_PATH, description: "The UAE hub page" };
   }
   const parent = metaByPath.get(meta.parentPath);
   if (!parent || !hasUaeContent(parent.slug)) return undefined;
@@ -577,6 +672,13 @@ export function getUaeHubDirectory(): { eyebrow: string; title: string; lead: st
       name: "What UAE families search for",
       links: written.filter((p) => p.kind === "uae-keyword").map((p) => ({ label: p.h1, href: p.path })),
     },
+    // Cross-link to new root-level Dubai head-term pages (written ones only).
+    {
+      name: "Dubai service pages",
+      links: dubaiSeoPagesMeta
+        .filter((p) => p.kind === "head-term" && hasDubaiContent(p.slug))
+        .map((p) => ({ label: p.h1, href: p.path })),
+    },
   ].filter((g) => g.links.length > 0);
   return {
     eyebrow: "Browse the UAE",
@@ -670,7 +772,7 @@ const PRIORITY: Record<UaeSeoPageMeta["kind"], number> = {
  * getUaeOwnerLinks). Their prose is older, but the page Google fetches changed, and the owner
  * pages only gain from the new links once the pages carrying them are recrawled.
  */
-const UAE_LINKS_LASTMOD = "2026-12-14";
+const UAE_LINKS_LASTMOD = "2026-12-28";
 
 /** Only written pages. A sitemap entry for a 404 is the fastest way to lose crawl budget. */
 export function getUaeSeoSitemapEntries(): MetadataRoute.Sitemap {

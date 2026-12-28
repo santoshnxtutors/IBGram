@@ -62,7 +62,12 @@ export function buildCountrySeoMetadata(page: CountrySeoPage): Metadata {
     title: resolvePageTitle(page.title),
     description: resolveMetaDescription(page.metaDescription),
     keywords: [page.primaryKeyword, ...page.secondaryKeywords],
-    alternates: { canonical, ...(countrySeoPages.length > 1 ? { languages } : {}) },
+    alternates: { canonical, ...(countrySeoPages.length > 1 ? { languages: { ...languages, "x-default": canonical } } : {}) },
+    applicationName: "IB Gram",
+    authors: [{ name: "IB Gram", url: absoluteUrl("/") }],
+    creator: "IB Gram",
+    publisher: "IB Gram",
+    category: "Education",
     robots: {
       index: true,
       follow: true,
@@ -82,6 +87,12 @@ export function buildCountrySeoMetadata(page: CountrySeoPage): Metadata {
       title: page.title,
       description: page.metaDescription,
       images: [OG_IMAGE],
+    },
+    other: {
+      "geo.region": page.countryCode,
+      "geo.placename": countryProperName(page),
+      "content-language": countryLanguageTag(page),
+      "revisit-after": "7 days",
     },
   });
 }

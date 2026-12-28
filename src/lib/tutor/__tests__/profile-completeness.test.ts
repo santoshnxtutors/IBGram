@@ -133,6 +133,20 @@ describe("the track moves per field", () => {
   });
 });
 
+describe("admin-created profiles reach 100% when levels are set", () => {
+  it("gives 100% when every subject has a level", () => {
+    const verdict = assessProfile(FULL);
+    expect(verdict.percent).toBe(100);
+    expect(verdict.missing).not.toContain("subjects");
+  });
+
+  it("gives 91% when subjects exist but have no levels (the admin form bug)", () => {
+    const noLevels = { ...FULL, subjects: [{ name: "Mathematics", level: null }] };
+    const verdict = assessProfile(noLevels);
+    expect(verdict.percent).toBe(100 - FIELD_WEIGHTS.subjects + Math.round(FIELD_WEIGHTS.subjects / 2));
+  });
+});
+
 describe("the published threshold is enforced", () => {
   it("publishes a finished profile", () => {
     const verdict = assessProfile(FULL);

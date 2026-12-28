@@ -249,6 +249,9 @@ export function AdminTutorEditor({
   const [avatarUrl, setAvatarUrl] = useState<string | null>(tutor?.image ?? null);
   const [savedLookupKey, setSavedLookupKey] = useState(tutor?.slug || tutor?.id || "");
   const [currency, setCurrency] = useState(tutor?.currency ?? "INR");
+  const [subjectLevels, setSubjectLevels] = useState<Record<string, string>>(tutor?.subjectLevels ?? {});
+  const [ibSubjectList, setIbSubjectList] = useState<string[]>(tutor?.ibSubjects ?? []);
+  const [igcseSubjectList, setIgcseSubjectList] = useState<string[]>(tutor?.igcseSubjects ?? []);
 
   const showToast = (message: string, tone: "ok" | "err" = "ok") => {
     setToast({ tone, message });
@@ -290,6 +293,7 @@ export function AdminTutorEditor({
       ibProgrammes: csvToArray(fd.get("ibProgrammes")),
       ibSubjects: csvToArray(fd.get("ibSubjects")),
       igcseSubjects: csvToArray(fd.get("igcseSubjects")),
+      subjectLevels,
       countriesCovered: csvToArray(fd.get("countriesCovered")),
       ...(locationEdited
         ? {
@@ -325,6 +329,7 @@ export function AdminTutorEditor({
       faqs: textToFaqs(fd.get("faqsText")),
       qualifications: textToQualifications(fd.get("qualificationsText")),
       approved: fd.get("approved") === "true",
+      showInDirectory: fd.get("showInDirectory") === "true",
       avatarUrl,
       avatarAssetId,
     };
@@ -537,10 +542,75 @@ export function AdminTutorEditor({
         <input type="checkbox" name="approved" value="true" defaultChecked={tutor?.profileStatus === "active"} className="size-4" />
         Approved (required for public visibility)
       </label>
+      <label className="flex items-center gap-2 text-sm font-bold text-[var(--ac-ink-2)]">
+        <input type="checkbox" name="showInDirectory" value="true" defaultChecked={tutor?.showInDirectory !== false} className="size-4" />
+        Show in tutor directory (uncheck for anonymous tutors — profile stays accessible via direct link)
+      </label>
       <Field name="curriculums" label="Curriculums (comma-separated)" defaultValue={tutor?.curriculums ?? "IB"} />
       <Field name="ibProgrammes" label="IB programmes" defaultValue={tutor?.ibProgrammes.join(", ")} />
-      <Field name="ibSubjects" label="IB subjects" defaultValue={tutor?.ibSubjects.join(", ")} />
-      <Field name="igcseSubjects" label="IGCSE subjects" defaultValue={tutor?.igcseSubjects.join(", ")} />
+      <div className="md:col-span-2 grid gap-3">
+        <Field
+          name="ibSubjects"
+          label="IB subjects"
+          defaultValue={tutor?.ibSubjects.join(", ")}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIbSubjectList(csvToArray(e.target.value))}
+        />
+        {ibSubjectList.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {ibSubjectList.map((name) => {
+              const key = `IB:${name}`;
+              return (
+                <label key={key} className="flex items-center gap-1 text-xs text-[var(--ac-ink-2)]">
+                  <span className="font-semibold">{name}</span>
+                  <select
+                    value={subjectLevels[key] ?? ""}
+                    onChange={(e) => setSubjectLevels((prev) => ({ ...prev, [key]: e.target.value }))}
+                    className="h-7 rounded border border-[var(--ac-line)] bg-[var(--ac-surface)] px-1 text-xs"
+                  >
+                    <option value="">No level</option>
+                    <option value="HL">HL</option>
+                    <option value="SL">SL</option>
+                    <option value="HL and SL">HL and SL</option>
+                    <option value="MYP">MYP</option>
+                    <option value="PYP">PYP</option>
+                    <option value="Core">Core</option>
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+        )}
+        <Field
+          name="igcseSubjects"
+          label="IGCSE subjects"
+          defaultValue={tutor?.igcseSubjects.join(", ")}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIgcseSubjectList(csvToArray(e.target.value))}
+        />
+        {igcseSubjectList.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {igcseSubjectList.map((name) => {
+              const key = `IGCSE:${name}`;
+              return (
+                <label key={key} className="flex items-center gap-1 text-xs text-[var(--ac-ink-2)]">
+                  <span className="font-semibold">{name}</span>
+                  <select
+                    value={subjectLevels[key] ?? ""}
+                    onChange={(e) => setSubjectLevels((prev) => ({ ...prev, [key]: e.target.value }))}
+                    className="h-7 rounded border border-[var(--ac-line)] bg-[var(--ac-surface)] px-1 text-xs"
+                  >
+                    <option value="">No level</option>
+                    <option value="Core">Core</option>
+                    <option value="Extended">Extended</option>
+                    <option value="Core and Extended">Core and Extended</option>
+                    <option value="AS Level">AS Level</option>
+                    <option value="A Level">A Level</option>
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
       <Field name="teachingModes" label="Teaching modes (home, online, hybrid)" defaultValue={tutor?.teachingModes.join(", ")} />
       <CountriesField defaultValue={tutor?.countriesCovered} />
       <Field name="primaryCitySlug" label="Primary city" defaultValue={tutor?.primaryCity} />
@@ -711,17 +781,19 @@ function Field({
   type = "text",
   name,
   required,
+  onChange,
 }: {
   label: string;
   defaultValue?: string;
   type?: string;
   name?: string;
   required?: boolean;
+  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">{label}</span>
-      <input name={name} type={type} defaultValue={defaultValue} required={required} className="h-10 w-full rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface-2)] px-3 text-sm font-semibold text-[var(--ac-ink)] outline-none focus:ring-2 focus:ring-[var(--ac-azure-500)]" />
+      <input name={name} type={type} defaultValue={defaultValue} required={required} onChange={onChange} className="h-10 w-full rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface-2)] px-3 text-sm font-semibold text-[var(--ac-ink)] outline-none focus:ring-2 focus:ring-[var(--ac-azure-500)]" />
     </label>
   );
 }

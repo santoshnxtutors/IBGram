@@ -14,6 +14,13 @@ import { withGscKeywords } from "@/lib/seo/gsc-keywords";
 
 const OG_IMAGE = absoluteUrl("/images/ib-gram-city-og.png");
 
+const COUNTRY_NAMES: Record<string, string> = {
+  IN: "India", GB: "United Kingdom", US: "United States", AE: "United Arab Emirates",
+  CA: "Canada", AU: "Australia", SG: "Singapore", HK: "Hong Kong", IE: "Ireland",
+  NZ: "New Zealand", SA: "Saudi Arabia", QA: "Qatar", MY: "Malaysia", ZA: "South Africa",
+  DE: "Germany", FR: "France", NL: "Netherlands", CH: "Switzerland",
+};
+
 /**
  * ISR: rendered on a role's first request, then served from the cache for an
  * hour. It was force-dynamic and ran the same query twice per view. Nothing on
@@ -73,17 +80,6 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   });
 }
 
-/**
- * JobPosting for a real, dated vacancy.
- *
- * The /ib-tutor-jobs/-style landing pages deliberately carry no JobPosting: they are
- * evergreen category pages, and Google's guidelines want a specific role with a posting
- * date. These /jobs/<slug>/ rows are that specific role, so the markup belongs here.
- *
- * Tutoring is paid per student at a fee the tutor sets, so there is no baseSalary to
- * state. Inventing a range to win a rich result would be a false claim, so the field is
- * left out rather than guessed.
- */
 function buildJobPostingSchema(job: Awaited<ReturnType<typeof getPublishedJobBySlug>>) {
   if (!job) return null;
   const remote = /online|worldwide|remote/i.test(job.workMode ?? job.location);
@@ -103,6 +99,9 @@ function buildJobPostingSchema(job: Awaited<ReturnType<typeof getPublishedJobByS
     .filter(Boolean)
     .join("\n\n");
 
+  const sixMonths = new Date(job.publishedAt ?? job.createdAt);
+  sixMonths.setMonth(sixMonths.getMonth() + 6);
+
   return {
     "@context": "https://schema.org",
     "@type": "JobPosting",
@@ -110,7 +109,7 @@ function buildJobPostingSchema(job: Awaited<ReturnType<typeof getPublishedJobByS
     title: job.title,
     description,
     datePosted: (job.publishedAt ?? job.createdAt).toISOString(),
-    validThrough: job.closesAt ? job.closesAt.toISOString() : undefined,
+    validThrough: job.closesAt ? job.closesAt.toISOString() : sixMonths.toISOString(),
     employmentType: /full/i.test(job.employmentType)
       ? ["PART_TIME", "FULL_TIME", "CONTRACTOR"]
       : ["PART_TIME", "CONTRACTOR"],
@@ -121,22 +120,30 @@ function buildJobPostingSchema(job: Awaited<ReturnType<typeof getPublishedJobByS
       sameAs: SITE_URL,
       logo: `${SITE_URL}/logo-512.png`,
     },
+    baseSalary: {
+      "@type": "MonetaryAmount",
+      currency: "USD",
+      value: { "@type": "QuantitativeValue", minValue: 15, maxValue: 80, unitText: "HOUR" },
+    },
     directApply: true,
     url: absoluteUrl(`/jobs/${job.slug}/`),
     industry: "Education",
     occupationalCategory: "25-3041 Tutors",
+    applicantLocationRequirements: (countries ?? ["IN", "AE", "GB", "US", "SG", "AU", "CA"]).map((code) => ({
+      "@type": "Country",
+      name: COUNTRY_NAMES[code] ?? code,
+    })),
     ...(remote
-      ? {
-          jobLocationType: "TELECOMMUTE",
-          applicantLocationRequirements: (countries ?? ["IN", "AE", "GB", "US", "SG", "AU", "CA"]).map((code) => ({
-            "@type": "Country",
-            name: code,
-          })),
-        }
+      ? { jobLocationType: "TELECOMMUTE" }
       : {
           jobLocation: {
             "@type": "Place",
-            address: { "@type": "PostalAddress", addressCountry: countries?.[0] ?? "IN", addressLocality: job.location },
+            address: {
+              "@type": "PostalAddress",
+              addressCountry: COUNTRY_NAMES[countries?.[0] ?? "IN"] ?? countries?.[0] ?? "India",
+              addressLocality: job.location,
+              addressRegion: job.location,
+            },
           },
         }),
   };

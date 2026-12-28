@@ -109,13 +109,13 @@ export const SITEMAP_FILE_LABELS: Record<SitemapFile, string> = {
  * to come back. lastmod is the one recrawl signal a sitemap carries. Move this
  * date only when a release really does change every page.
  */
-const SITEWIDE_LASTMOD = "2026-12-10";
+const SITEWIDE_LASTMOD = "2026-12-28";
 
 /**
  * Pages in search-targets.json got new titles, H1s or owner links on this date: about 4,400 of
  * 10,400, so the sitewide floor stays put and only they move.
  */
-const SEARCH_TARGETS_LASTMOD = "2026-12-18";
+const SEARCH_TARGETS_LASTMOD = "2026-12-28";
 
 /** The entry's own lastmod when it is newer than the last change that touched it, else that change. */
 function effectiveLastmod(own: SitemapEntry["lastModified"], url: string): NonNullable<SitemapEntry["lastModified"]> {

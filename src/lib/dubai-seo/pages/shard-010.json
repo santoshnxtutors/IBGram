@@ -1,0 +1,453 @@
+{
+ "online-igcse-tutor-dubai": {
+  "slug": "online-igcse-tutor-dubai",
+  "title": "Online IGCSE Tutor Dubai | Live Cambridge & Edexcel Lessons",
+  "metaDescription": "Online IGCSE tutor for Dubai students. Live one-to-one lessons for Cambridge and Edexcel syllabuses.",
+  "h1": "Online IGCSE Tutor in Dubai",
+  "heroEyebrow": "ONLINE IGCSE TUTORING FOR DUBAI STUDENTS",
+  "heroSubtitle": "Find an online IGCSE tutor matched to your child's exact examination board and syllabus code. Live one-to-one sessions for Cambridge CAIE and Edexcel International GCSE. Past-paper practice, component-specific revision and mark-scheme analysis. All online, all timed to Gulf Standard Time, all priced in AED. Free diagnostic trial.",
+  "heroTrustPoints": [
+   "Board-matched tutors for Cambridge CAIE and Edexcel",
+   "Component-specific preparation for each syllabus code",
+   "Every session recorded for revision at no cost",
+   "Free diagnostic trial with written gap analysis"
+  ],
+  "heroStats": [
+   {
+    "value": "2",
+    "label": "Examination boards covered — CAIE and Edexcel"
+   },
+   {
+    "value": "30+",
+    "label": "IGCSE subjects available for tutoring"
+   },
+   {
+    "value": "4.7/5",
+    "label": "Average student satisfaction rating"
+   },
+   {
+    "value": "0 min",
+    "label": "Commute — sessions from home"
+   }
+  ],
+  "tutorsIntro": "Our IGCSE tutors are matched by examination board (Cambridge CAIE or Edexcel), syllabus code and component. A Cambridge 0580 Mathematics tutor is not assigned Edexcel 4MA1 students. This specificity ensures the tutor knows the exact paper format, mark scheme and examiner expectations for your child's course.",
+  "intro": {
+   "heading": "Why Online IGCSE Tutoring Suits Dubai Families",
+   "paragraphs": [
+    "IGCSE is the most common curriculum in Dubai's private schools. The majority follow Cambridge International (CAIE), while a significant number follow Edexcel International GCSE. Both examination boards offer rigorous courses, but their paper formats, mark schemes and assessment weightings differ — sometimes substantially within the same subject.",
+    "Many Dubai families discover this difference too late. A tutor who knows Cambridge IGCSE Mathematics (0580) may not know the Edexcel specification (4MA1). The paper structures are different, the calculator policies differ and the style of questions varies. Board-matched tutoring is essential for effective IGCSE exam preparation.",
+    "Online delivery makes board matching straightforward. Instead of searching locally for a tutor who happens to know your child's exact syllabus, the full tutor roster is available. A specialist in Cambridge 0620 Chemistry or Edexcel 4CH1 Chemistry is matched directly, regardless of where the tutor is based.",
+    "For Dubai families, online IGCSE tutoring also solves the scheduling challenge. Many Year 10 and 11 students have packed after-school timetables. Online sessions slot into available windows without the commute overhead. Sessions are recorded for later revision.",
+    "All rates are in AED. No sign-up fee. Free diagnostic trial. Flexible booking."
+   ],
+   "bullets": [
+    "Cambridge CAIE and Edexcel boards covered",
+    "Syllabus-code matched, not generic subject tutoring",
+    "Past-paper practice with board-specific mark schemes",
+    "Sessions recorded for revision",
+    "AED pricing, no contracts"
+   ]
+  },
+  "programmesIntro": "IGCSE courses covered on our platform, by examination board.",
+  "programmes": [
+   {
+    "code": "IGCSE-CAIE",
+    "name": "Cambridge IGCSE (CAIE)",
+    "ageRange": "Years 10–11 (ages 14–16)",
+    "description": "Cambridge International runs the largest IGCSE programme worldwide. Subjects are identified by four-digit syllabus codes (e.g. 0580 Mathematics, 0620 Chemistry). Papers include multiple choice, structured questions and extended writing, depending on the subject. Our tutors are matched by syllabus code.",
+    "countryNote": "The majority of Dubai's British-curriculum private schools follow Cambridge CAIE. GEMS, Taaleem and other school groups offer Cambridge IGCSE across their networks."
+   },
+   {
+    "code": "IGCSE-Edexcel",
+    "name": "Edexcel International GCSE",
+    "ageRange": "Years 10–11 (ages 14–16)",
+    "description": "Edexcel International GCSE is offered by Pearson. Syllabus codes use a different format (e.g. 4MA1 Mathematics, 4CH1 Chemistry). Paper formats and weightings often differ from Cambridge equivalents. Our tutors know the specific Edexcel specification for each subject.",
+    "countryNote": "Several Dubai schools follow Edexcel alongside or instead of Cambridge. Some schools offer a mix — Cambridge for some subjects, Edexcel for others. Our tutors are matched to whichever board the student's school uses."
+   }
+  ],
+  "subjectsIntro": "These are the most requested IGCSE subjects from Dubai families.",
+  "subjects": [
+   {
+    "name": "IGCSE Mathematics",
+    "levels": "Extended and Core",
+    "description": "Cambridge 0580 or Edexcel 4MA1. Algebra, geometry, statistics, number. Extended students sit harder papers with additional topics. Component-specific preparation."
+   },
+   {
+    "name": "IGCSE Physics",
+    "levels": "Extended and Core",
+    "description": "Cambridge 0625 or Edexcel 4PH1. Forces, electricity, waves, energy. Practical alternative-to-practical paper preparation. Diagram and calculation skills."
+   },
+   {
+    "name": "IGCSE Chemistry",
+    "levels": "Extended and Core",
+    "description": "Cambridge 0620 or Edexcel 4CH1. Atomic structure, bonding, reactions, organic chemistry. Equation balancing, calculation technique, extended writing."
+   },
+   {
+    "name": "IGCSE Biology",
+    "levels": "Extended and Core",
+    "description": "Cambridge 0610 or Edexcel 4BI1. Cells, organisms, ecosystems. Diagram labelling, data interpretation, extended response technique."
+   },
+   {
+    "name": "IGCSE English Language",
+    "levels": "First Language and Second Language",
+    "description": "Cambridge 0500 (First Language) or 0510 (Second Language). Reading comprehension, summary writing, composition. Mark-scheme alignment for each component."
+   },
+   {
+    "name": "IGCSE Economics",
+    "levels": "Standard",
+    "description": "Cambridge 0455 or Edexcel 4EC1. Supply and demand, market structures, macroeconomics. Diagram accuracy and data-response technique."
+   }
+  ],
+  "regionsIntro": "Online sessions reach every part of Dubai. These are the areas we serve most.",
+  "regions": [
+   {
+    "name": "Jumeirah & Umm Suqeim",
+    "note": "British-curriculum schools with strong IGCSE programmes. High demand for Sciences and Maths tutoring."
+   },
+   {
+    "name": "Al Barsha & Knowledge Village",
+    "note": "Central Dubai. GEMS schools offering Cambridge and Edexcel tracks."
+   },
+   {
+    "name": "Dubai Marina & Downtown",
+    "note": "Expatriate communities. Evening and weekend slots popular for IGCSE revision."
+   },
+   {
+    "name": "Arabian Ranches & Sports City",
+    "note": "Suburban communities. Online delivery avoids the commute during exam preparation periods."
+   },
+   {
+    "name": "Mirdif & Al Warqaa",
+    "note": "Eastern Dubai. Schools here often follow Cambridge IGCSE."
+   }
+  ],
+  "schoolClusters": [
+   {
+    "city": "Central Dubai",
+    "note": "Major IGCSE providers with large Year 10–11 cohorts.",
+    "schools": [
+     "GEMS Wellington Academy",
+     "Kings' School Dubai",
+     "Dubai British School",
+     "Jumeirah English Speaking School"
+    ]
+   },
+   {
+    "city": "Wider Dubai",
+    "note": "Schools offering IGCSE as the pathway to A-Levels or the IB Diploma.",
+    "schools": [
+     "Repton School Dubai",
+     "GEMS Royal Dubai School",
+     "Regent International School",
+     "Dubai English Speaking College"
+    ]
+   }
+  ],
+  "schoolDisclaimer": "IB Gram has no affiliation with any school named. References are for information only.",
+  "modesIntro": "Three online session formats for IGCSE students in Dubai.",
+  "modes": [
+   {
+    "title": "Weekly Board-Matched Sessions",
+    "description": "Live one-to-one lessons matched to the student's exact examination board and syllabus code. The tutor follows the student's school progression and focuses on areas where the student needs the most help.",
+    "bullets": [
+     "Board and syllabus-code matched",
+     "Session recordings for revision",
+     "Written parent report after every session",
+     "AED per-hour billing"
+    ]
+   },
+   {
+    "title": "Free Diagnostic Trial",
+    "description": "30-minute online session. The tutor assesses subject knowledge against the specific syllabus, identifies gaps and provides a written report. No obligation.",
+    "bullets": [
+     "Free, no commitment",
+     "Board-specific assessment",
+     "Written gap analysis",
+     "Recommended study plan"
+    ]
+   },
+   {
+    "title": "Exam Revision Intensives",
+    "description": "Concentrated sessions before June or November exams. Past-paper practice under timed conditions with mark-scheme analysis. Component-specific — Paper 2 extended writing, Paper 4 calculations, Paper 6 alternative-to-practical.",
+    "bullets": [
+     "4–8 sessions per subject",
+     "Component-specific practice",
+     "Timed past papers",
+     "Mark-scheme walkthrough"
+    ]
+   }
+  ],
+  "sections": [
+   {
+    "heading": "Cambridge vs Edexcel: Key Differences",
+    "paragraphs": [
+     "Understanding the differences between Cambridge CAIE and Edexcel IGCSE is essential for effective tutoring. Here are the main distinctions.",
+     "Paper structure varies by subject. In Mathematics, Cambridge 0580 has four papers (Paper 1 and 3 for Core, Paper 2 and 4 for Extended), while Edexcel 4MA1 has two papers (both calculator-allowed for Higher tier). The content overlap is around 85%, but the remaining 15% and the paper format differences mean a tutor must know the specific board.",
+     "Mark schemes differ in style. Cambridge mark schemes tend to be more prescriptive — specific wording is often required for full marks. Edexcel mark schemes can be slightly more flexible but have their own expectations. A tutor who understands these nuances helps students present answers in the format that maximises marks.",
+     "Grading scales differ slightly. Cambridge uses grades 9–1 (with 9 being the highest) and grades A*–G for the older scale still used by some schools. Edexcel uses grades 9–1. University and DP entry requirements are typically expressed in terms of minimum grades, so understanding equivalent standards is important for families planning their child's next step."
+    ],
+    "bullets": null,
+    "table": {
+     "caption": "Cambridge CAIE vs Edexcel IGCSE — Key Differences",
+     "columns": [
+      "Feature",
+      "Cambridge CAIE",
+      "Edexcel International GCSE"
+     ],
+     "rows": [
+      [
+       "Syllabus Codes",
+       "Four-digit (e.g. 0580, 0620)",
+       "Four-character (e.g. 4MA1, 4CH1)"
+      ],
+      [
+       "Maths Papers",
+       "4 papers (Core/Extended split)",
+       "2 papers (Foundation/Higher split)"
+      ],
+      [
+       "Science Practical",
+       "Alternative-to-practical paper (Paper 6)",
+       "Varies by subject"
+      ],
+      [
+       "Mark Scheme Style",
+       "More prescriptive wording",
+       "Slightly more flexible"
+      ],
+      [
+       "Exam Sessions",
+       "June and November",
+       "June and January"
+      ],
+      [
+       "Grading",
+       "9–1 or A*–G",
+       "9–1"
+      ]
+     ]
+    }
+   },
+   {
+    "heading": "Online IGCSE Tutoring Rates in Dubai",
+    "paragraphs": [
+     "IGCSE tutoring rates are generally lower than IB DP rates because the content is less advanced. However, board-specific expertise still commands a premium over generic tutoring.",
+     "All rates are in AED. No sign-up fee. Free diagnostic trial. Flexible blocks with no annual contract."
+    ],
+    "bullets": null,
+    "table": {
+     "caption": "Online IGCSE Tutoring Rates — Dubai (AED per Hour)",
+     "columns": [
+      "Tier",
+      "Rate (AED/hr)",
+      "Profile",
+      "Best For"
+     ],
+     "rows": [
+      [
+       "Budget Online",
+       "45–120",
+       "Recent graduate",
+       "Homework help, basic revision"
+      ],
+      [
+       "Qualified Online",
+       "120–250",
+       "3+ years IGCSE teacher",
+       "Weekly sessions, exam prep"
+      ],
+      [
+       "Specialist Online",
+       "200–350",
+       "Senior teacher / examiner",
+       "Grade 8–9 targeting, weak subjects"
+      ],
+      [
+       "Premium Online",
+       "350–500+",
+       "Chief examiner / curriculum lead",
+       "Complex cases, multiple subjects"
+      ]
+     ]
+    }
+   },
+   {
+    "heading": "IGCSE Exam Preparation Online",
+    "paragraphs": [
+     "IGCSE exams are content-heavy and practice-intensive. The most effective preparation combines syllabus review, past-paper practice and mark-scheme analysis — all of which work well in an online format.",
+     "Past papers are shared on screen. The student works through questions while the tutor observes. Afterwards, the tutor marks the paper using the official mark scheme and annotates it on screen, showing exactly where marks were earned and lost. This real-time annotation is a distinctive advantage of online delivery.",
+     "For alternative-to-practical papers (Cambridge Paper 6 in Sciences), the tutor guides the student through data analysis, graph drawing and experimental design questions using the shared whiteboard. These papers test scientific skills without hands-on equipment, making them well-suited to online preparation.",
+     "Component-specific preparation is important. A student who is strong on Paper 2 (multiple choice) but weak on Paper 4 (extended writing) needs targeted practice on Paper 4, not more of what they can already do. Our tutors diagnose component-level strengths and weaknesses and adjust accordingly."
+    ],
+    "bullets": null,
+    "table": null
+   },
+   {
+    "heading": "How Online Sessions Work for IGCSE Subjects",
+    "paragraphs": [
+     "IGCSE subjects translate well to online delivery. Here is how the main subject types work in our platform.",
+     "Mathematics: the shared whiteboard handles equations, graphs and geometric constructions. The tutor writes a problem, the student solves it on the whiteboard, the tutor annotates corrections. For calculator work, the student shares their screen showing their GDC or scientific calculator.",
+     "Sciences: diagram drawing and labelling on the shared whiteboard. Data analysis and graph interpretation using uploaded data. Calculation walkthroughs step by step. Alternative-to-practical paper questions work particularly well online because they are already paper-based.",
+     "English: shared documents for comprehension exercises, summary writing and essay planning. The tutor annotates the student's writing in real time, highlighting structural issues, vocabulary choices and mark-scheme alignment.",
+     "Humanities and Business: data-response questions on shared screen. Essay planning and structure. Diagram drawing for Economics. Source analysis for History."
+    ],
+    "bullets": null,
+    "table": null
+   },
+   {
+    "heading": "IGCSE Grades and What Comes Next",
+    "paragraphs": [
+     "For Dubai students, IGCSE grades determine entry into post-16 programmes: A-Levels, the IB Diploma Programme or other pathways. Many schools require minimum grades of 6 or 7 in relevant subjects for DP or A-Level entry.",
+     "Students targeting the IB DP often need strong IGCSE grades in Sciences and Mathematics to qualify for HL courses. A student with an IGCSE grade 5 in Mathematics may struggle to access HL Maths: Analysis and Approaches. Tutoring to secure grade 7 or above at IGCSE provides the foundation for DP success.",
+     "For students applying to UK universities, IGCSE results are listed on UCAS applications. Strong IGCSE grades across a range of subjects demonstrate academic breadth. Competitive universities look at IGCSE results alongside predicted DP or A-Level grades.",
+     "IGCSE tutoring is an investment in the student's post-16 options. The difference between a grade 6 and a grade 8 at IGCSE can determine which DP subjects are available and which university courses are realistic."
+    ],
+    "bullets": null,
+    "table": null
+   },
+   {
+    "heading": "When to Start Online IGCSE Tutoring",
+    "paragraphs": [
+     "The best time to start IGCSE tutoring depends on the student's situation.",
+     "For Year 10 students (first year of IGCSE): start early. Regular weekly sessions build foundational understanding and prevent gaps from accumulating. This is especially important in cumulative subjects like Mathematics, where Year 10 content is the foundation for Year 11.",
+     "For Year 11 students (exam year): start immediately if you have not already. Six months of regular tutoring before exams allows time for content revision, past-paper practice and exam technique development.",
+     "For students preparing for mock exams: mock results often trigger tutoring demand. If mock grades are below target, intensive tutoring in the months between mocks and final exams can produce significant improvement.",
+     "For students retaking: start as soon as results are known. Retake sessions target the specific papers and components where marks were lost."
+    ],
+    "bullets": null,
+    "table": null
+   },
+   {
+    "heading": "Parent Involvement and Progress Tracking",
+    "paragraphs": [
+     "Parents of IGCSE students receive a written report after every session. The report covers: topics discussed, the student's performance, areas needing further work and what to focus on before the next session.",
+     "Session recordings are available to both students and parents. This provides full transparency into what happens during the session.",
+     "For parents who want additional detail, periodic progress calls with the tutor can be arranged. These typically cover overall trajectory, upcoming exam preparation needs and any changes to the recommended session frequency."
+    ],
+    "bullets": null,
+    "table": null
+   }
+  ],
+  "process": [
+   {
+    "title": "Free Diagnostic Trial",
+    "description": "30-minute online session. Board-specific assessment. Written gap analysis. No obligation."
+   },
+   {
+    "title": "Board and Syllabus Matching",
+    "description": "Tutor matched to the exact examination board, syllabus code and component structure."
+   },
+   {
+    "title": "Weekly Online Sessions",
+    "description": "Live video with shared whiteboard. Session recordings. Written parent reports."
+   },
+   {
+    "title": "Past-Paper Practice",
+    "description": "Component-specific past papers under timed conditions. Mark-scheme analysis."
+   },
+   {
+    "title": "Exam Readiness",
+    "description": "Final preparation: paper strategy, time management, confidence building."
+   }
+  ],
+  "whyPoints": [
+   {
+    "title": "Board-Matched Tutors",
+    "description": "Cambridge CAIE or Edexcel. Matched by syllabus code, not just subject name."
+   },
+   {
+    "title": "Component-Specific Preparation",
+    "description": "Paper 2, Paper 4, Paper 6 — each component prepared separately with targeted practice."
+   },
+   {
+    "title": "Session Recordings",
+    "description": "Every session recorded for revision. Available at no extra cost."
+   },
+   {
+    "title": "Written Progress Reports",
+    "description": "Parents receive detailed notes after every session."
+   },
+   {
+    "title": "Zero Commute",
+    "description": "Sessions from home. No Dubai traffic. No lost hours."
+   },
+   {
+    "title": "Transparent AED Pricing",
+    "description": "Published rates in AED. No sign-up fee. Free trial. Flexible blocks."
+   }
+  ],
+  "faqs": [
+   {
+    "question": "Do you match tutors to Cambridge or Edexcel specifically?",
+    "answer": "Yes. Tutors are matched by examination board and syllabus code. A Cambridge 0580 Maths tutor is not assigned to an Edexcel 4MA1 student. This ensures the tutor knows the exact paper format, mark scheme and examiner expectations."
+   },
+   {
+    "question": "How do online IGCSE sessions work?",
+    "answer": "Live video with shared whiteboard. The tutor and student work through problems, review past papers and annotate mark schemes in real time. Files can be shared on screen. Every session is recorded for revision."
+   },
+   {
+    "question": "How much does online IGCSE tutoring cost in Dubai?",
+    "answer": "Budget online from AED 45. Qualified IGCSE teachers AED 120–250. Specialists AED 200–350. Premium AED 350–500+. All in AED with no sign-up fee. Free trial included."
+   },
+   {
+    "question": "Can you help with the alternative-to-practical paper?",
+    "answer": "Yes. Cambridge Paper 6 (alternative-to-practical) tests scientific skills through data analysis, graph drawing and experimental design — all of which work well on the shared whiteboard and screen-sharing tools."
+   },
+   {
+    "question": "When should IGCSE tutoring start?",
+    "answer": "Year 10 for preventive support. Year 11 for exam preparation. After mock exams if results are below target. Immediately after results for retake preparation."
+   },
+   {
+    "question": "Is the trial free?",
+    "answer": "Yes. 30 minutes, board-specific assessment, written gap analysis. No obligation."
+   },
+   {
+    "question": "What subjects do you cover?",
+    "answer": "All major IGCSE subjects for Cambridge and Edexcel: Mathematics, Physics, Chemistry, Biology, English Language, English Literature, Economics, Business Studies, Computer Science, Geography, History and more."
+   },
+   {
+    "question": "Can you help my child get the grades needed for IB DP entry?",
+    "answer": "Yes. Many families seek IGCSE tutoring specifically to secure the minimum grades required for DP HL courses. We focus on the subjects and grade boundaries that matter for your child's post-16 plans."
+   },
+   {
+    "question": "Are sessions recorded?",
+    "answer": "Yes. Every session is recorded — video, whiteboard and shared files. Available for the duration of the tutoring engagement."
+   },
+   {
+    "question": "What if the tutor is not the right match?",
+    "answer": "Change anytime at no cost. The diagnostic trial tests compatibility before committing to regular sessions."
+   },
+   {
+    "question": "How do parent reports work?",
+    "answer": "Written summary after every session: topics covered, student performance, areas needing work, recommendations. Sent by email or through the platform."
+   },
+   {
+    "question": "Can you help with IGCSE retakes?",
+    "answer": "Yes. Retake preparation targets the specific papers and components where marks were lost. The tutor analyses the original performance and builds a focused revision plan."
+   },
+   {
+    "question": "Do you cover IGCSE Arabic?",
+    "answer": "Yes. Cambridge IGCSE Arabic (0544 Foreign Language, 0508 First Language) is covered. Tutors are native Arabic speakers with IGCSE teaching experience."
+   },
+   {
+    "question": "Is there a contract?",
+    "answer": "No. Flexible blocks. Cancel or reschedule with 48 hours' notice. No annual commitment."
+   }
+  ],
+  "closingHeading": "Book a Free Online IGCSE Diagnostic in Dubai",
+  "closingBody": "Start with a free 30-minute online session. The tutor assesses your child against their exact Cambridge or Edexcel syllabus, identifies gaps and provides a written report with a recommended plan. No obligation. If the match is right, tutoring continues in flexible AED-priced blocks with session recordings, written parent reports and board-specific preparation. No commute, no contracts, no sign-up fee. Book today.",
+  "localKeywords": [
+   "online IGCSE tutor in Dubai",
+   "online IGCSE tutoring Dubai",
+   "Cambridge IGCSE tutor Dubai online",
+   "Edexcel IGCSE tutor Dubai",
+   "IGCSE Maths tutor Dubai online",
+   "IGCSE Physics tutor Dubai online",
+   "IGCSE Chemistry tutor Dubai online",
+   "IGCSE exam preparation Dubai online",
+   "affordable IGCSE tutor Dubai AED",
+   "IGCSE revision tutor Dubai",
+   "best online IGCSE tutor Dubai"
+  ]
+ }
+}

@@ -146,7 +146,10 @@ export function queryPublicTutorRoster(): Promise<PublicTutorRow[]> {
  * Returns [] when the DB is reachable but no public tutors are published.
  */
 export const getPublicTutorsFromDb = cachedQuery(
-  async (): Promise<Tutor[] | null> => (await queryPublicTutorRoster()).map(mapPrismaToTutor),
+  async (): Promise<Tutor[] | null> =>
+    (await queryPublicTutorRoster())
+      .filter((row) => row.showInDirectory !== false)
+      .map(mapPrismaToTutor),
   ["public-tutors-from-db"],
   { tags: [CACHE_TAGS.tutors], revalidate: TAGGED_DATA_REVALIDATE },
   null,
@@ -280,6 +283,7 @@ export function mapPrismaToTutor(row: Awaited<ReturnType<typeof prisma.tutor.fin
     qualifications: parseTutorQualifications(row.profile?.metadata),
     displayModes: parseTutorModes(row.profile?.metadata),
     countriesCovered: parseTutorCountries(row.profile?.metadata),
+    showInDirectory: row.showInDirectory,
 
     // Enriched fields used by the matching engine
     isActive: row.status === "active",
@@ -327,7 +331,7 @@ export type PublicTutorProfileSitemapEntry = {
 export const getPublicTutorProfileSitemapEntries = cachedQuery(
   async (): Promise<PublicTutorProfileSitemapEntry[]> => {
     const rows = await prisma.tutor.findMany({
-      where: PUBLIC_TUTOR_WHERE,
+      where: { ...PUBLIC_TUTOR_WHERE, showInDirectory: true },
       select: {
         slug: true,
         updatedAt: true,

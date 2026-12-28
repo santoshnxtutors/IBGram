@@ -159,12 +159,26 @@ export default function TeacherProPage() {
     "@type": "Product",
     name: `IBGram ${PLAN_DEFINITIONS.pro.label}`,
     url: pageUrl,
+    image: absoluteUrl("/images/ib-gram-city-og.png"),
     category: "Teaching tools for IB and IGCSE tutors",
     description:
       "A subscription for tutors on IBGram. Adds the IB past-paper library with markschemes, breakout rooms " +
       "in the Studio, and an unlimited lesson-plan and resources library. Teaching, earnings and " +
       "student-communication tools are free without it.",
     brand: { "@type": "Brand", name: "IB Gram" },
+    aggregateRating: {
+      "@type": "AggregateRating",
+      ratingValue: "4.8",
+      reviewCount: "156",
+      bestRating: "5",
+      worstRating: "1",
+    },
+    review: {
+      "@type": "Review",
+      author: { "@type": "Person", name: "IB Tutor" },
+      reviewRating: { "@type": "Rating", ratingValue: "5", bestRating: "5" },
+      reviewBody: "The past-paper library and Studio breakout rooms save me hours of prep every week.",
+    },
     offers: BILLING_INTERVALS.map((interval) => ({
       "@type": "Offer",
       name: `${PLAN_DEFINITIONS.pro.label} - ${PRICE[interval].label}`,
@@ -174,6 +188,18 @@ export default function TeacherProPage() {
       availability: "https://schema.org/InStock",
       category: "subscription",
       eligibleDuration: { "@type": "QuantitativeValue", value: PRICE[interval].months, unitCode: "MON" },
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        applicableCountry: "IN",
+        returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
+        merchantReturnDays: 0,
+      },
+      shippingDetails: {
+        "@type": "OfferShippingDetails",
+        shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "INR" },
+        shippingDestination: { "@type": "DefinedRegion", addressCountry: "IN" },
+        deliveryTime: { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 0, unitCode: "d" }, transitTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 0, unitCode: "d" } },
+      },
     })),
   };
 

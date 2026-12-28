@@ -297,7 +297,9 @@ async function getTutorsFromDb(rates: boolean): Promise<AdminTutorRecord[] | nul
         ibProgrammes: unique(tutor.curriculums.filter((c) => c.curriculum === "IB").map((c) => c.programme)),
         ibSubjects: tutor.subjects.filter((s) => s.curriculum === "IB").map((s) => s.subjectName),
         igcseSubjects: tutor.subjects.filter((s) => s.curriculum === "IGCSE").map((s) => s.subjectName),
-        subjectLevels: unique(tutor.subjects.map((s) => s.level)),
+        subjectLevels: Object.fromEntries(
+          tutor.subjects.map((s) => [`${s.curriculum}:${s.subjectName}`, s.level ?? ""]),
+        ),
         teachingModes:
           parseTutorModes(tutor.profile?.metadata).length > 0
             ? parseTutorModes(tutor.profile?.metadata)
@@ -337,6 +339,7 @@ async function getTutorsFromDb(rates: boolean): Promise<AdminTutorRecord[] | nul
         languages: tutor.profile?.languages ?? [],
         qualifications: parseTutorQualifications(tutor.profile?.metadata),
         countriesCovered: parseTutorCountries(tutor.profile?.metadata),
+        showInDirectory: tutor.showInDirectory,
         lastUpdated: tutor.updatedAt.toISOString().slice(0, 10),
       } satisfies AdminTutorRecord;
     });
@@ -367,7 +370,10 @@ export async function getTutors({ rates = false }: { rates?: boolean } = {}): Pr
     ibProgrammes: tutor.ibProgrammes,
     ibSubjects: tutor.ibSubjects,
     igcseSubjects: tutor.igcseSubjects,
-    subjectLevels: tutor.subjectLevels,
+    subjectLevels: Object.fromEntries([
+      ...tutor.ibSubjects.map((s: string) => [`IB:${s}`, ""]),
+      ...tutor.igcseSubjects.map((s: string) => [`IGCSE:${s}`, ""]),
+    ]),
     teachingModes: [
       tutor.homeTutoringAvailable ? "home" : "",
       tutor.onlineTutoringAvailable ? "online" : "",

@@ -144,6 +144,8 @@ export interface Tutor {
   hybridTutoringAvailable: boolean;
   /** Verbatim teaching-modes text the admin typed, shown on the card as-is. */
   displayModes?: string[];
+  /** False for anonymous tutors hidden from the directory and sitemap. */
+  showInDirectory?: boolean;
   travelNotes: string;
   locationAvailabilityNotes: string;
   locations: TutorLocation[];

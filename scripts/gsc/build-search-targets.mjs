@@ -24,7 +24,7 @@ const indianCity = new Set(rows.filter(([section]) => section === "indian-cities
 
 // A place-specific owner only takes votes from pages about the same place: /singapore/ showed up
 // for "ib myp maths home tutor", but a Singapore family has no use for a Gurgaon home tutor.
-const placeOf = (p) => (/gurgaon|gurugram/.test(p) ? "gurgaon" : /mumbai/.test(p) ? "mumbai" : p.startsWith("/india/") || indianCity.has(p) ? "india" : null);
+const placeOf = (p) => (/gurgaon|gurugram/.test(p) ? "gurgaon" : /mumbai/.test(p) ? "mumbai" : /\/uae\/|dubai|abu.dhabi|sharjah|ajman|fujairah/.test(p) ? "uae" : p.startsWith("/india/") || indianCity.has(p) ? "india" : null);
 const samePlace = (page, owner) => {
   const o = placeOf(owner);
   if (!o) return true;
@@ -33,13 +33,15 @@ const samePlace = (page, owner) => {
 };
 
 // Pages that already carry their own owner links, or where a search-owner chip makes no sense.
-const SKIP_PAGE = (p) => p === "/" || p.startsWith("/uae/") || p.startsWith("/tutor-profile/") || p.startsWith("/resources/");
+// ponytail: UAE removed from skip — getUaeOwnerLinks is deduped via seeAlsoLinks(), so both systems coexist
+const SKIP_PAGE = (p) => p === "/" || p.startsWith("/tutor-profile/") || p.startsWith("/resources/");
 
 // Location rules: every page about a place points at that place's main IB / IGCSE page, so the
 // family vote reaches pages Search Console has no rows for yet.
 const LOCATIONS = [
   { test: /gurgaon|gurugram/, ib: ["/gurgaon/ib-home-tutor-gurgaon/", "IB Tutor in Gurgaon"], igcse: ["/gurgaon/igcse-home-tutor/", "IGCSE Tutor in Gurgaon"] },
   { test: /^\/mumbai\/|-mumbai\b/, ib: ["/mumbai/ib-home-tutor-near-me/", "IB Tutor in Mumbai"], igcse: ["/mumbai/best-igcse-coaching/", "IGCSE Tutor in Mumbai"] },
+  { test: /dubai|\/uae\//, ib: ["/uae/dubai/best-ib-tutor/", "Best IB Tutor in Dubai"], igcse: ["/uae/dubai/best-igcse-online-tutor/", "Best IGCSE Tutor in Dubai"] },
 ];
 
 const candidates = new Map(); // page -> [{href, label, spec, impr}]

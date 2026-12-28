@@ -82,7 +82,7 @@ export interface AdminTutorRecord {
   ibProgrammes: string[];
   ibSubjects: string[];
   igcseSubjects: string[];
-  subjectLevels: string[];
+  subjectLevels: Record<string, string>;
   teachingModes: string[];
   primaryCity: string;
   availableCities: string[];
@@ -110,6 +110,7 @@ export interface AdminTutorRecord {
   qualifications?: { title: string; description: string }[];
   /** ISO alpha-2 codes, or ["all"] for every country. */
   countriesCovered?: string[];
+  showInDirectory?: boolean;
   lastUpdated: string;
 }
 

@@ -29,6 +29,7 @@
    and the error will not mention the directory you added.
    --------------------------------------------------------------------------- */
 @source not "../lib/uae-seo";
+@source not "../lib/dubai-seo";
 @source not "../lib/mumbai-seo";
 @source not "../lib/generated-pages/pages";
 @source not "../lib/india-cities/cities";

@@ -54,6 +54,8 @@ export async function generateMetadata({ params }: TutorProfileProps): Promise<M
   const description = resolveMetaDescription(getTutorDescription(tutor));
   const image = tutor.image ? absoluteUrl(tutor.image) : undefined;
 
+  const shouldIndex = tutor.showInDirectory !== false;
+
   return withGscKeywords<Metadata>({
     // The root layout's title template appends "| IB Gram".
     title: resolvePageTitle(`${tutor.name} | ${tutor.subject} Tutor`),
@@ -69,7 +71,7 @@ export async function generateMetadata({ params }: TutorProfileProps): Promise<M
       ]),
     ],
     alternates: { canonical: profileUrl },
-    robots: { index: true, follow: true },
+    robots: { index: shouldIndex, follow: true },
     openGraph: {
       type: "profile",
       url: profileUrl,

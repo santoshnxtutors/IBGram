@@ -845,6 +845,10 @@ model Tutor {
   approved        Boolean     @default(false)
   faqs            Json        @default("[]")
 
+  /// False for anonymous tutors whose profile is accessible via direct link
+  /// but should NOT appear in the /tutors/ directory or sitemap tutor list.
+  showInDirectory Boolean @default(true)
+
   /**
    * Teacher T2: whether this tutor wants to be shown new work.
    * Separate from `status`. A tutor who is full for the term is still live,

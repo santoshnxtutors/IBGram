@@ -13,11 +13,11 @@ const h = vi.hoisted(() => ({
 
 const findMany = vi.hoisted(
   () => (model: string) =>
-    vi.fn(async (args: { where?: { status?: string } }) =>
-      model === "payment"
-        ? (h.rows.payment as Array<{ status: string }>).filter((row) => row.status === args.where?.status)
-        : h.rows[model],
-    ),
+    vi.fn(async (args: { where?: { status?: string } }) => {
+      if (model === "payment") return (h.rows.payment as Array<{ status: string }>).filter((row) => row.status === args.where?.status);
+      if (model === "demoBooking" && args.where?.status) return (h.rows.demoBooking as Array<{ status?: string }>).filter((row) => row.status === args.where!.status);
+      return h.rows[model];
+    }),
 );
 
 vi.mock("@/lib/db", () => ({
@@ -75,7 +75,11 @@ beforeEach(() => {
       { id: "tut1", accountType: "tutor", subjects: ["Physics", "Chemistry"] },
     ],
     jobApplication: [{ id: "job1", jobTitleSnapshot: "IB Physics Tutor" }],
-    demoBooking: [{ id: "demo1", subject: "IB Biology", scheduledAt: new Date("2026-12-10T10:30:00Z") }],
+    demoBooking: [
+      { id: "demo1", subject: "IB Biology", scheduledAt: new Date("2026-12-10T10:30:00Z") },
+      { id: "demo2", subject: "IB Maths", scheduledAt: new Date("2026-12-11T14:00:00Z"), status: "confirmed" },
+      { id: "demo3", subject: "IB Physics", cancelReason: "Schedule conflict", status: "cancelled" },
+    ],
     payment: [
       { id: "pay1", status: "paid", orderId: "ord1", amount: "4000", currency: "INR", tutorName: "Asha" },
       { id: "pay2", status: "failed", orderId: "ord2", amount: "2500", currency: "INR", tutorName: null },
@@ -95,8 +99,9 @@ describe("sweepStaffAlerts", () => {
   it("tells each team only about its own work, and the owner about all of it", async () => {
     const pass = await sweepStaffAlerts(now);
 
-    expect(pass).toEqual({ raised: 7, skipped: 0, emailed: 0, errors: [] });
-    expect(raised()).toEqual({
+    expect(pass).toEqual({ raised: 11, skipped: 0, emailed: 0, errors: [] });
+    const all = raised();
+    expect(all).toMatchObject({
       "lead.created:lead1": {
         to: ["owner", "owner-of-lead", "sales"],
         title: "New enquiry: IB Maths · Gurgaon",
@@ -106,6 +111,8 @@ describe("sweepStaffAlerts", () => {
       "user.signup:tut1": { to: ["onboarding", "owner"], title: "New tutor signup", href: "/admin/tutor-signups?signup=tut1" },
       "application.received:job1": { to: ["onboarding", "owner"], title: "Job application: IB Physics Tutor", href: "/admin/job-applications" },
       "demo.booked:demo1": { to: ["owner", "sales"], title: "Demo booked: IB Biology", href: "/admin/demo-bookings" },
+      "demo.confirmed:demo2:accepted": { to: ["owner", "sales"], title: "Tutor accepted demo: IB Maths", href: "/admin/demo-bookings" },
+      "demo.cancelled:demo3:declined": { to: ["owner", "sales"], title: "Tutor declined demo: IB Physics", href: "/admin/demo-bookings" },
       "payment.succeeded:pay1": { to: ["finance", "owner"], title: "Payment received: ₹4,000.00", href: "/admin/payments/ord1" },
       "payment.failed:pay2": { to: ["finance", "owner"], title: "Payment failed: ₹2,500.00", href: "/admin/payments/ord2" },
     });
@@ -147,10 +154,10 @@ describe("sweepStaffAlerts", () => {
       (h.send.mock.calls as Array<[{ to: string; subject: string; text: string; eventType: string }]>).map(([mail]) => [mail.to, mail]),
     );
     expect(Object.keys(mails).sort()).toEqual(["finance@ibgram.com", "sales@ibgram.com"]);
-    // Two alerts in one pass are one email.
-    expect(mails["sales@ibgram.com"].subject).toBe("2 new alerts on IB Gram");
+    // Multiple alerts in one pass are one email.
+    expect(mails["sales@ibgram.com"].subject).toMatch(/new alerts on IB Gram$/);
     expect(mails["sales@ibgram.com"].text).toContain("New enquiry: IB Maths · Gurgaon");
-    expect(mails["sales@ibgram.com"].text).toContain("Demo booked: IB Biology");
+    expect(mails["sales@ibgram.com"].text).toContain("Demo booked:");
     expect(mails["sales@ibgram.com"].text).toContain("/admin/demand?focus=lead1");
     expect(mails["finance@ibgram.com"].subject).toMatch(/^Payment received: /);
     expect(mails["finance@ibgram.com"].eventType).toBe("staff.alert_email");
