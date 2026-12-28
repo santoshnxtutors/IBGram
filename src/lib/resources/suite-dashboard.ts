@@ -48,6 +48,8 @@ export type TopicView = {
   p3?: number;
   /** DP only: the bank by exam paper, so the paper filter can count each topic. */
   papers?: Partial<Record<PaperKey, { total: number; done: number }>>;
+  /** The topic has a Concept Room: bank skill -> the section that teaches it ({} when no section names one). */
+  room?: Record<string, string>;
 };
 
 export type SkillView = {
@@ -148,7 +150,7 @@ const MAY_EXAMS = Date.UTC(2027, 4, 10);
 
 export async function suiteDashboard(userId: string, open: OpenSuite): Promise<Dashboard> {
   const poolId = open.pool.id;
-  const [outline, marks, attempts, sittings, kept] = await Promise.all([
+  const [outline, marks, attempts, sittings, kept, rooms] = await Promise.all([
     outlineOf(poolId, open.years, open.extended),
     prisma.resMark.findMany({
       where: { userId, question: { productId: poolId } },
@@ -166,6 +168,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     }),
     // The list is an extra: a course still opens when it cannot be read.
     savedOf(userId, poolId).catch((): SavedRow[] => []),
+    roomIndex(poolId, open.extended),
   ]);
   const mark = new Map(marks.map((m) => [m.questionId, m]));
   const programme = open.pool.programme ?? null;
@@ -234,6 +237,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       year: ref.topic.year,
       extended: !!ref.topic.extended,
       keyIdeas: ref.topic.keyIdeas ?? null,
+      ...(rooms.has(ref.path) && { room: rooms.get(ref.path) }),
       bank: { total: bank.length, done: bank.filter((q) => mark.has(q.id)).length },
       ...(open.extended && { lowerBank: { total: lowerBank.length, done: lowerBank.filter((q) => mark.has(q.id)).length } }),
       ladder: { total: ladderQs.length, rungs, passed: rungs.filter((r) => r.passed).length },

@@ -28,6 +28,7 @@ const actions = vi.hoisted(() => ({
   startMockAction: vi.fn(),
   saveMockAction: vi.fn(),
   submitMockAction: vi.fn(),
+  roomAction: vi.fn(),
 }));
 vi.mock("@/app/(dashboard)/student/resources/suite-actions", () => actions);
 vi.mock("@/app/(dashboard)/student/resources/actions", () => ({ saveTicksAction: vi.fn(), reportMistakeAction: vi.fn() }));
@@ -230,5 +231,50 @@ describe("full screen", () => {
     expect(onScreen()).toBe(true);
     await esc();
     expect(onScreen()).toBe(false);
+  });
+});
+
+describe("Concept room", () => {
+  const view = {
+    title: "Quadratics",
+    minutes: 35,
+    big: "One curve, several forms.",
+    more: 0,
+    sections: [
+      { id: "idea", title: "The curve", kind: "idea", html: "<p>It is a parabola.</p>", drill: "quadratic-graphs" },
+      { id: "finish", title: "The garden", kind: "finish", html: "<p>Find the area.</p>", items: [{ a: "<p>Set up</p>", b: null, blank: false }, { a: "<p>A = 162</p>", b: "<p>Units</p>", blank: true }] },
+    ],
+  };
+  const taught = () => {
+    const dash = mypDashboard();
+    dash.topics[0] = { ...dash.topics[0], room: { "algebra/solve": "finish" } };
+    return dash;
+  };
+
+  it("has no tab until a topic has a room", () => {
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    expect(screen.queryByRole("button", { name: /Concept room/ })).toBeNull();
+  });
+
+  it("teaches, keeps a blank step closed until asked, and drills the same idea", async () => {
+    actions.roomAction.mockResolvedValue({ ok: true, room: view });
+    actions.masterySetAction.mockResolvedValue({ ok: false, error: "No set yet." });
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Concept room/);
+    expect(actions.roomAction).toHaveBeenCalledWith("m", "algebra/quadratics");
+    expect(screen.getByText("It is a parabola.")).toBeInTheDocument();
+    expect(screen.queryByText("A = 162")).toBeNull();
+    await click("Check this step");
+    expect(screen.getByText("A = 162")).toBeInTheDocument();
+    await click(/Practise this idea/);
+    expect(actions.masterySetAction).toHaveBeenCalledWith("m", { picks: [{ topic: "algebra/quadratics", section: "quadratic-graphs" }], size: 6 });
+  });
+
+  it("opens from the question bank", async () => {
+    actions.roomAction.mockResolvedValue({ ok: true, room: view });
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    await click(/Learn this topic first/);
+    expect(screen.getByText("It is a parabola.")).toBeInTheDocument();
   });
 });

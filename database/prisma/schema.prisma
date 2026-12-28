@@ -5298,8 +5298,28 @@ model ResProduct {
   saved     ResSaved[]
   licenses  ResLicense[]
   payLinks  ResPayLink[]
+  rooms     ResRoom[]
 
   @@index([status, position])
+}
+
+/// A Concept Room: one topic of a suite taught beside its bank (src/lib/resources/room.ts).
+model ResRoom {
+  id        String   @id @default(cuid())
+  /// The pool suite that holds the topic.
+  productId String
+  /// The topic path in the suite's tree, "algebra/quadratics".
+  topic     String
+  /// `Room` in room.ts. Paid: it leaves the server only for a holder of the course.
+  content   Json
+  /// "draft" | "published"
+  status    String   @default("draft")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product ResProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, topic])
 }
 
 /// One original question. `parts` carries answers, solutions and mark

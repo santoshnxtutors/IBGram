@@ -5,6 +5,8 @@ import type { Prisma } from "@prisma/client";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { ladderState, markQuestion, markSet } from "@/lib/resources/marking";
+import { roomOf } from "@/lib/resources/rooms";
+import { toViewRoom } from "@/lib/resources/room";
 import { buildPractice, practiceOf } from "@/lib/resources/practice-paper";
 import { dpCourseOf, paperRules } from "@/lib/resources/programme";
 import { bankMarksOf, outlineOf, questionsOf, toView, toViewResult, type ViewResult } from "@/lib/resources/questions";
@@ -651,6 +653,21 @@ export async function listQuestionsAction(slug: string, ids: string[]) {
     if (questions.length === 0) return { ok: false as const, error: "Those questions are not in your course any more." };
     if (g.reveal) await markServed(g.reveal, questions.filter((q) => q.mode !== "paper").map((q) => q.id));
     return { ok: true as const, questions: questions.map(toView), reveal: !!g.reveal };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** A topic's Concept Room, drawn for this learner: their tier's sections, and only the opening for a trial. */
+export async function roomAction(slug: string, topic: string) {
+  try {
+    // Paid text leaves the server here, so it counts against the same hourly ceiling as a set of questions.
+    const g = await gate(slug, true);
+    if (!g.ok) return g;
+    const path = cleanTopic(g.open, topic);
+    const room = path ? await roomOf(g.open.pool.id, path) : null;
+    if (!room) return { ok: false as const, error: "This topic has no concept room yet." };
+    return { ok: true as const, room: toViewRoom(room, { extended: g.open.extended, trial: !!g.trial }) };
   } catch (error) {
     return failed(error);
   }
