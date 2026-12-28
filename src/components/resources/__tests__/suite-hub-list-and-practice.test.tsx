@@ -29,6 +29,7 @@ const actions = vi.hoisted(() => ({
   saveMockAction: vi.fn(),
   submitMockAction: vi.fn(),
   roomAction: vi.fn(),
+  conceptMapAction: vi.fn(),
 }));
 vi.mock("@/app/(dashboard)/student/resources/suite-actions", () => actions);
 vi.mock("@/app/(dashboard)/student/resources/actions", () => ({ saveTicksAction: vi.fn(), reportMistakeAction: vi.fn() }));
@@ -235,6 +236,7 @@ describe("full screen", () => {
 });
 
 describe("Concept room", () => {
+  beforeEach(() => actions.conceptMapAction.mockResolvedValue({ ok: true, concepts: [] }));
   const view = {
     title: "Quadratics",
     minutes: 35,
@@ -247,7 +249,8 @@ describe("Concept room", () => {
   };
   const taught = () => {
     const dash = mypDashboard();
-    dash.topics[0] = { ...dash.topics[0], room: { "algebra/solve": "finish" } };
+    const area = { key: "quadratic-graphs", title: "Graphs", depth: "sub" as const, total: 10, angles: [], tried: 3, share: 0.6, mastered: false, ultras: [] };
+    dash.topics[0] = { ...dash.topics[0], room: { "algebra/solve": "finish" }, mastery: { total: 10, subtopics: [area] } };
     return dash;
   };
 
@@ -268,6 +271,51 @@ describe("Concept room", () => {
     expect(screen.getByText("A = 162")).toBeInTheDocument();
     await click(/Practise this idea/);
     expect(actions.masterySetAction).toHaveBeenCalledWith("m", { picks: [{ topic: "algebra/quadratics", section: "quadratic-graphs" }], size: 6 });
+  });
+
+  describe("concept path", () => {
+    const idea = (id: string, name: string, level: number, more = {}) => ({ id, name, level, say: `<p>${name} means this.</p>`, needs: [], next: [], up: [], down: [], open: null, ...more });
+    const concepts = [
+      idea("factor", "Factor", 0, { next: ["curve"] }),
+      idea("curve", "Parabola", 1, { needs: ["factor"], up: ["poly"], say: '<p>Built from a <button type="button" data-term="factor">factor</button>.</p>', open: { topic: "algebra/quadratics", section: "idea", drill: "quadratic-graphs" } }),
+      idea("poly", "Polynomial", 4, { down: ["curve"] }),
+    ];
+    const open = async () => {
+      actions.conceptMapAction.mockResolvedValue({ ok: true, concepts });
+      actions.roomAction.mockResolvedValue({ ok: true, room: { ...view, sections: [{ ...view.sections[0], html: '<p>It is a <button type="button" data-term="curve">parabola</button>.</p>' }, view.sections[1]] } });
+      render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+      await tab(/Concept room/);
+    };
+
+    it("explains a word where it is read, and every hard word inside the meaning", async () => {
+      await open();
+      await click("parabola");
+      expect(within(screen.getByRole("dialog", { name: "What Parabola means" })).getByRole("button", { name: "Factor" })).toBeInTheDocument();
+      await click("factor");
+      expect(screen.getByRole("dialog", { name: "What Factor means" })).toHaveTextContent("You met this before MYP 4");
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("walks back, up and home again, and practises the idea alone", async () => {
+      actions.masterySetAction.mockResolvedValue({ ok: false, error: "No set yet." });
+      await open();
+      await click("See the concept path");
+      const stage = screen.getByRole("group", { name: /Concept path around Parabola/ });
+      fireEvent.keyDown(stage, { key: "ArrowUp" });
+      expect(screen.getByRole("heading", { name: "Polynomial" })).toBeInTheDocument();
+      expect(screen.getByText(/not part of your course/)).toBeInTheDocument();
+      await click("Last idea");
+      expect(screen.getByRole("heading", { name: "Parabola" })).toBeInTheDocument();
+      await click("Practise this idea");
+      expect(actions.masterySetAction).toHaveBeenCalledWith("m", { picks: [{ topic: "algebra/quadratics", section: "quadratic-graphs" }], size: 6 });
+      // From the student's own marks: 3 of 10 tried on this idea.
+      expect(screen.getByText("10 questions on this idea")).toBeInTheDocument();
+      expect(screen.getByText(/3 tried, 60% of the marks/)).toBeInTheDocument();
+      expect(screen.getByText(/Your marks show nothing to go back to/)).toBeInTheDocument();
+      await click("Read the concept");
+      expect(screen.getByRole("heading", { name: "The curve" })).toBeInTheDocument();
+    });
   });
 
   it("opens from the question bank", async () => {

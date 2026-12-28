@@ -5,8 +5,9 @@ import type { Prisma } from "@prisma/client";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { ladderState, markQuestion, markSet } from "@/lib/resources/marking";
-import { roomOf } from "@/lib/resources/rooms";
-import { toViewRoom } from "@/lib/resources/room";
+import { toViewMap } from "@/lib/resources/concept-map";
+import { mapOf, roomIndex, roomOf } from "@/lib/resources/rooms";
+import { toViewRoom, TRIAL_SECTIONS } from "@/lib/resources/room";
 import { buildPractice, practiceOf } from "@/lib/resources/practice-paper";
 import { dpCourseOf, paperRules } from "@/lib/resources/programme";
 import { bankMarksOf, outlineOf, questionsOf, toView, toViewResult, type ViewResult } from "@/lib/resources/questions";
@@ -15,7 +16,7 @@ import { dropItem, keepItem, SAVED_FULL, savedItem } from "@/lib/resources/saved
 import { mockOf, mockQuestions, openSitting, saveSitting, sittingOf, sittingQuestions, startSitting, submitSitting } from "@/lib/resources/sitting";
 import { cleanAnswers, cleanTicks, keepBest, keepFirst } from "@/lib/resources/store";
 import { openSuite, type OpenSuite } from "@/lib/resources/suite";
-import { findTopic, inTier, inYears } from "@/lib/resources/suite-tree";
+import { findTopic, inTier, inYears, topicsOf } from "@/lib/resources/suite-tree";
 import { ANGLES, isDp, PAPERS, type Answers, type Question, type QuestionResult, type Ticks } from "@/lib/resources/types";
 import { questionLimit, TOO_FAST } from "@/lib/resources/abuse";
 import { onlyOpened, openMock, serveQuestions, solutionsAllowed, trialOf, trialSetLimit, usageOf, withheld, type TrialScope } from "@/lib/resources/trial-gate";
@@ -665,9 +666,23 @@ export async function roomAction(slug: string, topic: string) {
     const g = await gate(slug, true);
     if (!g.ok) return g;
     const path = cleanTopic(g.open, topic);
-    const room = path ? await roomOf(g.open.pool.id, path) : null;
+    const [room, map] = path ? await Promise.all([roomOf(g.open.pool.id, path), mapOf(g.open.pool.id)]) : [null, null];
     if (!room) return { ok: false as const, error: "This topic has no concept room yet." };
-    return { ok: true as const, room: toViewRoom(room, { extended: g.open.extended, trial: !!g.trial }) };
+    return { ok: true as const, room: toViewRoom(room, { extended: g.open.extended, trial: !!g.trial, map }) };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** The course's concept map for this learner: every idea by name, with the way to the notes and questions they hold. */
+export async function conceptMapAction(slug: string) {
+  try {
+    const g = await gate(slug, false, true);
+    if (!g.ok) return g;
+    const [map, rooms] = await Promise.all([mapOf(g.open.pool.id), roomIndex(g.open.pool.id)]);
+    if (!map) return { ok: true as const, concepts: [] };
+    const topics = new Map(topicsOf(g.open.suite).map((t) => [t.path, !!t.topic.extended]));
+    return { ok: true as const, concepts: toViewMap(map, { suite: g.open.pool.slug, extended: g.open.extended, trial: !!g.trial, topics, rooms, trialSections: TRIAL_SECTIONS }) };
   } catch (error) {
     return failed(error);
   }

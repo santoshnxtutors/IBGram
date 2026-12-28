@@ -7,6 +7,8 @@ import { dpCourseOf, labelsFor, paperOfMock, type CourseLabels, type DpCourse } 
 import { practiceOf, practiceTitle } from "./practice-paper";
 import { outlineOf } from "./questions";
 import type { SavedKind } from "./review-plan";
+import { sectionsBySkill } from "./room";
+import { roomIndex } from "./rooms";
 import { savedOf, type SavedRow } from "./saved";
 import type { OpenSuite } from "./suite";
 import { inTier, inYears, mockLower, mockOpen, sectionExtended, subtopicsInTier, topicsOf, type SuiteYear } from "./suite-tree";
@@ -168,7 +170,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     }),
     // The list is an extra: a course still opens when it cannot be read.
     savedOf(userId, poolId).catch((): SavedRow[] => []),
-    roomIndex(poolId, open.extended),
+    roomIndex(poolId),
   ]);
   const mark = new Map(marks.map((m) => [m.questionId, m]));
   const programme = open.pool.programme ?? null;
@@ -237,7 +239,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       year: ref.topic.year,
       extended: !!ref.topic.extended,
       keyIdeas: ref.topic.keyIdeas ?? null,
-      ...(rooms.has(ref.path) && { room: rooms.get(ref.path) }),
+      ...(rooms.has(ref.path) && { room: sectionsBySkill(rooms.get(ref.path)!, open.extended) }),
       bank: { total: bank.length, done: bank.filter((q) => mark.has(q.id)).length },
       ...(open.extended && { lowerBank: { total: lowerBank.length, done: lowerBank.filter((q) => mark.has(q.id)).length } }),
       ladder: { total: ladderQs.length, rungs, passed: rungs.filter((r) => r.passed).length },

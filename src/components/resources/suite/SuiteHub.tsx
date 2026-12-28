@@ -32,6 +32,7 @@ import {
 import {
   bankQuestionsAction,
   checkSuiteQuestionAction,
+  conceptMapAction,
   masterySetAction,
   revealSuitePartAction,
   rungQuestionsAction,
@@ -40,6 +41,7 @@ import {
 import { hasReveal } from "@/lib/resources/reveal";
 import { GRADE_EVIDENCE_MARKS, type RungState } from "@/lib/resources/marking";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
+import type { ViewConcept } from "@/lib/resources/concept-map";
 import type { Dashboard, TopicView } from "@/lib/resources/suite-dashboard";
 import type { BankLevel } from "@/lib/resources/levels";
 import {
@@ -762,10 +764,24 @@ function TopicList({
 function LearnTab({ slug, dash, initialTopic, section, labels, setTab }: { slug: string; dash: Dashboard; initialTopic: string | null; section: string | null; labels: CourseLabels; setTab: (t: Tab, topic?: string | null) => void }) {
   const rooms = dash.topics.filter((t) => t.room);
   const [topic, setTopic] = useState<string>(rooms.some((t) => t.path === initialTopic) ? (initialTopic as string) : rooms[0].path);
+  const [at, setAt] = useState(topic === initialTopic ? section : null);
   const current = rooms.find((t) => t.path === topic) ?? rooms[0];
+  // The map joins every topic of the course, so it is read once for all the rooms. Without it a room still opens.
+  const [concepts, setConcepts] = useState<ViewConcept[]>([]);
+  useEffect(() => {
+    let latest = true;
+    conceptMapAction(slug).then((res) => latest && res.ok && setConcepts(res.concepts), () => undefined);
+    return () => {
+      latest = false;
+    };
+  }, [slug]);
+  const open = (path: string, part: string | null) => {
+    setTopic(path);
+    setAt(part);
+  };
   return (
-    <TopicLayout topics={rooms} current={current.path} onPick={setTopic} meta={() => ""} badge={labels.tiers.badge}>
-      <ConceptRoom key={current.path} slug={slug} topic={current} section={current.path === initialTopic ? section : null} labels={labels} go={setTab} />
+    <TopicLayout topics={rooms} current={current.path} onPick={(path) => open(path, null)} meta={() => ""} badge={labels.tiers.badge}>
+      <ConceptRoom key={current.path} slug={slug} topic={current} section={at} labels={labels} go={setTab} concepts={concepts} topics={dash.topics} read={open} />
     </TopicLayout>
   );
 }

@@ -1,20 +1,24 @@
 "use client";
 
-import { ArrowRight, Check, ChevronDown, Eye, Loader2 } from "lucide-react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { ArrowRight, Check, ChevronDown, Eye, Loader2, Route, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { masterySetAction, roomAction } from "@/app/(dashboard)/student/resources/suite-actions";
+import type { ViewConcept } from "@/lib/resources/concept-map";
 import type { ViewQuestion } from "@/lib/resources/questions";
 import type { ViewRoom, ViewSection } from "@/lib/resources/room";
 import type { TopicView } from "@/lib/resources/suite-dashboard";
 import type { CourseLabels } from "@/lib/resources/programme";
 
 import { Rich } from "../Rich";
+import { ConceptPath, pickTerm, TermCard } from "./ConceptPath";
 import { button, ErrorNote, Eyebrow, Panel } from "./parts";
 import { RoomGraph } from "./RoomGraph";
 import { SetRunner } from "./SetRunner";
 
 const KIND: Record<ViewSection["kind"], string> = {
+  start: "Start here",
+  limits: "Works or breaks",
   idea: "The idea",
   formulas: "Formulas",
   example: "Worked example",
@@ -69,7 +73,62 @@ function Steps({ items, finish }: { items: NonNullable<ViewSection["items"]>; fi
   );
 }
 
-function Section({ s, n, badge, onDrill, busy }: { s: ViewSection; n: number; badge: string; onDrill: (s: ViewSection) => void; busy: boolean }) {
+/** The whole idea first: how it goes, step by step, and the one point to keep. */
+function Start({ s }: { s: ViewSection }) {
+  return (
+    <>
+      <h4 className="mt-5 font-bold text-[#0b1530]">How it goes</h4>
+      <Rich html={s.how ?? ""} className="mt-1 max-w-[72ch] text-[17px] leading-relaxed" />
+      <ol className="mt-4 flex flex-col gap-2 md:flex-row md:items-stretch">
+        {(s.items ?? []).map((f, i, all) => (
+          <li key={i} className="flex flex-1 items-center gap-2 max-md:flex-col max-md:items-stretch">
+            <Rich html={f.a} className="grid flex-1 content-center self-stretch rounded-xl border border-[#c9d8f0] bg-[#f3f7fe] px-3 py-2.5 text-center font-semibold" />
+            {i < all.length - 1 && <ArrowRight aria-hidden className="size-4 shrink-0 text-[#1c47a8] max-md:mx-auto max-md:rotate-90" />}
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5 rounded-xl bg-[#0f2350] px-5 py-4 text-white">
+        <p className="text-sm font-bold text-[#ffb469]">The exact point</p>
+        <Rich html={s.point ?? ""} className="mt-1 text-[17px]" />
+      </div>
+    </>
+  );
+}
+
+/** Where the maths holds, beside where it breaks and why. */
+function Limits({ items }: { items: NonNullable<ViewSection["items"]> }) {
+  return (
+    <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="rounded-xl bg-[#eef8f6] p-4">
+        <p className="flex items-center gap-2 font-bold text-[#0f7a6e]">
+          <Check aria-hidden className="size-4" /> Defined: this works
+        </p>
+        <ul className="mt-2 flex flex-col gap-3">
+          {items.filter((i) => i.b === null).map((i, k) => (
+            <li key={k}>
+              <Rich html={i.a} />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="rounded-xl bg-[#fdf1ef] p-4">
+        <p className="flex items-center gap-2 font-bold text-[#b42318]">
+          <X aria-hidden className="size-4 shrink-0" /> Undefined or not allowed: this breaks, and why
+        </p>
+        <ul className="mt-2 flex flex-col gap-3">
+          {items.filter((i) => i.b !== null).map((i, k) => (
+            <li key={k}>
+              <Rich html={i.a} className="font-semibold" />
+              <Rich html={i.b ?? ""} className="text-[#41506b]" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function Section({ s, n, badge, onDrill, busy, ideas, onIdea }: { s: ViewSection; n: number; badge: string; onDrill: (s: ViewSection) => void; busy: boolean; ideas: ViewConcept[]; onIdea: (id: string) => void }) {
   const items = s.items ?? [];
   return (
     <Panel as="article" className="scroll-mt-24 p-5 sm:p-7">
@@ -82,6 +141,8 @@ function Section({ s, n, badge, onDrill, busy }: { s: ViewSection; n: number; ba
       </div>
       {s.html && <Rich html={s.html} className="mt-3 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />}
       {s.play && <RoomGraph play={s.play} />}
+      {s.kind === "start" && <Start s={s} />}
+      {s.kind === "limits" && <Limits items={items} />}
       {s.kind === "formulas" && (
         <ul className="mt-4 grid gap-3 lg:grid-cols-2">
           {items.map((i, k) => (
@@ -116,6 +177,18 @@ function Section({ s, n, badge, onDrill, busy }: { s: ViewSection; n: number; ba
           {busy && <Loader2 aria-hidden className="size-4 animate-spin" />} Practise this idea <ArrowRight aria-hidden className="size-4" />
         </button>
       )}
+      {ideas.length > 0 && (
+        <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-[#e3eaf3] pt-4 text-sm text-[#41506b]">
+          <span className="flex items-center gap-1.5 font-bold">
+            <Route aria-hidden className="size-4" /> See where it connects:
+          </span>
+          {ideas.map((c) => (
+            <button key={c.id} type="button" onClick={() => onIdea(c.id)} className="font-semibold text-[#1c47a8] hover:underline">
+              {c.name}
+            </button>
+          ))}
+        </p>
+      )}
     </Panel>
   );
 }
@@ -127,6 +200,9 @@ export function ConceptRoom({
   section,
   labels,
   go,
+  concepts,
+  topics,
+  read,
 }: {
   slug: string;
   topic: TopicView;
@@ -134,10 +210,18 @@ export function ConceptRoom({
   section: string | null;
   labels: CourseLabels;
   go: (tab: "practice" | "bank", topic: string) => void;
+  /** The course's concept map; empty while it loads, or when there is none. */
+  concepts: ViewConcept[];
+  topics: TopicView[];
+  /** Opens another topic's room at a section. */
+  read: (topic: string, section: string) => void;
 }) {
   const [room, setRoom] = useState<{ of: string; view: ViewRoom } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [set, setSet] = useState<{ title: string; from: string; questions: ViewQuestion[]; notice: string | null; reveal: boolean } | null>(null);
+  // The concept path (at this idea) and the meaning of a word: both keep the student's place in the notes.
+  const [path, setPath] = useState<string | null>(null);
+  const [term, setTerm] = useState<string | null>(null);
+  const [set, setSet] = useState<{ title: string; from: string | null; questions: ViewQuestion[]; notice: string | null; reveal: boolean } | null>(null);
   const [back, setBack] = useState<string | null>(null);
   const [loading, start] = useTransition();
   const [busy, build] = useTransition();
@@ -167,30 +251,73 @@ export function ConceptRoom({
     document.getElementById(`room-${target}`)?.scrollIntoView?.({ block: "start" });
   }, [view, set, target]);
 
-  const drill = (s: ViewSection) =>
+  const all = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
+  const ideasIn = (id: string) => concepts.filter((c) => c.open?.topic === topic.path && c.open.section === id);
+  const jump = (id: string) => {
+    jumped.current = null;
+    setBack(id);
+  };
+  const openPath = (id: string) => {
+    setTerm(null);
+    setPath(id);
+    window.scrollTo({ top: 0 });
+  };
+
+  /** `from`: the section to come back to; null comes back to the concept path. */
+  const drill = (s: { title: string; drill?: string }, from: string | null, of = topic.path) =>
     build(async () => {
       setError(null);
-      const res = await masterySetAction(slug, { picks: [{ topic: topic.path, section: s.drill }], size: 6 });
+      const res = await masterySetAction(slug, { picks: [{ topic: of, section: s.drill }], size: 6 });
       if (!res.ok) return setError(res.error);
-      setSet({ title: s.title, from: s.id, questions: res.questions, notice: res.notice ?? null, reveal: !!res.reveal });
+      setTerm(null);
+      setSet({ title: s.title, from, questions: res.questions, notice: res.notice ?? null, reveal: !!res.reveal });
       window.scrollTo({ top: 0 });
     });
 
   if (set) {
     const leave = () => {
-      jumped.current = null;
-      setBack(set.from);
+      if (set.from) jump(set.from);
       setSet(null);
     };
     return <SetRunner slug={slug} kind="mastery" title={set.title} subtitle={`${set.questions.length} questions on the idea you just read`} questions={set.questions} onExit={leave} labels={labels} notice={set.notice} reveal={set.reveal} />;
   }
 
+  const doors = {
+    read: (of: string, id: string) => {
+      setTerm(null);
+      setPath(null);
+      if (of === topic.path) jump(id);
+      else read(of, id);
+    },
+    practise: (c: ViewConcept) => {
+      if (!c.open) return;
+      if (c.open.drill) drill({ title: c.name, drill: c.open.drill }, path ? null : c.open.section, c.open.topic);
+      else go("bank", c.open.topic);
+    },
+    busy,
+  };
+
+  if (path && all.size > 0)
+    return (
+      <>
+        {error && <ErrorNote error={error} slug={slug} />}
+        <ConceptPath concepts={concepts} topics={topics} focus={path} onFocus={setPath} onBack={() => setPath(null)} {...doors} />
+      </>
+    );
+
+  const word = term ? all.get(term) : undefined;
+  const first = view?.sections.map((s) => ideasIn(s.id)[0]).find(Boolean);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" onClick={(e) => pickTerm(e, setTerm)} onKeyDown={(e) => pickTerm(e, setTerm)}>
       <header>
         <Eyebrow>{view ? `Concept room · about ${view.minutes} minutes` : "Concept room"}</Eyebrow>
         <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{topic.title}</h2>
         {view && <p className="mt-1 max-w-[72ch] text-[17px] text-[#41506b]">{view.big}</p>}
+        {first && (
+          <button type="button" className={`${button.quiet} mt-3`} onClick={() => openPath(first.id)}>
+            <Route aria-hidden className="size-4" /> See the concept path
+          </button>
+        )}
       </header>
       {error && <ErrorNote error={error} slug={slug} />}
       {loading && !view && (
@@ -224,7 +351,7 @@ export function ConceptRoom({
             </nav>
           </details>
           {view.sections.map((s, i) => (
-            <Section key={s.id} s={s} n={i + 1} badge={labels.tiers.badge} onDrill={drill} busy={busy} />
+            <Section key={s.id} s={s} n={i + 1} badge={labels.tiers.badge} onDrill={(x) => drill(x, x.id)} busy={busy} ideas={ideasIn(s.id)} onIdea={openPath} />
           ))}
           {view.more > 0 ? (
             <ErrorNote error={`Your trial opens the start of every room. ${view.more} more parts of this one open with the full course.`} slug={slug} tone="note" />
@@ -248,6 +375,7 @@ export function ConceptRoom({
           )}
         </>
       )}
+      {word && <TermCard key={word.id} c={word} all={all} here={null} onPick={setTerm} onPath={() => openPath(word.id)} onClose={() => setTerm(null)} {...doors} />}
     </div>
   );
 }

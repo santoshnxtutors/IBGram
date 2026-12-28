@@ -2,19 +2,25 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 
-import { sectionsBySkill, type Room } from "./room";
+import type { ConceptMap, SectionIndex } from "./concept-map";
+import type { Room } from "./room";
+
+/** The course's concept map is kept beside its rooms, under this name instead of a topic path. */
+export const MAP_TOPIC = "concept-map";
+
+const contentOf = async (productId: string, topic: string) => (await prisma.resRoom.findFirst({ where: { productId, topic, status: "published" }, select: { content: true } }))?.content ?? null;
 
 /** One topic's published room, or null. */
-export async function roomOf(productId: string, topic: string): Promise<Room | null> {
-  const row = await prisma.resRoom.findFirst({ where: { productId, topic, status: "published" }, select: { content: true } });
-  return (row?.content as unknown as Room | undefined) ?? null;
-}
+export const roomOf = async (productId: string, topic: string) => (await contentOf(productId, topic)) as unknown as Room | null;
 
-/** Which topics have a room, and which section teaches each bank skill. Rooms are an extra: a course still opens when they cannot be read. */
-export async function roomIndex(productId: string, extended: boolean): Promise<Map<string, Record<string, string>>> {
+/** The course's concept map, or null. A room still opens when there is none. */
+export const mapOf = async (productId: string) => (await contentOf(productId, MAP_TOPIC)) as unknown as ConceptMap | null;
+
+/** Which topics have a room, and what each section teaches; never the text. Rooms are an extra: a course still opens when they cannot be read. */
+export async function roomIndex(productId: string): Promise<Map<string, SectionIndex[]>> {
   try {
-    const rows = await prisma.resRoom.findMany({ where: { productId, status: "published" }, select: { topic: true, content: true } });
-    return new Map(rows.map((r) => [r.topic, sectionsBySkill(r.content as unknown as Room, extended)]));
+    const rows = await prisma.resRoom.findMany({ where: { productId, status: "published", topic: { not: MAP_TOPIC } }, select: { topic: true, index: true } });
+    return new Map(rows.map((r) => [r.topic, r.index as unknown as SectionIndex[]]));
   } catch {
     return new Map();
   }

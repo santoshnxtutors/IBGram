@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type Room, roomErrors, sectionsBySkill, toViewRoom } from "../room";
+import { indexOf, type Room, roomErrors, sectionsBySkill, toViewRoom } from "../room";
 import { readout } from "../room-graph";
 
 const play = { fn: "a*(x-p)*(x-q)", params: [{ name: "a", min: -3, max: 3, step: 1, value: 1 }, { name: "p", min: -5, max: 5, step: 1, value: -1 }, { name: "q", min: -5, max: 5, step: 1, value: 3 }], xRange: [-8, 8] as [number, number], yRange: [-9, 9] as [number, number], readouts: [{ label: "Middle", value: "x = {(p+q)/2}" }], task: "Move p." };
@@ -42,8 +42,22 @@ describe("Concept Room", () => {
   });
 
   it("points each skill at the first section this learner can read", () => {
-    expect(sectionsBySkill(room(), true)).toEqual({ "graphs/reading": "idea", "proof/rules": "more" });
-    expect(sectionsBySkill(room(), false)).toEqual({ "graphs/reading": "idea" });
+    const index = indexOf(room());
+    expect(JSON.stringify(index)).not.toContain("Proof");
+    expect(sectionsBySkill(index, true)).toEqual({ "graphs/reading": "idea", "proof/rules": "more" });
+    expect(sectionsBySkill(index, false)).toEqual({ "graphs/reading": "idea" });
+  });
+
+  it("opens with the whole idea, and says where it breaks", () => {
+    const r = room();
+    r.sections.unshift({ id: "start", kind: "start", title: "First", what: "A path.", how: "Step on.", flow: ["Look", "Read"], point: "One slope." });
+    r.sections.push({ id: "limits", kind: "limits", title: "Limits", works: ["Any $x$."], breaks: [{ what: "A vertical line.", why: "You would divide by $0$." }] });
+    expect(roomErrors(r)).toEqual([]);
+    const view = toViewRoom(r, { extended: true, trial: false }).sections;
+    expect(view[0]).toMatchObject({ how: expect.stringContaining("Step on."), point: expect.stringContaining("One slope."), items: [{ b: null }, { b: null }] });
+    expect(view.at(-1)?.items?.map((i) => i.b === null)).toEqual([true, false]);
+    r.sections[0] = { ...r.sections[0], point: "" } as Room["sections"][number];
+    expect(roomErrors(r)).toEqual(["start: has an empty text"]);
   });
 
   it("reads values off the graph", () => {

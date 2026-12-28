@@ -1,8 +1,9 @@
 import { evaluate, parse } from "@/lib/studio/maths";
 
+import { type ConceptMap, type SectionIndex, termWriter } from "./concept-map";
 import { diagramErrors } from "./diagram";
 import { readout, withParams, type Play } from "./room-graph";
-import { plainText, renderInline, renderRich, texErrors } from "./rich";
+import { plainText, renderRich, texErrors } from "./rich";
 
 /**
  * The Concept Room: one topic taught, step by step, beside its question bank.
@@ -18,7 +19,11 @@ export type Step = { do: string; why?: string; blank?: boolean };
 type Base = { id: string; title: string; extended?: boolean; skills?: string[]; drill?: string };
 export type RoomSection = Base &
   (
+    /** The whole idea before any detail: what it is, how it goes (`flow`, a few short steps) and the one point to keep. */
+    | { kind: "start"; what: string; how: string; flow: string[]; point: string }
     | { kind: "idea" | "deeper"; text: string; play?: Play }
+    /** Where the maths holds, and where it breaks and why. */
+    | { kind: "limits"; works: string[]; breaks: { what: string; why: string }[] }
     | { kind: "formulas"; items: { name: string; tex: string; when: string; booklet?: boolean }[] }
     /** `finish`: the steps marked `blank` are the student's to do before they are shown. */
     | { kind: "example" | "finish"; stem: string; steps: Step[] }
@@ -29,7 +34,7 @@ export type RoomSection = Base &
 
 export type Room = { title: string; minutes: number; big: string; sections: RoomSection[] };
 
-export const ROOM_KINDS = ["idea", "deeper", "formulas", "example", "finish", "exam", "mistakes", "recall"] as const;
+export const ROOM_KINDS = ["start", "limits", "idea", "deeper", "formulas", "example", "finish", "exam", "mistakes", "recall"] as const;
 /** A trial reads the opening of every room; the rest opens with the course. */
 export const TRIAL_SECTIONS = 2;
 
@@ -53,8 +58,12 @@ function playErrors(play: Play): string[] {
 }
 
 /** Every rich text of a section, for checking. */
-function textsOf(s: RoomSection): string[] {
+export function textsOf(s: RoomSection): string[] {
   switch (s.kind) {
+    case "start":
+      return [s.what, s.how, ...s.flow, s.point];
+    case "limits":
+      return [...s.works, ...s.breaks.flatMap((b) => [b.what, b.why])];
     case "idea":
     case "deeper":
       return [s.text];
@@ -99,48 +108,66 @@ export type ViewSection = Pick<Base, "id" | "title" | "extended" | "drill" | "sk
   kind: RoomSection["kind"];
   html?: string;
   play?: Play;
+  /** "start" only: how it goes, and the point to keep. */
+  how?: string;
+  point?: string;
   /** One shape for every list: what is shown (`a`), what follows or is hidden (`b`). */
   items?: { a: string; b: string | null; tag?: string; blank?: boolean }[];
 };
 export type ViewRoom = { title: string; minutes: number; big: string; sections: ViewSection[]; more: number };
 
-function viewSection(s: RoomSection): ViewSection {
+type Write = (text: string, seen: Set<string>) => string;
+
+function viewSection(s: RoomSection, write: Write): ViewSection {
   const base: ViewSection = { id: s.id, title: s.title, kind: s.kind, extended: !!s.extended, drill: s.drill, skills: s.skills };
+  // Each part explains a word once, at its first use there.
+  const seen = new Set<string>();
+  const w = (text: string) => write(text, seen);
   switch (s.kind) {
+    case "start":
+      return { ...base, html: w(s.what), how: w(s.how), items: s.flow.map((f) => ({ a: w(f), b: null })), point: w(s.point) };
+    case "limits":
+      return { ...base, items: [...s.works.map((x) => ({ a: w(x), b: null })), ...s.breaks.map((x) => ({ a: w(x.what), b: w(x.why) }))] };
     case "idea":
     case "deeper":
-      return { ...base, html: renderRich(s.text), play: s.play };
+      return { ...base, html: w(s.text), play: s.play };
     case "formulas":
       return {
         ...base,
         items: s.items.map((i) => ({
-          a: `<p><strong>${renderInline(i.name)}</strong></p>${renderRich(`$$${i.tex}$$`)}`,
-          b: renderRich(i.when),
+          a: `${w(`**${i.name}**`)}${renderRich(`$$${i.tex}$$`)}`,
+          b: w(i.when),
           tag: i.booklet === undefined ? undefined : i.booklet ? "In the formula booklet" : "Learn it: not in the booklet",
         })),
       };
     case "example":
     case "finish":
-      return { ...base, html: renderRich(s.stem), items: s.steps.map((x) => ({ a: renderRich(x.do), b: x.why ? renderRich(x.why) : null, blank: s.kind === "finish" && !!x.blank })) };
+      return { ...base, html: w(s.stem), items: s.steps.map((x) => ({ a: w(x.do), b: x.why ? w(x.why) : null, blank: s.kind === "finish" && !!x.blank })) };
     case "exam":
-      return { ...base, items: s.items.map((i) => ({ a: renderRich(i.ask), b: renderRich(i.win) })) };
+      return { ...base, items: s.items.map((i) => ({ a: w(i.ask), b: w(i.win) })) };
     case "mistakes":
-      return { ...base, items: s.items.map((i) => ({ a: renderRich(i.wrong), b: renderRich(i.fix) })) };
+      return { ...base, items: s.items.map((i) => ({ a: w(i.wrong), b: w(i.fix) })) };
     case "recall":
-      return { ...base, items: s.items.map((i) => ({ a: renderRich(i.q), b: renderRich(i.a) })) };
+      return { ...base, items: s.items.map((i) => ({ a: w(i.q), b: w(i.a) })) };
   }
 }
 
 /** The room as this learner may read it: no Extended / HL sections for a lower tier, the opening only for a trial. */
-export function toViewRoom(room: Room, { extended, trial }: { extended: boolean; trial: boolean }): ViewRoom {
+export function toViewRoom(room: Room, { extended, trial, map = null }: { extended: boolean; trial: boolean; map?: ConceptMap | null }): ViewRoom {
   const open = room.sections.filter((s) => extended || !s.extended);
   const shown = trial ? open.slice(0, TRIAL_SECTIONS) : open;
-  return { title: room.title, minutes: room.minutes, big: plainText(room.big), sections: shown.map(viewSection), more: open.length - shown.length };
+  const write = termWriter(map);
+  return { title: room.title, minutes: room.minutes, big: plainText(room.big), sections: shown.map((s) => viewSection(s, write)), more: open.length - shown.length };
+}
+
+/** What the course page needs to know about a room, with none of its text. */
+export function indexOf(room: Room): SectionIndex[] {
+  return room.sections.map(({ id, extended, skills, drill }) => ({ id, ...(extended && { extended }), ...(skills?.length && { skills }), ...(drill && { drill }) }));
 }
 
 /** For each bank skill, the section that teaches it: a wrong answer links there. */
-export function sectionsBySkill(room: Room, extended: boolean): Record<string, string> {
+export function sectionsBySkill(sections: readonly SectionIndex[], extended: boolean): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const s of room.sections) if (extended || !s.extended) for (const k of s.skills ?? []) out[k] ??= s.id;
+  for (const s of sections) if (extended || !s.extended) for (const k of s.skills ?? []) out[k] ??= s.id;
   return out;
 }

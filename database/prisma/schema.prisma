@@ -5308,10 +5308,12 @@ model ResRoom {
   id        String   @id @default(cuid())
   /// The pool suite that holds the topic.
   productId String
-  /// The topic path in the suite's tree, "algebra/quadratics".
+  /// The topic path in the suite's tree, "algebra/quadratics"; "concept-map" holds the course's map (concept-map.ts).
   topic     String
   /// `Room` in room.ts. Paid: it leaves the server only for a holder of the course.
   content   Json
+  /// `SectionIndex[]`: what each section teaches, without its text, so a course page never loads whole rooms.
+  index     Json     @default("[]")
   /// "draft" | "published"
   status    String   @default("draft")
   createdAt DateTime @default(now())
