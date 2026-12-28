@@ -34,6 +34,7 @@ const actions = vi.hoisted(() => ({
   roomAction: vi.fn(),
   conceptMapAction: vi.fn(),
   saveWritingAction: vi.fn(),
+  typeQuestionsAction: vi.fn(),
 }));
 vi.mock("@/app/(dashboard)/student/resources/suite-actions", () => actions);
 vi.mock("@/app/(dashboard)/student/resources/actions", () => ({ saveTicksAction: vi.fn(), reportMistakeAction: vi.fn() }));
@@ -314,6 +315,56 @@ describe("Concept room", () => {
     expect(screen.queryByText("Divide, do not multiply.")).toBeNull();
     await click(/x = 8/);
     expect(screen.getByText("Divide, do not multiply.")).toBeInTheDocument();
+  });
+
+  it("teaches a question type line by line, then opens our own questions of it and comes back", async () => {
+    const type = {
+      clue: "<p>Greatest</p>", for: "Criterion D", marks: 3, spot: "<p>Two things pull.</p>", plan: ["<p>Name it</p>", "<p>Go halfway</p>"],
+      steps: [{ do: "<p>I = 24 - n</p>", why: "<p>Price</p>", marks: 1, see: "idea" }, { do: "<p>n = 6</p>", why: "<p>Halfway</p>", marks: 2, see: "gone" }],
+      trap: "<p>A price, not n.</p>", twists: [{ change: "<p>A full boat</p>", then: "<p>Take the end.</p>" }], yours: { q: "<p>48 m of rope</p>", a: "<p>144</p>" }, ours: 23,
+    };
+    actions.roomAction.mockResolvedValue({ ok: true, room: { ...view, sections: [view.sections[0], { id: "types", title: "Which type?", kind: "types", html: "<p>Name it.</p>" }, { id: "best", title: "Best value", kind: "type", html: "<p>A boat tour</p>", type }] } });
+    actions.typeQuestionsAction.mockResolvedValue({ ok: true, questions: [bankQuestion("b9", { parts: [part("Find the best price.")] })], notice: null, reveal: false });
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Concept room/);
+    const list = screen.getByRole("list", { name: "Question types" });
+    expect(within(list).getByRole("button", { name: "Best value" })).toBeInTheDocument();
+
+    expect(screen.queryByText("I = 24 - n")).toBeNull();
+    await click("Show me how, line by line");
+    expect(screen.getByText("1 of 3 marks so far")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "The idea behind this line: The curve" })).toBeInTheDocument();
+    expect(screen.queryByText("n = 6")).toBeNull();
+    await click("Next line");
+    expect(screen.getByText("That is all 3 marks.")).toBeInTheDocument();
+    // A line whose idea is not in this student's room has no door.
+    expect(screen.getAllByRole("button", { name: /The idea behind this line/ })).toHaveLength(1);
+    await click("See the whole answer");
+    expect(screen.getByText("[2]")).toBeInTheDocument();
+    expect(screen.queryByText("Halfway")).toBeNull();
+
+    await click(/Practise our questions of this type/);
+    expect(actions.typeQuestionsAction).toHaveBeenCalledWith("m", "algebra/quadratics", "best");
+    expect(screen.getByText("Find the best price.")).toBeInTheDocument();
+    await click("More of this type");
+    expect(actions.typeQuestionsAction).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Back to how to solve it" })[0]);
+    expect(screen.getByText("A boat tour")).toBeInTheDocument();
+  });
+
+  it("offers how to solve the type under a slip in the bank", async () => {
+    const dash = taught();
+    dash.topics[0] = { ...dash.topics[0], how: { "m-optimise": "finish" } };
+    actions.roomAction.mockResolvedValue({ ok: true, room: view });
+    actions.bankQuestionsAction.mockResolvedValue({ ok: true, questions: [bankQuestion("b1", { pattern: "m-optimise" })], marks: {}, notice: null, reveal: false });
+    actions.checkSuiteQuestionAction.mockResolvedValue({ ok: true, notice: null, result: { id: "b1", code: "x", got: 0, max: 2, parts: [{ label: "a", kind: "num", got: 0, max: 2, given: "5", correct: false, criterion: "A", note: null, solutionHtml: "s", expectedHtml: "2", scheme: [], claimable: [] }] } });
+    render(<SuiteHub slug="m" title="MYP" dash={dash} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    expect(screen.queryByRole("button", { name: "See how to solve this type" })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Answer to question 1/), { target: { value: "5" } });
+    await click(/^Check$/);
+    await click("See how to solve this type");
+    expect(screen.getByText("Find the area.")).toBeInTheDocument();
   });
 
   it("reads the same idea simply, in full or in depth: for the whole room, or one part alone", async () => {

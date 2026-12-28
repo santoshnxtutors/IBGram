@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { indexOf, type Room, roomErrors, type RoomSection, sectionsBySkill, toViewRoom } from "../room";
-import { readout } from "../room-graph";
+import { indexOf, placesOf, type Room, roomErrors, type RoomSection, sectionsByPattern, sectionsBySkill, toViewRoom } from "../room";
+import { gridGap, readout } from "../room-graph";
 
 const play = { fn: "a*(x-p)*(x-q)", params: [{ name: "a", min: -3, max: 3, step: 1, value: 1 }, { name: "p", min: -5, max: 5, step: 1, value: -1 }, { name: "q", min: -5, max: 5, step: 1, value: 3 }], xRange: [-8, 8] as [number, number], yRange: [-9, 9] as [number, number], readouts: [{ label: "Middle", value: "x = {(p+q)/2}" }], task: "Move p." };
 const room = (): Room => ({
@@ -31,6 +31,46 @@ describe("the same idea, simpler or in depth", () => {
     expect(roomErrors(room({ ...idea, deep: "Cost $5" })).join()).toContain("Unbalanced");
     expect(roomErrors(room({ ...idea, easy: "" })).join()).toContain("empty text");
     expect(roomErrors(room({ id: "r", title: "R", kind: "ready", text: "T", easy: "E" })).join()).toContain("only an idea");
+  });
+});
+
+describe("exam question types", () => {
+  const type = {
+    id: "best", title: "Best value", kind: "type" as const, pattern: ["m-optimise"], clue: "Greatest", for: "Criterion D", marks: 2, spot: "S", plan: ["One", "Two"], stem: "Find $x$.",
+    steps: [{ do: "$x = 1$", why: "W", marks: 1, see: "idea" }, { do: "$x = 2$", why: "W", marks: 1 }], trap: "T", twists: [{ change: "A", then: "B" }, { change: "C", then: "D" }], yours: { q: "Q $y$", a: "A" }, play,
+  };
+  const list = { id: "types", title: "Which type?", kind: "types" as const, text: "Name it." };
+  const with_ = (change: object = {}, more: object = {}): Room => ({ ...room(), sections: [...room().sections, list, { ...type, ...change } as RoomSection, ...("id" in more ? [more as RoomSection] : [])] });
+
+  it("passes a whole type and names what is missing", () => {
+    expect(roomErrors(with_())).toEqual([]);
+    const said = roomErrors(with_({ marks: 5, pattern: ["m-nothing"], plan: ["One"], steps: [{ do: "a", why: "b", marks: 2, see: "gone" }] })).join("\n");
+    for (const part of ["give 2 marks, the question 5", 'no question type "m-nothing"', 'no section "gone"', "needs a plan"]) expect(said).toContain(part);
+    expect(roomErrors({ ...room(), sections: [...room().sections, type] }).join()).toContain("question types need their list");
+  });
+
+  it("points each of our question types at the part that solves it, by tier", () => {
+    const index = indexOf(with_({}, { ...type, id: "prove", pattern: ["m-proof", "m-optimise"], extended: true }));
+    expect(index.find((s) => s.id === "best")).toEqual({ id: "best", pattern: ["m-optimise"] });
+    expect(sectionsByPattern(index, true)).toEqual({ "m-optimise": "best", "m-proof": "prove" });
+    expect(sectionsByPattern(index, false)).toEqual({ "m-optimise": "best" });
+  });
+
+  it("sends its texts as HTML with the graph, and takes writing at the model and the last question", () => {
+    const s = toViewRoom(with_(), { extended: true, trial: false }).sections.at(-1)!;
+    expect(s.type).toMatchObject({ marks: 2, for: "Criterion D", steps: [{ marks: 1, see: "idea" }, { marks: 1 }] });
+    expect(s.type!.steps[0].do).toContain("katex");
+    expect(s.play).toEqual(play);
+    expect(JSON.stringify(s)).not.toContain("m-optimise");
+    expect(placesOf(type)).toEqual({ note: null, model: "Find $x$.", yours: "Q $y$" });
+  });
+
+  it("keeps a graph's grid readable, however large the values", () => {
+    expect([7, 12, 20, 40].map(gridGap)).toEqual([1, 2, 5, 5]);
+    for (const span of [41, 130, 140, 2000, 98765]) {
+      expect(span / gridGap(span)).toBeLessThanOrEqual(8);
+      expect(span / gridGap(span)).toBeGreaterThan(3);
+    }
   });
 });
 

@@ -19,11 +19,20 @@ export type Play = {
   params: { name: string; min: number; max: number; step: number; value: number; label?: string }[];
   xRange: [number, number];
   yRange: [number, number];
+  /** What each axis measures, across then up, when it is more than x and y. */
+  axes?: [string, string];
   /** "Turning point" · "({h}, {k})": each {…} is an expression in the params. */
   readouts: { label: string; value: string }[];
   /** What to try, in one line. */
   task: string;
 };
+/** The space between two grid lines: a round number that keeps every label readable, however large the values. */
+export function gridGap(span: number): number {
+  if (span <= 40) return span > 16 ? 5 : span > 8 ? 2 : 1;
+  const unit = 10 ** Math.floor(Math.log10(span / 8));
+  return [1, 2, 5, 10].map((k) => k * unit).find((g) => span / g <= 8)!;
+}
+
 /** `fn` with each param's value put in its place, for the one-variable parser. */
 export function withParams(expr: string, values: Record<string, number>): string {
   return expr.replace(/[a-zA-Z]+/g, (word) => (Object.hasOwn(values, word) ? `(${values[word]})` : word));

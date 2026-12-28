@@ -19,7 +19,7 @@ export type Concept = { id: string; name: string; say: string; level: number; ne
 export type ConceptMap = { concepts: Concept[] };
 
 /** One room section as the index keeps it: enough to link to, none of its text. */
-export type SectionIndex = { id: string; extended?: boolean; skills?: string[]; drill?: string };
+export type SectionIndex = { id: string; extended?: boolean; skills?: string[]; drill?: string; pattern?: string[] };
 
 const byId = (map: ConceptMap) => new Map(map.concepts.map((c) => [c.id, c]));
 

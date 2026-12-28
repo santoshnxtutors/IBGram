@@ -10,6 +10,7 @@ import {
   Clock3,
   GraduationCap,
   Lightbulb,
+  Route,
   Home,
   Layers3,
   LineChart,
@@ -1287,6 +1288,11 @@ function BankTab({
               {current?.room && readIdea && results[q.id] && stateOf(q) !== "full" && (
                 <button type="button" onClick={() => readIdea(current.path, current.room?.[q.skillPath ?? ""] ?? null)} className={`${button.quiet} mt-2`}>
                   <Lightbulb aria-hidden className="size-4 text-[#dd7006]" /> Read the idea behind this question
+                </button>
+              )}
+              {readIdea && current?.how?.[q.pattern ?? ""] && results[q.id] && stateOf(q) !== "full" && (
+                <button type="button" onClick={() => readIdea(current.path, current.how?.[q.pattern ?? ""] ?? null)} className={`${button.quiet} mt-2 ml-2 max-sm:ml-0`}>
+                  <Route aria-hidden className="size-4 text-[#1c47a8]" /> See how to solve this type
                 </button>
               )}
             </li>
