@@ -20,7 +20,7 @@ it("keeps remarks out of the paper, and asks for them under each question once i
   const q = bankQuestion("p1", { mode: "paper" });
   const part = { ...q.parts[0], max: 2, got: 0, given: "1", correct: false, note: null, solutionHtml: "", expectedHtml: null, scheme: [], claimable: [] };
   actions.submitMockAction.mockResolvedValue({ ok: true, attemptId: "a", score: 0, max: 2, byCriterion: { A: { got: 0, max: 2 } }, results: [{ id: "p1", code: "p1", got: 0, max: 2, parts: [part] }] });
-  actions.remarkAction.mockResolvedValue({ ok: true, item: { ref: "p1", topic: null, title: "Mock", detail: "Mock exam", feel: "struggling", whys: ["slow"], note: null, at }, saved: null });
+  actions.remarkAction.mockResolvedValue({ ok: true, item: { ref: "p1", topic: null, title: "Mock", detail: "Mock exam", feel: "struggling", whys: ["slow"], note: null, highlights: [], at }, saved: null });
   render(
     <ExamRoom
       slug="m"
@@ -32,7 +32,7 @@ it("keeps remarks out of the paper, and asks for them under each question once i
       backHref="/b"
       subject="Mathematics"
       programme="MYP"
-      remarks={[{ ref: "p1", topic: null, title: "Question", detail: "Mock exam", feel: "struggling", whys: [], note: null, at }]}
+      remarks={[{ ref: "p1", topic: null, title: "Question", detail: "Mock exam", feel: "struggling", whys: [], note: null, highlights: [], at }]}
       resume={{ id: "s", endsAt: new Date(Date.now() + 3_600_000).toISOString(), now: new Date().toISOString(), answers: {}, flags: [], questions: [q] }}
     />,
   );
@@ -48,5 +48,5 @@ it("keeps remarks out of the paper, and asks for them under each question once i
   await act(async () => {
     fireEvent.click(strip.getByLabelText("Took too long"));
   });
-  expect(actions.remarkAction).toHaveBeenCalledWith("m", "p1", { feel: "struggling", whys: ["slow"], note: null });
+  expect(actions.remarkAction).toHaveBeenCalledWith("m", "p1", { feel: "struggling", whys: ["slow"], note: null, highlights: [] });
 });

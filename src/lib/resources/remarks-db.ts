@@ -2,7 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 
-import { cleanRemark, isEmpty, type Remark } from "./remarks";
+import { cleanRemark, EMPTY, isEmpty, type Remark } from "./remarks";
 
 export type RemarkRow = Remark & { questionId: string; updatedAt: Date };
 
@@ -12,9 +12,9 @@ export async function remarksOf(userId: string, productId: string): Promise<Rema
     const rows = await prisma.resRemark.findMany({
       where: { userId, question: { productId } },
       orderBy: { updatedAt: "desc" },
-      select: { questionId: true, feel: true, whys: true, note: true, updatedAt: true },
+      select: { questionId: true, feel: true, whys: true, note: true, highlights: true, updatedAt: true },
     });
-    return rows.map((r) => ({ questionId: r.questionId, updatedAt: r.updatedAt, ...(cleanRemark(r) ?? { feel: null, whys: [], note: null }) }));
+    return rows.map((r) => ({ questionId: r.questionId, updatedAt: r.updatedAt, ...(cleanRemark(r) ?? EMPTY) }));
   } catch {
     return [];
   }

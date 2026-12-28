@@ -1,13 +1,15 @@
 "use client";
 
 import { Check, Clock, History, NotebookPen, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useContext, useEffect, useState, useTransition } from "react";
+import { useContext, useEffect, useRef, useState, useTransition } from "react";
 
 import { remarkAction } from "@/app/(dashboard)/student/resources/suite-actions";
+import { HUE_LOOK } from "@/lib/resources/highlights";
 import type { ViewResult } from "@/lib/resources/questions";
 import { EMPTY, FEEL_WORDS, FEELS, inView, NOTE_MAX, nowDone, type Feel, type Remark, type RemarkItem, sureButWrong, VIEW_WORDS, WHY_WORDS, WHYS } from "@/lib/resources/remarks";
 import { isRevealed } from "@/lib/resources/reveal";
 
+import { Highlighter } from "./Highlighter";
 import { ListContext } from "./list-context";
 import { button, Eyebrow, Panel } from "./parts";
 
@@ -30,13 +32,14 @@ export function RemarkBar({ id, mark = null, result = null }: { id: string; mark
   const [error, setError] = useState<string | null>(null);
   const [coming, setComing] = useState(false);
   const [busy, start] = useTransition();
+  const latest = useRef(0);
   const tried = list?.tried;
   useEffect(() => {
     if (result) tried?.(id, result);
   }, [id, result, tried]);
   if (!list) return null;
   const item = list.remarks.get(id);
-  const now: Remark = item ? { feel: item.feel, whys: item.whys, note: item.note } : EMPTY;
+  const now: Remark = item ? { feel: item.feel, whys: item.whys, note: item.note, highlights: item.highlights } : EMPTY;
   const seen = mark ?? (item?.max ? { best: item.best ?? 0, max: item.max, at: item.triedAt ?? item.at } : null);
   // A part still open can still earn its marks.
   const settled = !!result && result.parts.every((p) => !p.reveal || isRevealed(p.reveal.stage));
@@ -44,12 +47,15 @@ export function RemarkBar({ id, mark = null, result = null }: { id: string; mark
   const reasons = more || now.feel === "struggling" || now.whys.length > 0 || lost > 0;
 
   const save = (next: Remark) => {
+    const turn = ++latest.current;
     setError(null);
     const before = item ?? null;
     // Shown at once (so outside the transition, which waits for the server); put back if it could not be saved.
     list.remark(id, { ...(item ?? { ref: id, topic: null, title: "Question", detail: "" }), ...next, at: new Date().toISOString() });
     start(async () => {
       const res = await remarkAction(list.slug, id, next);
+      // Something newer is already on its way (two quick highlights): that answer will count.
+      if (turn !== latest.current) return;
       if (!res.ok) {
         list.remark(id, before);
         return setError(res.error);
@@ -91,6 +97,7 @@ export function RemarkBar({ id, mark = null, result = null }: { id: string; mark
             <NotebookPen aria-hidden className="size-3.5" /> Add a note
           </button>
         )}
+        <Highlighter highlights={now.highlights} onChange={(highlights) => save({ ...now, highlights })} />
       </div>
       {reasons && (
         <div role="group" aria-label="Why? Tick any" className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -163,6 +170,7 @@ export function RemarkTags({ r }: { r: RemarkItem }) {
           {WHY_WORDS[w].label}
         </span>
       ))}
+      {r.highlights.length > 0 && <span className="rounded-lg px-2 py-0.5 font-medium text-[#0f2350]" style={{ background: HUE_LOOK.key.fill }}>{`${r.highlights.length} ${r.highlights.length === 1 ? "highlight" : "highlights"}`}</span>}
     </span>
   );
 }

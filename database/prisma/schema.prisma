@@ -5608,7 +5608,7 @@ model ResMark {
   @@unique([userId, questionId])
 }
 
-/// A student's own remark on a question: how it felt, why, and a note to themselves (remarks.ts).
+/// A student's own remark on a question: how it felt, why, a note, and what they highlighted (remarks.ts).
 model ResRemark {
   id         String   @id @default(cuid())
   userId     String
@@ -5617,6 +5617,8 @@ model ResRemark {
   feel       String?
   whys       String[]
   note       String?
+  /// Places in the question's text, never the text itself (highlights.ts).
+  highlights Json     @default("[]")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

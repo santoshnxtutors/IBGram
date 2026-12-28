@@ -331,7 +331,7 @@ describe("Concept room", () => {
 
 describe("Remarks", () => {
   const at = "2026-12-20T10:00:00.000Z";
-  const said = (ref: string, extra: Partial<RemarkItem>): RemarkItem => ({ ref, topic: "algebra/quadratics", title: "Quadratics", detail: "Question bank", feel: null, whys: [], note: null, at, ...extra });
+  const said = (ref: string, extra: Partial<RemarkItem>): RemarkItem => ({ ref, topic: "algebra/quadratics", title: "Quadratics", detail: "Question bank", feel: null, whys: [], note: null, highlights: [], at, ...extra });
   const answer = (extra: object, saved: object | null = null) => ({ ok: true, item: said("b1", { at: new Date().toISOString(), ...extra }), saved });
   const card = () => screen.getAllByRole("article")[0];
 
@@ -342,14 +342,14 @@ describe("Remarks", () => {
     await tab(/Question bank/);
     expect(card()).toHaveTextContent("Last tried 20 Dec · best 1 of 2 marks");
     await click("Struggling", card());
-    expect(actions.remarkAction).toHaveBeenCalledWith("m", "b1", { feel: "struggling", whys: [], note: null });
+    expect(actions.remarkAction).toHaveBeenCalledWith("m", "b1", { feel: "struggling", whys: [], note: null, highlights: [] });
     expect(within(card()).getByRole("button", { name: "Struggling" })).toHaveAttribute("aria-pressed", "true");
     expect(within(card()).getByRole("button", { name: /^Saved question: Back on/ })).toBeInTheDocument();
     actions.remarkAction.mockResolvedValueOnce(answer({ feel: "struggling", whys: ["slip"] }));
     await act(async () => {
       fireEvent.click(within(card()).getByLabelText("Small slip in the working"));
     });
-    expect(actions.remarkAction).toHaveBeenLastCalledWith("m", "b1", { feel: "struggling", whys: ["slip"], note: null });
+    expect(actions.remarkAction).toHaveBeenLastCalledWith("m", "b1", { feel: "struggling", whys: ["slip"], note: null, highlights: [] });
   });
 
   it("puts the tick back when it could not be saved", async () => {

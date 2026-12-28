@@ -311,6 +311,17 @@
   user-select: none;
 }
 
+/* A student's highlighter (suite/Highlighter.tsx): see-through, so the words keep their contrast. */
+::highlight(rs-hl-key) {
+  background-color: rgba(250, 204, 21, 0.42);
+}
+::highlight(rs-hl-given) {
+  background-color: rgba(56, 189, 248, 0.32);
+}
+::highlight(rs-hl-care) {
+  background-color: rgba(244, 114, 182, 0.34);
+}
+
 /* The circled score on a paper cover (Cover.tsx): drawn once, like a pen stroke. */
 @media (prefers-reduced-motion: no-preference) {
   .rs-mark path {

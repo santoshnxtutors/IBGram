@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanRemark, inView, isEmpty, NOTE_MAX, nowDone, type RemarkItem, topReason } from "../remarks";
+import { cleanRemark, EMPTY, inView, isEmpty, NOTE_MAX, nowDone, type RemarkItem, topReason } from "../remarks";
 
-const item = (extra: Partial<RemarkItem> = {}): RemarkItem => ({ ref: "q", topic: "a/b", title: "B", detail: "Question bank", at: "2026-12-20T10:00:00.000Z", feel: null, whys: [], note: null, ...extra });
+const item = (extra: Partial<RemarkItem> = {}): RemarkItem => ({ ref: "q", topic: "a/b", title: "B", detail: "Question bank", at: "2026-12-20T10:00:00.000Z", feel: null, whys: [], note: null, highlights: [], ...extra });
 
 describe("a remark", () => {
   it("keeps only what it knows, in one order, with a short note", () => {
-    expect(cleanRemark({ feel: "ok", whys: ["slow", "start", "start", "hack"], note: `  check   signs ${"x".repeat(400)}` })).toEqual({ feel: "ok", whys: ["start", "slow"], note: `check signs ${"x".repeat(NOTE_MAX - 12)}` });
-    expect(cleanRemark({ note: "   " })).toEqual({ feel: null, whys: [], note: null });
+    expect(cleanRemark({ feel: "ok", whys: ["slow", "start", "start", "hack"], note: `  check   signs ${"x".repeat(400)}` })).toEqual({ feel: "ok", whys: ["start", "slow"], note: `check signs ${"x".repeat(NOTE_MAX - 12)}`, highlights: [] });
+    expect(cleanRemark({ note: "   " })).toEqual(EMPTY);
     expect(isEmpty(cleanRemark({})!)).toBe(true);
     for (const bad of [null, "ok", { feel: "great" }, { feel: 3 }]) expect(cleanRemark(bad)).toBeNull();
   });

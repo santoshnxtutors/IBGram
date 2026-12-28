@@ -232,7 +232,7 @@ describe("a remark on a question", () => {
     expect(said.item).toMatchObject({ ref: "q1", topic: "algebra/one", title: "One", detail: "Question bank", feel: "ok", whys: ["slip"], note: "Watch the sign" });
     expect(said.saved).toBeNull();
     good(await act.remarkAction("myp", "q1", { feel: "later" }));
-    expect(store.remarks).toEqual([{ userId: "u1", questionId: "q1", feel: "later", whys: [], note: null }]);
+    expect(store.remarks).toEqual([{ userId: "u1", questionId: "q1", feel: "later", whys: [], note: null, highlights: [] }]);
     good(await act.remarkAction("myp", "q1", {}));
     expect(store.remarks).toEqual([]);
     expect(store.saved).toEqual([]);

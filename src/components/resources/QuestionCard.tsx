@@ -462,7 +462,10 @@ export function QuestionCard({
 
       <div className="px-4 py-4 sm:px-5 sm:py-5">
         {aside}
-        <Rich html={q.stemHtml} className="text-[15.5px]" />
+        {/* data-hl: the words a student may highlight (suite/Highlighter.tsx). */}
+        <div data-hl="stem">
+          <Rich html={q.stemHtml} className="text-[15.5px]" />
+        </div>
         <ol className="mt-4 space-y-5">
           {q.parts.map((part) => {
             const label = solo ? `question ${number}` : `question ${number} part (${part.label})`;
@@ -481,7 +484,9 @@ export function QuestionCard({
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start gap-3">
-                      <Rich html={part.html} className="min-w-0 flex-1 text-[15px]" />
+                      <div data-hl={part.label} className="min-w-0 flex-1">
+                        <Rich html={part.html} className="text-[15px]" />
+                      </div>
                       {!solo && (
                         <span className="mt-[3px] shrink-0 font-mono text-[13px] font-semibold tabular-nums" style={{ color: "var(--ac-ink-3)" }}>
                           [{part.marks}]
