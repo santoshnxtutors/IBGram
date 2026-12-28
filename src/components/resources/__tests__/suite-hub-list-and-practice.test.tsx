@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { RemarkItem } from "@/lib/resources/remarks";
 import type { ListItem } from "@/lib/resources/suite-dashboard";
 import { bankQuestion, dpDashboard, dpMock, mypDashboard } from "./suite-fixtures";
 
@@ -19,6 +20,7 @@ const actions = vi.hoisted(() => ({
   checkSuiteQuestionAction: vi.fn(),
   listQuestionsAction: vi.fn(),
   removeItemAction: vi.fn(),
+  remarkAction: vi.fn(),
   reviewItemAction: vi.fn(),
   saveItemAction: vi.fn(),
   revealSuitePartAction: vi.fn(),
@@ -47,7 +49,7 @@ const click = async (name: string | RegExp, within_: HTMLElement = document.body
   });
 };
 const yesterday = new Date(Date.now() - 86_400_000).toISOString();
-const mistake: ListItem = { kind: "mistake", ref: "b1", title: "Quadratics", detail: "Question bank", remindAt: null, smart: false, step: 0, best: 1, max: 2 };
+const mistake: ListItem = { kind: "mistake", ref: "b1", topic: "algebra/quadratics", title: "Quadratics", detail: "Question bank", remindAt: null, smart: false, step: 0, best: 1, max: 2 };
 
 beforeAll(() => {
   window.scrollTo = () => undefined;
@@ -139,7 +141,7 @@ describe("the question bank", () => {
 describe("My list", () => {
   it("shows what is due on Home, and practises a mistake from a blank answer", async () => {
     const dash = mypDashboard();
-    dash.list = { saved: [{ kind: "topic", ref: "algebra/surds", title: "Surds", detail: "Topic", remindAt: yesterday, smart: false, step: 0 }], mistakes: [mistake], mistakesTotal: 1 };
+    dash.list = { saved: [{ kind: "topic", ref: "algebra/surds", topic: "algebra/quadratics", title: "Surds", detail: "Topic", remindAt: yesterday, smart: false, step: 0 }], mistakes: [mistake], mistakesTotal: 1 };
     actions.checkSuiteQuestionAction.mockResolvedValue({
       ok: true,
       notice: null,
@@ -163,7 +165,7 @@ describe("My list", () => {
 
   it("reviews a due topic and opens it in the bank", async () => {
     const dash = mypDashboard();
-    dash.list.saved = [{ kind: "topic", ref: "algebra/surds", title: "Surds", detail: "Topic", remindAt: yesterday, smart: false, step: 0 }];
+    dash.list.saved = [{ kind: "topic", ref: "algebra/surds", topic: "algebra/quadratics", title: "Surds", detail: "Topic", remindAt: yesterday, smart: false, step: 0 }];
     render(<SuiteHub slug="m" title="MYP" dash={dash} examPath="/exam/m" />);
     await tab(/My list/);
     await act(async () => void fireEvent.click(screen.getAllByRole("button", { name: "Open topic" })[0]));
@@ -324,5 +326,70 @@ describe("Concept room", () => {
     await tab(/Question bank/);
     await click(/Learn this topic first/);
     expect(screen.getByText("It is a parabola.")).toBeInTheDocument();
+  });
+});
+
+describe("Remarks", () => {
+  const at = "2026-12-20T10:00:00.000Z";
+  const said = (ref: string, extra: Partial<RemarkItem>): RemarkItem => ({ ref, topic: "algebra/quadratics", title: "Quadratics", detail: "Question bank", feel: null, whys: [], note: null, at, ...extra });
+  const answer = (extra: object, saved: object | null = null) => ({ ok: true, item: said("b1", { at: new Date().toISOString(), ...extra }), saved });
+  const card = () => screen.getAllByRole("article")[0];
+
+  it("sits under a bank question: last try, how it felt, reasons, and My list for a struggle", async () => {
+    actions.bankQuestionsAction.mockResolvedValue({ ok: true, questions: [bankQuestion("b1"), bankQuestion("b2")], marks: { b1: { best: 1, max: 2, at } }, notice: null, reveal: false });
+    actions.remarkAction.mockResolvedValueOnce(answer({ feel: "struggling" }, { remindAt: new Date(Date.now() + 86_400_000).toISOString(), smart: true, step: 0 }));
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    expect(card()).toHaveTextContent("Last tried 20 Dec · best 1 of 2 marks");
+    await click("Struggling", card());
+    expect(actions.remarkAction).toHaveBeenCalledWith("m", "b1", { feel: "struggling", whys: [], note: null });
+    expect(within(card()).getByRole("button", { name: "Struggling" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(card()).getByRole("button", { name: /^Saved question: Back on/ })).toBeInTheDocument();
+    actions.remarkAction.mockResolvedValueOnce(answer({ feel: "struggling", whys: ["slip"] }));
+    await act(async () => {
+      fireEvent.click(within(card()).getByLabelText("Small slip in the working"));
+    });
+    expect(actions.remarkAction).toHaveBeenLastCalledWith("m", "b1", { feel: "struggling", whys: ["slip"], note: null });
+  });
+
+  it("puts the tick back when it could not be saved", async () => {
+    actions.remarkAction.mockResolvedValueOnce({ ok: false, error: "Please try again." });
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    await click("I'm OK with this", card());
+    expect(within(card()).getByRole("alert")).toHaveTextContent("Please try again.");
+    expect(within(card()).getByRole("button", { name: "I'm OK with this" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("filters the bank by remark, and a question stays put while its remark changes", async () => {
+    render(<SuiteHub slug="m" title="MYP" dash={{ ...mypDashboard(), remarks: [said("b2", { feel: "later" })] }} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    const filter = screen.getByLabelText("My remarks");
+    expect(within(filter).getAllByRole("option").map((o) => o.textContent)).toEqual(["Every question", "Not tried yet (2)", "Will do (1)"]);
+    fireEvent.change(filter, { target: { value: "later" } });
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    actions.remarkAction.mockResolvedValueOnce({ ok: true, item: said("b2", { feel: "ok" }), saved: null });
+    await click("I'm OK with this", card());
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+  });
+
+  it("lists them in My list by topic, feeling and reason, and practises what is shown", async () => {
+    const remarks = [
+      said("b1", { feel: "struggling", whys: ["slip"], note: "Watch the sign" }),
+      said("b2", { feel: "ok", whys: ["slip"], best: 1, max: 2, triedAt: at }),
+      said("s1", { topic: "algebra/surds", title: "Surds", feel: "later", whys: ["slip"] }),
+    ];
+    render(<SuiteHub slug="m" title="MYP" dash={{ ...mypDashboard(), remarks }} examPath="/exam/m" />);
+    expect(screen.getByText("From your own remarks")).toBeInTheDocument();
+    await tab(/My list/);
+    expect(screen.getByText(/You tick this most: small slip in the working \(3\)/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "algebra/quadratics" } });
+    expect(screen.queryByRole("heading", { name: /^Surds/ })).toBeNull();
+    const views = screen.getByRole("group", { name: "Filter my remarks" });
+    expect(within(views).getAllByRole("button").map((b) => b.textContent)).toEqual(["All 2", "Struggling 1", "Felt OK, but lost marks 1", "I'm OK with this 1", "With my note 1"]);
+    await click(/^Struggling/, views);
+    expect(screen.getByText("“Watch the sign”")).toBeInTheDocument();
+    await click("Practise it");
+    expect(actions.listQuestionsAction).toHaveBeenCalledWith("m", ["b1"]);
   });
 });

@@ -368,6 +368,7 @@ export function QuestionCard({
   onGiveUp,
   revealing = null,
   note = null,
+  foot,
 }: {
   q: ViewQuestion;
   number: number | string;
@@ -403,6 +404,8 @@ export function QuestionCard({
   revealing?: string | null;
   /** Calm words from the server, such as the fair-use note. */
   note?: string | null;
+  /** Under the question: the student's own remark (Remarks.tsx). */
+  foot?: React.ReactNode;
 }) {
   const solo = q.parts.length === 1;
   const staged = hasReveal(result);
@@ -593,6 +596,7 @@ export function QuestionCard({
         )}
         {reportSlug && result && <ReportMistake slug={reportSlug} questionId={q.id} parts={q.parts.map((p) => p.label)} />}
       </div>
+      {foot}
     </article>
   );
 }

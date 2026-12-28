@@ -183,6 +183,7 @@ model User {
   resAttempts ResAttempt[]  @relation("ResAttemptUser")
   resSittings ResSitting[]  @relation("ResSittingUser")
   resSaved    ResSaved[]    @relation("ResSavedUser")
+  resRemarks  ResRemark[]   @relation("ResRemarkUser")
   resOrg      ResOrg?       @relation("ResOrgUser")
   resLicenses ResLicense[]  @relation("ResLicenseOwner")
   resPayLinks ResPayLink[]  @relation("ResPayLinkStudent")
@@ -5370,6 +5371,7 @@ model ResQuestion {
 
   product ResProduct  @relation(fields: [productId], references: [id], onDelete: Cascade)
   marks   ResMark[]
+  remarks ResRemark[]
   reports ResReport[]
 
   @@index([productId, mode, rung])
@@ -5601,6 +5603,24 @@ model ResMark {
   updatedAt  DateTime @updatedAt
 
   user     User        @relation("ResMarkUser", fields: [userId], references: [id], onDelete: Cascade)
+  question ResQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+}
+
+/// A student's own remark on a question: how it felt, why, and a note to themselves (remarks.ts).
+model ResRemark {
+  id         String   @id @default(cuid())
+  userId     String
+  questionId String
+  /// "ok" | "struggling" | "later"; null when only reasons or a note were left.
+  feel       String?
+  whys       String[]
+  note       String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User        @relation("ResRemarkUser", fields: [userId], references: [id], onDelete: Cascade)
   question ResQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@unique([userId, questionId])

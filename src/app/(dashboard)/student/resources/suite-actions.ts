@@ -6,6 +6,8 @@ import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { ladderState, markQuestion, markSet } from "@/lib/resources/marking";
 import { toViewMap } from "@/lib/resources/concept-map";
+import { cleanRemark, type RemarkItem } from "@/lib/resources/remarks";
+import { saveRemark } from "@/lib/resources/remarks-db";
 import { mapOf, roomIndex, roomOf } from "@/lib/resources/rooms";
 import { toViewRoom, TRIAL_SECTIONS } from "@/lib/resources/room";
 import { buildPractice, practiceOf } from "@/lib/resources/practice-paper";
@@ -563,12 +565,12 @@ export async function bankQuestionsAction(slug: string, topic: string, paper?: s
     if (g.reveal) await markServed(g.reveal, questions.map((q) => q.id));
     const marks = await prisma.resMark.findMany({
       where: { userId: g.userId, questionId: { in: questions.map((q) => q.id) } },
-      select: { questionId: true, best: true, max: true },
+      select: { questionId: true, best: true, max: true, updatedAt: true },
     });
     return {
       ok: true as const,
       questions: questions.map(toView),
-      marks: Object.fromEntries(marks.map((m) => [m.questionId, { best: m.best, max: m.max }])),
+      marks: Object.fromEntries(marks.map((m) => [m.questionId, { best: m.best, max: m.max, at: m.updatedAt.toISOString() }])),
       // Some of this topic stayed closed: the trial's share of it is used up.
       notice: noticeOf(g, share.blocked),
       reveal: !!g.reveal,
@@ -636,6 +638,39 @@ export async function reviewItemAction(slug: string, kind: SavedKind, ref: strin
     const plan = afterReview({ step: item?.step ?? 0, smart: cleaned === "mistake" || !!item?.smart }, got === true, new Date());
     await keepItem({ userId: g.userId, productId: g.open.pool.id, slug, kind: cleaned, ref: clean }, plan);
     return { ok: true as const, saved: savedView(plan), done: plan.done };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+const MODE_WORDS: Record<string, string> = { bank: "Question bank", ladder: "Practice", mastery: "Mastery", paper: "Mock exam" };
+
+/**
+ * A remark on a question: how it felt, why, a note. "Struggling" also puts the question on My list, spaced
+ * by IBGram, unless the student already chose when it comes back.
+ */
+export async function remarkAction(slug: string, ref: string, input: unknown) {
+  try {
+    const g = await gate(slug, false, true);
+    if (!g.ok) return g;
+    const remark = cleanRemark(input);
+    const found = remark && typeof ref === "string" && ref.length <= 200 ? await practiceQuestion(g, ref) : null;
+    if (!remark || !found?.ok) return NOT_YOURS;
+    const { q } = found;
+    await saveRemark(g.userId, q.id, remark);
+    let saved: ReturnType<typeof savedView> | null = null;
+    if (remark.feel === "struggling") {
+      const at = { userId: g.userId, productId: g.open.pool.id, kind: "question" as const };
+      const before = await savedItem(at.userId, at.productId, at.kind, q.id);
+      if (!before?.remindAt || before.doneAt) {
+        const plan = planFor("smart", new Date())!;
+        // A full list never blocks the remark itself.
+        if (await keepItem({ ...at, slug, ref: q.id }, plan)) saved = savedView(plan);
+      }
+    }
+    const topic = q.topic ? findTopic(g.open.suite, q.topic) : null;
+    const item: RemarkItem = { ref: q.id, topic: topic?.path ?? null, title: topic?.topic.title ?? q.skill ?? "Question", detail: MODE_WORDS[q.mode] ?? "Question", ...remark, at: new Date().toISOString() };
+    return { ok: true as const, item, saved };
   } catch (error) {
     return failed(error);
   }

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-const store = vi.hoisted(() => ({ questions: [] as Row[], marks: [] as Row[], sittings: [] as Row[], attempts: [] as Row[], saved: [] as Row[], progress: null as unknown, notices: [] as Row[] }));
+const store = vi.hoisted(() => ({ questions: [] as Row[], marks: [] as Row[], sittings: [] as Row[], attempts: [] as Row[], saved: [] as Row[], remarks: [] as Row[], progress: null as unknown, notices: [] as Row[] }));
 const db = vi.hoisted(() => {
   const sameItem = (r: Row, w: Row) => r.userId === w.userId && r.productId === w.productId && r.kind === w.kind && r.ref === w.ref;
   const client: Row = {
@@ -55,6 +55,14 @@ const db = vi.hoisted(() => {
         rows.forEach((r) => Object.assign(r, data));
         return { count: rows.length };
       },
+    },
+    resRemark: {
+      upsert: async ({ where, create, update }: Row) => {
+        const row = store.remarks.find((r) => r.userId === where.userId_questionId.userId && r.questionId === where.userId_questionId.questionId);
+        if (row) return Object.assign(row, update);
+        store.remarks.push({ ...create });
+      },
+      deleteMany: async ({ where }: Row) => void (store.remarks = store.remarks.filter((r) => r.userId !== where.userId || r.questionId !== where.questionId)),
     },
     resProgress: {
       upsert: async ({ create }: Row) => void (store.progress ??= create.state),
@@ -113,7 +121,7 @@ const good = (res: any) => {
 };
 
 beforeEach(() => {
-  Object.assign(store, { questions: Array.from({ length: 12 }, (_, i) => question(`q${i}`)), marks: [], sittings: [], attempts: [], saved: [], progress: null, notices: [] });
+  Object.assign(store, { questions: Array.from({ length: 12 }, (_, i) => question(`q${i}`)), marks: [], sittings: [], attempts: [], saved: [], remarks: [], progress: null, notices: [] });
   Object.assign(course, { years: [4, 5], extended: true, programme: "MYP" });
   trial.scope = null;
   clearOutlineCache();
@@ -215,5 +223,33 @@ describe("the reminder job", () => {
     store.saved = [due("k1")];
     expect(await sweepReviewReminders()).toEqual({ due: 1, notices: 0 });
     expect(store.notices).toHaveLength(0);
+  });
+});
+
+describe("a remark on a question", () => {
+  it("is kept, changed and taken away; an empty one leaves no row", async () => {
+    const said = good(await act.remarkAction("myp", "q1", { feel: "ok", whys: ["slip", "nonsense"], note: " Watch the sign " }));
+    expect(said.item).toMatchObject({ ref: "q1", topic: "algebra/one", title: "One", detail: "Question bank", feel: "ok", whys: ["slip"], note: "Watch the sign" });
+    expect(said.saved).toBeNull();
+    good(await act.remarkAction("myp", "q1", { feel: "later" }));
+    expect(store.remarks).toEqual([{ userId: "u1", questionId: "q1", feel: "later", whys: [], note: null }]);
+    good(await act.remarkAction("myp", "q1", {}));
+    expect(store.remarks).toEqual([]);
+    expect(store.saved).toEqual([]);
+  });
+
+  it("starts spaced reviews on Struggling, and never moves a reminder the student chose", async () => {
+    const said = good(await act.remarkAction("myp", "q1", { feel: "struggling" }));
+    expect(inDays(said.saved.remindAt)).toBe(1);
+    expect(store.saved[0]).toMatchObject({ kind: "question", ref: "q1", smart: true });
+    good(await act.saveItemAction("myp", "question", "q2", "week"));
+    expect(good(await act.remarkAction("myp", "q2", { feel: "struggling" })).saved).toBeNull();
+    expect(inDays(store.saved[1].remindAt.toISOString())).toBe(7);
+  });
+
+  it("refuses what is not a remark, a question outside the course, and an unseen mock question", async () => {
+    store.questions.push(question("p1", { mode: "paper", mock: "mock-1", topic: null }));
+    for (const [ref, input] of [["q1", { feel: "great" }], ["q1", null], ["nope", { feel: "ok" }], ["p1", { feel: "ok" }]] as const) expect((await act.remarkAction("myp", ref, input)).ok).toBe(false);
+    expect(store.remarks).toEqual([]);
   });
 });

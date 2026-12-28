@@ -12,6 +12,7 @@ import { hasReveal } from "@/lib/resources/reveal";
 import type { Tally } from "@/lib/resources/types";
 
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
+import { RemarkBar } from "./Remarks";
 import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, ErrorNote, Panel } from "./parts";
 
 const MYP = labelsFor("MYP");
@@ -232,6 +233,7 @@ export function SetRunner({
               onGiveUp={kind === "mastery" ? () => openPart(q, "", "give-up") : undefined}
               revealing={busy?.id === q.id ? (busy.label === "" ? "give-up" : busy.label) : null}
               note={notes[q.id] ?? null}
+              foot={<RemarkBar id={q.id} result={byId.get(q.id) ?? null} />}
             />
           </li>
         ))}

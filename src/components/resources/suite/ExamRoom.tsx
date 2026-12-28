@@ -12,6 +12,7 @@ import { hasReveal } from "@/lib/resources/reveal";
 import { GRADE_EVIDENCE_MARKS, estimatedMypGrade, levelFor } from "@/lib/resources/marking";
 import { profileFor } from "@/lib/resources/subjects";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
+import type { RemarkItem } from "@/lib/resources/remarks";
 import type { Answers, Tally } from "@/lib/resources/types";
 
 import { QuestionCard, type PartTicks } from "../QuestionCard";
@@ -21,6 +22,8 @@ import { GraphTool } from "../GraphTool";
 import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
 import { LevelGuide } from "./LevelGuide";
+import { MyListProvider } from "./MyList";
+import { RemarkBar } from "./Remarks";
 import { Bar, button, CRITERION_COLOUR, CriterionChip, ErrorNote } from "./parts";
 
 /**
@@ -61,19 +64,7 @@ function sectionGroups(questions: ViewQuestion[], tags: ("A" | "B")[] | null): N
 }
 type Marked = { attemptId: string; score: number; max: number; byCriterion: Tally; results: ViewResult[] };
 
-export function ExamRoom({
-  slug,
-  mockKey,
-  title,
-  minutes,
-  candidate,
-  code,
-  backHref,
-  resume,
-  subject = null,
-  programme = null,
-  course = null,
-}: {
+type RoomProps = {
   subject?: string | null;
   /** The pool's programme: "IB DP" sits the paper by DP rules. */
   programme?: string | null;
@@ -87,7 +78,30 @@ export function ExamRoom({
   code: string;
   backHref: string;
   resume: { id: string; endsAt: string; questions: ViewQuestion[]; answers: Answers; flags: string[]; now: string } | null;
-}) {
+};
+
+/** The remarks from earlier are held round the whole room; only the results show them. */
+export function ExamRoom({ remarks, ...room }: RoomProps & { remarks?: RemarkItem[] }) {
+  return (
+    <MyListProvider slug={room.slug} remarks={remarks}>
+      <Sitting {...room} />
+    </MyListProvider>
+  );
+}
+
+function Sitting({
+  slug,
+  mockKey,
+  title,
+  minutes,
+  candidate,
+  code,
+  backHref,
+  resume,
+  subject = null,
+  programme = null,
+  course = null,
+}: RoomProps) {
   const toLive = (data: NonNullable<typeof resume>): Live => ({
     id: data.id,
     endsAt: new Date(data.endsAt).getTime(),
@@ -682,6 +696,7 @@ function Results({
                   note: notes[q.id] ?? null,
                 })}
                 reportSlug={slug}
+                foot={<RemarkBar id={q.id} result={byId.get(q.id) ?? null} />}
               />
             </li>
           ))}

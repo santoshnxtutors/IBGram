@@ -38,6 +38,7 @@ import {
   rungQuestionsAction,
   type MasteryPick,
 } from "@/app/(dashboard)/student/resources/suite-actions";
+import { inView, REMARK_VIEWS, VIEW_WORDS, type RemarkView } from "@/lib/resources/remarks";
 import { hasReveal } from "@/lib/resources/reveal";
 import { GRADE_EVIDENCE_MARKS, type RungState } from "@/lib/resources/marking";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
@@ -69,7 +70,9 @@ import { SubjectProvider } from "../SubjectContext";
 import { GraphTool } from "../GraphTool";
 import { LevelGuide } from "./LevelGuide";
 import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
+import { ListContext } from "./list-context";
 import { MyListProvider, MyListTab, SaveButton, useDueCount } from "./MyList";
+import { RemarkBar, RemarkSummary } from "./Remarks";
 import { ConceptRoom } from "./ConceptRoom";
 import { PracticeMaker } from "./PracticeMaker";
 import { SetRunner } from "./SetRunner";
@@ -103,7 +106,7 @@ type HubProps = { slug: string; title: string; dash: Dashboard; examPath: string
 
 export function SuiteHub(props: HubProps) {
   return (
-    <MyListProvider slug={props.slug} list={props.dash.list}>
+    <MyListProvider slug={props.slug} list={props.dash.list} remarks={props.dash.remarks}>
       <Hub {...props} />
     </MyListProvider>
   );
@@ -382,6 +385,8 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
           </div>
         </div>
       </section>
+
+      <RemarkSummary onOpen={() => setTab("list")} />
 
       <section aria-labelledby="crit-h">
         <div className="mb-3 flex items-end justify-between gap-3">
@@ -793,6 +798,8 @@ function onPaperOf(t: TopicView, k: "all" | PaperKey): { total: number; done: nu
   return k === "all" ? t.bank : (t.papers?.[k] ?? t.bank);
 }
 
+type MineView = "new" | RemarkView;
+
 function BankTab({
   slug,
   dash,
@@ -827,9 +834,14 @@ function BankTab({
   // When a switch hides the open topic, the first topic still shown opens instead.
   const topic = picked && withBank.some((t) => t.path === picked) ? picked : (withBank[0]?.path ?? null);
   // Kept with the topic they belong to: while another topic loads, the old one's questions never stand under its name.
-  const [bank, setBank] = useState<{ of: string; questions: ViewQuestion[] } | null>(null);
+  const [bank, setBank] = useState<{ of: string; questions: ViewQuestion[]; marks: Record<string, { best: number; max: number; at: string }> } | null>(null);
   const wanted = `${paper ?? ""}|${topic}`;
   const questions = bank?.of === wanted ? bank.questions : null;
+  const marksOf = (id: string) => (bank?.of === wanted ? (bank.marks[id] ?? null) : null);
+  // "Struggling", "Will do", "Not tried yet"…: the questions are fixed when the filter is chosen, so one never vanishes while it is being answered.
+  const own = useContext(ListContext);
+  const [mine, setMine] = useState<{ of: string; view: MineView; ids: Set<string> } | null>(null);
+  const mineOn = mine?.of === wanted ? mine : null;
   // The numbered list of questions: closed until asked for, so it never covers the page.
   const [numbers, setNumbers] = useState(false);
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
@@ -862,7 +874,7 @@ function BankTab({
       // Another topic was opened meanwhile: this answer is out of date.
       if (!latest) return;
       if (!res.ok) return setError(res.error);
-      setBank({ of: `${paper ?? ""}|${topic}`, questions: res.questions });
+      setBank({ of: `${paper ?? ""}|${topic}`, questions: res.questions, marks: res.marks ?? {} });
       setNotice(res.notice ?? null);
       setRevealMode(!!res.reveal);
     });
@@ -883,7 +895,14 @@ function BankTab({
   const levelOf = labels.levelOf;
   const levelInfo = (key: string) => levelsShown.find((l) => l.key === key) ?? null;
   const sectioned = course === "AA" && (onPaper === "P1" || onPaper === "P2");
-  const onThisPaper = (questions ?? []).filter((q) => (onPaper === "all" || q.paper === onPaper) && !(lowerOn && q.extended));
+  const beforeMine = (questions ?? []).filter((q) => (onPaper === "all" || q.paper === onPaper) && !(lowerOn && q.extended));
+  const inMine = (q: ViewQuestion, view: MineView) => {
+    if (view === "new") return !marksOf(q.id) && !results[q.id];
+    const r = own?.remarks.get(q.id);
+    return !!r && inView(r, view);
+  };
+  const mineShown = (["new", ...REMARK_VIEWS] as const).map((view) => ({ view, n: beforeMine.filter((q) => inMine(q, view)).length })).filter((x) => x.n > 0 || x.view === mineOn?.view);
+  const onThisPaper = mineOn ? beforeMine.filter((q) => mineOn.ids.has(q.id)) : beforeMine;
   const bySection = (k: "A" | "B") => onThisPaper.filter((q) => bankSectionOf(q.marks) === k);
   const byPaper = sectioned && onSection !== "all" ? bySection(onSection) : onThisPaper;
   // Section chips count what the question-type and AO filters let through, so a chip never promises questions the list will not show.
@@ -1078,6 +1097,27 @@ function BankTab({
                 </select>
               </label>
             )}
+            {/* Only once there is something to tell apart: a remark, or a question already tried. */}
+            {(mineOn || mineShown.some((x) => x.view !== "new" || x.n < beforeMine.length)) && (
+              <label className="flex items-center gap-2 text-sm font-semibold text-[#41506b]">
+                My remarks
+                <select
+                  value={mineOn?.view ?? "all"}
+                  onChange={(e) => {
+                    const view = e.target.value as MineView | "all";
+                    setMine(view === "all" ? null : { of: wanted, view, ids: new Set((questions ?? []).filter((q) => inMine(q, view)).map((q) => q.id)) });
+                  }}
+                  className="rounded-lg border border-[#cbd5e3] bg-white px-2 py-1 font-normal text-[#0b1530]"
+                >
+                  <option value="all">Every question</option>
+                  {mineShown.map(({ view, n }) => (
+                    <option key={view} value={view}>
+                      {`${view === "new" ? "Not tried yet" : VIEW_WORDS[view]} (${n})`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {filterTerms.length > 0 && (
               <label className="flex items-center gap-2 text-sm font-semibold text-[#41506b]">
                 Command term
@@ -1232,11 +1272,12 @@ function BankTab({
                       <CriterionChip key={k} k={k} />
                     ))}
                     <span className="ml-auto">
-                      <SaveButton place={{ kind: "question", ref: q.id, title: current?.title ?? "Question", detail: "Question bank" }} noun="question" />
+                      <SaveButton place={{ kind: "question", ref: q.id, topic, title: current?.title ?? "Question", detail: "Question bank" }} noun="question" />
                     </span>
                   </span>
                 }
                 reportSlug={slug}
+                foot={<RemarkBar id={q.id} mark={marksOf(q.id)} result={results[q.id] ?? null} />}
               />
               {/* A slip points back to the part of the Concept Room that teaches it. */}
               {current?.room && readIdea && results[q.id] && stateOf(q) !== "full" && (

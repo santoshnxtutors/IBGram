@@ -6,6 +6,8 @@ import { addTally, estimatedMypGrade, ladderState, levelFor, masteryOf, type Run
 import { dpCourseOf, labelsFor, paperOfMock, type CourseLabels, type DpCourse } from "./programme";
 import { practiceOf, practiceTitle } from "./practice-paper";
 import { outlineOf } from "./questions";
+import type { RemarkItem } from "./remarks";
+import { remarksOf } from "./remarks-db";
 import type { SavedKind } from "./review-plan";
 import { sectionsBySkill } from "./room";
 import { roomIndex } from "./rooms";
@@ -90,6 +92,8 @@ export type ListItem = {
   kind: SavedKind;
   /** A question id, or a topic path. */
   ref: string;
+  /** The topic's path; null for a question outside the topics. */
+  topic: string | null;
   /** The topic's title, or the mock's. */
   title: string;
   /** Where it is from: "Question bank", "Mock exam"…, with its sub-topic. */
@@ -140,6 +144,8 @@ export type Dashboard = {
   grade: { grade: number; total: number; levels: Record<string, number> } | null;
   /** What the student kept, and their mistakes still to fix (newest first; `mistakes` counts them all). */
   list: { saved: ListItem[]; mistakes: ListItem[]; mistakesTotal: number };
+  /** The student's own remarks on questions, the latest first. */
+  remarks: RemarkItem[];
   /** Practice papers the student makes. */
   practice: PracticeView;
   next: { kind: "rung" | "mastery" | "mock" | "bank"; topic?: string; rung?: number; title: string; why: string } | null;
@@ -152,7 +158,7 @@ const MAY_EXAMS = Date.UTC(2027, 4, 10);
 
 export async function suiteDashboard(userId: string, open: OpenSuite): Promise<Dashboard> {
   const poolId = open.pool.id;
-  const [outline, marks, attempts, sittings, kept, rooms] = await Promise.all([
+  const [outline, marks, attempts, sittings, kept, rooms, remarked] = await Promise.all([
     outlineOf(poolId, open.years, open.extended),
     prisma.resMark.findMany({
       where: { userId, question: { productId: poolId } },
@@ -171,6 +177,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     // The list is an extra: a course still opens when it cannot be read.
     savedOf(userId, poolId).catch((): SavedRow[] => []),
     roomIndex(poolId),
+    remarksOf(userId, poolId),
   ]);
   const mark = new Map(marks.map((m) => [m.questionId, m]));
   const programme = open.pool.programme ?? null;
@@ -301,21 +308,21 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
 
   const byId = new Map(outline.map((q) => [q.id, q]));
   const topicAt = new Map(topicsOf(open.suite).map((ref) => [ref.path, ref.topic]));
-  const describe = (id: string): Pick<ListItem, "title" | "detail"> | null => {
+  const describe = (id: string): Pick<ListItem, "topic" | "title" | "detail"> | null => {
     const q = byId.get(id);
     if (!q) return null;
     const topic = q.topic ? topicAt.get(q.topic) : undefined;
     const from = { bank: "Question bank", ladder: `Practice, rung ${q.rung ?? 1}`, mastery: "Mastery", paper: open.suite.mocks.find((m) => m.key === q.mock)?.title ?? "Mock exam" }[q.mode as string];
     if (!from) return null;
     const sub = topic?.subtopics.find((s) => s.slug === q.section?.split("/")[0])?.title;
-    return { title: topic?.title ?? q.skill ?? from, detail: [from, sub].filter(Boolean).join(" · ") };
+    return { topic: topic ? q.topic : null, title: topic?.title ?? q.skill ?? from, detail: [from, sub].filter(Boolean).join(" · ") };
   };
   const when = (row: { remindAt: Date | null; smart: boolean; step: number } | undefined) => ({ remindAt: row?.remindAt?.toISOString() ?? null, smart: row?.smart ?? false, step: row?.step ?? 0 });
   const openTopics = new Set(topics.map((t) => t.path));
   const saved: ListItem[] = kept.flatMap((row): ListItem[] => {
     if (row.kind === "mistake" || row.doneAt) return [];
     if (row.kind === "topic") {
-      return openTopics.has(row.ref) ? [{ kind: row.kind, ref: row.ref, title: topicAt.get(row.ref)?.title ?? row.ref, detail: "Topic", ...when(row) }] : [];
+      return openTopics.has(row.ref) ? [{ kind: row.kind, ref: row.ref, topic: row.ref, title: topicAt.get(row.ref)?.title ?? row.ref, detail: "Topic", ...when(row) }] : [];
     }
     const words = describe(row.ref);
     return words ? [{ kind: row.kind, ref: row.ref, ...words, ...when(row) }] : [];
@@ -331,6 +338,12 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     .sort((a, b) => waiting(a.questionId) - waiting(b.questionId))
     .slice(0, MISTAKES_SHOWN)
     .map((m) => ({ kind: "mistake", ref: m.questionId, ...describe(m.questionId)!, ...when(reviews.get(m.questionId)), best: m.best, max: m.max }));
+
+  const remarks: RemarkItem[] = remarked.flatMap(({ questionId, updatedAt, ...remark }) => {
+    const words = describe(questionId);
+    const m = mark.get(questionId);
+    return words ? [{ ref: questionId, ...words, ...remark, at: updatedAt.toISOString(), ...(m && { best: m.best, max: m.max, triedAt: m.updatedAt.toISOString() }) }] : [];
+  });
 
   const areaTitle = new Map(open.suite.branches.map((b) => [b.slug, b.title]));
   const practiceName = (key: string) => {
@@ -385,6 +398,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
     // DP grade boundaries change every exam session, so DP shows each objective's share of marks and no grade.
     grade: dp ? null : estimatedMypGrade(criteria),
     list: { saved, mistakes, mistakesTotal: missed.length },
+    remarks,
     practice,
     next: nextStep(topics, criteria, mocks, labels),
     weeksToExam: Math.max(0, Math.round((MAY_EXAMS - Date.now()) / (7 * 864e5))),
