@@ -16,12 +16,23 @@ import { plainText, renderRich, texErrors } from "./rich";
 
 export type Step = { do: string; why?: string; blank?: boolean };
 
-type Base = { id: string; title: string; extended?: boolean; skills?: string[]; drill?: string };
+/** A quick check inside the reading: every option says why it is right, or what went wrong to get there. */
+export type Check = { q: string; options: { t: string; say: string; right?: boolean }[] };
+
+/** `stage` opens a new part of the room ("Understand", "Do") and holds until the next one. */
+type Base = { id: string; title: string; extended?: boolean; skills?: string[]; drill?: string; stage?: string; check?: Check[] };
 export type RoomSection = Base &
   (
     /** The whole idea before any detail: what it is, how it goes (`flow`, a few short steps) and the one point to keep. */
     | { kind: "start"; what: string; how: string; flow: string[]; point: string }
-    | { kind: "idea" | "deeper"; text: string; play?: Play }
+    /** `ready`: what the student must already know, tested by its checks. */
+    | { kind: "idea" | "deeper" | "ready"; text: string; play?: Play }
+    /** A problem to try before it is taught; then what students often do, and what each try shows. */
+    | { kind: "try"; stem: string; tries: { did: string; shows: string }[]; now: string }
+    /** One problem solved two ways, side by side; `which` says when each is the better choice. */
+    | { kind: "compare"; stem: string; ways: { name: string; steps: string[] }[]; which: string }
+    /** Wrong working: the student finds the line where it goes wrong (`wrong` counts from 0). */
+    | { kind: "spot"; stem: string; lines: string[]; wrong: number; why: string; right: string }
     /** Where the maths holds, and where it breaks and why. */
     | { kind: "limits"; works: string[]; breaks: { what: string; why: string }[] }
     | { kind: "formulas"; items: { name: string; tex: string; when: string; booklet?: boolean }[] }
@@ -34,7 +45,7 @@ export type RoomSection = Base &
 
 export type Room = { title: string; minutes: number; big: string; sections: RoomSection[] };
 
-export const ROOM_KINDS = ["start", "limits", "idea", "deeper", "formulas", "example", "finish", "exam", "mistakes", "recall"] as const;
+export const ROOM_KINDS = ["start", "try", "ready", "compare", "spot", "limits", "idea", "deeper", "formulas", "example", "finish", "exam", "mistakes", "recall"] as const;
 /** A trial reads the opening of every room; the rest opens with the course. */
 export const TRIAL_SECTIONS = 2;
 
@@ -48,7 +59,8 @@ function playErrors(play: Play): string[] {
     if (!(p.min < p.max && p.step > 0 && p.value >= p.min && p.value <= p.max)) out.push(`param "${p.name}" has a bad range`);
   }
   try {
-    evaluate(parse(withParams(play.fn, start)), 1);
+    for (const fn of [play.fn, play.fn2]) if (fn) evaluate(parse(withParams(fn, start)), 1);
+    for (const p of play.points ?? []) for (const v of p) readout(`{${v}}`, start);
     for (const r of play.readouts ?? []) readout(r.value, start);
   } catch (error) {
     out.push(`graph: ${error instanceof Error ? error.message : "cannot be drawn"}`);
@@ -59,6 +71,10 @@ function playErrors(play: Play): string[] {
 
 /** Every rich text of a section, for checking. */
 export function textsOf(s: RoomSection): string[] {
+  return [...ownTexts(s), ...(s.check ?? []).flatMap((c) => [c.q, ...c.options.flatMap((o) => [o.t, o.say])])];
+}
+
+function ownTexts(s: RoomSection): string[] {
   switch (s.kind) {
     case "start":
       return [s.what, s.how, ...s.flow, s.point];
@@ -66,7 +82,14 @@ export function textsOf(s: RoomSection): string[] {
       return [...s.works, ...s.breaks.flatMap((b) => [b.what, b.why])];
     case "idea":
     case "deeper":
+    case "ready":
       return [s.text];
+    case "try":
+      return [s.stem, ...s.tries.flatMap((t) => [t.did, t.shows]), s.now];
+    case "compare":
+      return [s.stem, ...s.ways.flatMap((w) => [w.name, ...w.steps]), s.which];
+    case "spot":
+      return [s.stem, ...s.lines, s.why, s.right];
     case "formulas":
       return s.items.flatMap((i) => [`$${i.tex}$`, i.when]);
     case "example":
@@ -99,6 +122,9 @@ export function roomErrors(room: Room): string[] {
     if (textsOf(s).some((t) => !isText(t))) say("has an empty text");
     for (const t of textsOf(s)) for (const e of [...texErrors(t ?? ""), ...diagramErrors(t ?? "")]) say(e);
     if (s.kind === "finish" && !s.steps.some((x) => x.blank)) say("leaves nothing to finish");
+    if (s.kind === "compare" && s.ways.length !== 2) say("compares two ways");
+    if (s.kind === "spot" && !s.lines[s.wrong]) say("names no wrong line");
+    for (const c of s.check ?? []) if (c.options.length < 3 || c.options.filter((o) => o.right).length !== 1) say(`check "${c.q.slice(0, 40)}" needs three options or more, one of them right`);
     if ((s.kind === "idea" || s.kind === "deeper") && s.play) playErrors(s.play).forEach(say);
   }
   return out;
@@ -113,6 +139,12 @@ export type ViewSection = Pick<Base, "id" | "title" | "extended" | "drill" | "sk
   point?: string;
   /** One shape for every list: what is shown (`a`), what follows or is hidden (`b`). */
   items?: { a: string; b: string | null; tag?: string; blank?: boolean }[];
+  stage?: string;
+  check?: { q: string; options: { a: string; b: string; right: boolean }[] }[];
+  /** "compare" only. */
+  ways?: { name: string; steps: string[] }[];
+  /** "spot" only: the line that goes wrong. */
+  wrong?: number;
 };
 export type ViewRoom = { title: string; minutes: number; big: string; sections: ViewSection[]; more: number };
 
@@ -123,6 +155,13 @@ function viewSection(s: RoomSection, write: Write): ViewSection {
   // Each part explains a word once, at its first use there.
   const seen = new Set<string>();
   const w = (text: string) => write(text, seen);
+  if (s.stage) base.stage = s.stage;
+  // An option is a button, so no word inside it may be one too.
+  const checked = (view: ViewSection): ViewSection => (s.check ? { ...view, check: s.check.map((c) => ({ q: w(c.q), options: c.options.map((o) => ({ a: renderRich(o.t), b: w(o.say), right: !!o.right })) })) } : view);
+  return checked(ownView(s, base, w));
+}
+
+function ownView(s: RoomSection, base: ViewSection, w: (text: string) => string): ViewSection {
   switch (s.kind) {
     case "start":
       return { ...base, html: w(s.what), how: w(s.how), items: s.flow.map((f) => ({ a: w(f), b: null })), point: w(s.point) };
@@ -130,7 +169,14 @@ function viewSection(s: RoomSection, write: Write): ViewSection {
       return { ...base, items: [...s.works.map((x) => ({ a: w(x), b: null })), ...s.breaks.map((x) => ({ a: w(x.what), b: w(x.why) }))] };
     case "idea":
     case "deeper":
+    case "ready":
       return { ...base, html: w(s.text), play: s.play };
+    case "try":
+      return { ...base, html: w(s.stem), items: s.tries.map((t) => ({ a: w(t.did), b: w(t.shows) })), point: w(s.now) };
+    case "compare":
+      return { ...base, html: w(s.stem), ways: s.ways.map((x) => ({ name: plainText(x.name), steps: x.steps.map(w) })), point: w(s.which) };
+    case "spot":
+      return { ...base, html: w(s.stem), items: s.lines.map((l) => ({ a: renderRich(l), b: null })), wrong: s.wrong, how: w(s.why), point: w(s.right) };
     case "formulas":
       return {
         ...base,

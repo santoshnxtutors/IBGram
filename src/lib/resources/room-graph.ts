@@ -3,6 +3,10 @@ import { evaluate, parse } from "@/lib/studio/maths";
 /** A graph the student moves: `fn` in x and the one-letter `params`, with values read off it. */
 export type Play = {
   fn: string;
+  /** A second curve, in orange: another line to meet, or the curve before it moved. */
+  fn2?: string;
+  /** Dots that move with the sliders: each coordinate is an expression in the params. */
+  points?: [string, string][];
   params: { name: string; min: number; max: number; step: number; value: number }[];
   xRange: [number, number];
   yRange: [number, number];

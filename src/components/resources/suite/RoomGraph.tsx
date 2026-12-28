@@ -17,8 +17,9 @@ export function RoomGraph({ play }: { play: Play }) {
   const px = (x: number) => ((x - x0) / (x1 - x0)) * W;
   const py = (y: number) => H - ((y - y0) / (y1 - y0)) * H;
 
-  const path = useMemo(() => {
-    const node = parse(withParams(play.fn, values));
+  const [path, path2] = useMemo(() => [play.fn, play.fn2].map((fn) => {
+    if (!fn) return "";
+    const node = parse(withParams(fn, values));
     let d = "";
     let pen = false;
     for (let i = 0; i <= 240; i += 1) {
@@ -30,7 +31,8 @@ export function RoomGraph({ play }: { play: Play }) {
       pen = inside;
     }
     return d;
-  }, [play.fn, values, x0, x1, y0, y1]);
+  }), [play.fn, play.fn2, values, x0, x1, y0, y1]);
+  const dots = (play.points ?? []).map((p) => p.map((v) => evaluate(parse(withParams(v, values)), 0))).filter((p) => p.every(Number.isFinite));
 
   const ticks = (from: number, to: number) => {
     const gap = to - from > 16 ? 5 : to - from > 8 ? 2 : 1;
@@ -68,7 +70,11 @@ export function RoomGraph({ play }: { play: Play }) {
           ))}
           <line x1={0} x2={W} y1={py(0)} y2={py(0)} stroke="#41506b" strokeWidth="1.5" />
           <line x1={px(0)} x2={px(0)} y1={0} y2={H} stroke="#41506b" strokeWidth="1.5" />
+          {path2 && <path d={path2} fill="none" stroke="#c2570c" strokeWidth="3" strokeDasharray="9 5" strokeLinejoin="round" />}
           <path d={path} fill="none" stroke="#1c47a8" strokeWidth="3" strokeLinejoin="round" />
+          {dots.map(([x, y], i) => (
+            <circle key={i} cx={px(x)} cy={py(y)} r="6" fill="#0b1530" stroke="#fff" strokeWidth="2" />
+          ))}
         </svg>
         <div className="flex flex-col gap-4">
           {play.params.map((p) => (

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, Check, ChevronDown, Eye, Loader2, Route, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { masterySetAction, roomAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import type { ViewConcept } from "@/lib/resources/concept-map";
@@ -17,14 +17,18 @@ import { RoomGraph } from "./RoomGraph";
 import { SetRunner } from "./SetRunner";
 
 const KIND: Record<ViewSection["kind"], string> = {
-  start: "Start here",
+  start: "The whole idea",
+  try: "Try this first",
+  ready: "Ready check",
+  compare: "Two ways, side by side",
+  spot: "Find the wrong line",
   limits: "Works or breaks",
   idea: "The idea",
   formulas: "Formulas",
   example: "Worked example",
   finish: "Your turn: finish it",
   exam: "How the IB asks it",
-  mistakes: "Find the mistake",
+  mistakes: "Slips to avoid",
   deeper: "Go deeper",
   recall: "Say it from memory",
 };
@@ -95,6 +99,141 @@ function Start({ s }: { s: ViewSection }) {
   );
 }
 
+const good = "border-[#0f7a6e] bg-[#eef8f6]";
+const bad = "border-[#d9a19a] bg-[#fdf1ef]";
+
+/** One question inside the reading. A wrong pick says what went wrong and leaves the others open. */
+function QuickCheck({ c, onRight }: { c: NonNullable<ViewSection["check"]>[number]; onRight: (firstTime: boolean) => void }) {
+  const [picked, setPicked] = useState<number[]>([]);
+  const last = picked.at(-1);
+  const solved = picked.some((i) => c.options[i].right);
+  return (
+    <div className="mt-4 rounded-xl border border-[#c9d8f0] bg-[#f7faff] p-4">
+      <p className="text-sm font-bold text-[#1c47a8]">Quick check</p>
+      <Rich html={c.q} className="mt-1 text-[17px] font-semibold" />
+      <ul className={`mt-3 grid gap-2 ${c.options.length === 3 ? "lg:grid-cols-3" : "md:grid-cols-2"}`}>
+        {c.options.map((o, i) => (
+          <li key={i} className="min-w-0">
+            <button
+              type="button"
+              disabled={solved || picked.includes(i)}
+              onClick={() => {
+                setPicked([...picked, i]);
+                if (o.right) onRight(picked.length === 0);
+              }}
+              className={`flex h-full w-full items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-[#0b1530] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] ${picked.includes(i) ? (o.right ? good : bad) : "border-[#cbd5e3] bg-white enabled:hover:bg-[#edf2fb]"}`}
+            >
+              {picked.includes(i) && (o.right ? <Check aria-label="Right" className="size-4 shrink-0 text-[#0f7a6e]" /> : <X aria-label="Not this one" className="size-4 shrink-0 text-[#b42318]" />)}
+              <Rich html={o.a} className="min-w-0" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div role="status">
+        {last !== undefined && (
+          <div className={`mt-3 rounded-lg border px-4 py-3 ${c.options[last].right ? good : bad}`}>
+            <p className="font-bold">{c.options[last].right ? "Yes." : "Not this one. Read why, then pick again."}</p>
+            <Rich html={c.options[last].b} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A problem before the lesson. What others try, and what each try shows, stays closed until the student has had a go. */
+function TryFirst({ s }: { s: ViewSection }) {
+  const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" className={button.navy} onClick={() => setOpen(true)}>
+          <Eye aria-hidden className="size-4" /> I have tried: compare
+        </button>
+        <p className="text-[#41506b]">Give it three minutes on paper. A half answer is fine: it makes the next part easier to understand.</p>
+      </div>
+    );
+  return (
+    <>
+      <h4 className="mt-5 font-bold text-[#0b1530]">What students often try</h4>
+      <ul className="mt-2 flex flex-col gap-2">
+        {(s.items ?? []).map((t, i) => (
+          <li key={i} className="grid gap-x-6 gap-y-1 rounded-xl bg-[#f8fafd] px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <Rich html={t.a} className="font-semibold" />
+            <Rich html={t.b ?? ""} className="text-[#41506b] md:border-l md:border-[#dbe4f0] md:pl-6" />
+          </li>
+        ))}
+      </ul>
+      <Rich html={s.point ?? ""} className="mt-3 rounded-xl bg-[#eef8f6] px-4 py-3 text-[17px]" />
+    </>
+  );
+}
+
+function Compare({ s }: { s: ViewSection }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        {(s.ways ?? []).map((w, i) => (
+          <div key={i} className={`min-w-0 rounded-xl border-t-4 bg-[#f8fafd] p-4 ${i ? "border-[#e8780c]" : "border-[#1c47a8]"}`}>
+            <h4 className="font-bold text-[#0b1530]">{w.name}</h4>
+            <ol className="mt-2 flex flex-col gap-2.5">
+              {w.steps.map((x, k) => (
+                <li key={k} className="flex gap-3">
+                  <span aria-hidden className="font-mono text-[#5d6b85]">{k + 1}</span>
+                  <Rich html={x} className="min-w-0 flex-1" />
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 font-semibold text-[#0b1530]">Which would you choose here, and why? Decide before you look.</p>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-1 inline-flex items-center gap-1.5 rounded-lg py-1 font-semibold text-[#1c47a8] hover:underline">
+        <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} /> {open ? "Hide" : "Compare with ours"}
+      </button>
+      {open && <Rich html={s.point ?? ""} className="mt-2 rounded-lg bg-[#eef8f6] px-4 py-3" />}
+    </>
+  );
+}
+
+/** Wrong working, line by line: the student presses the first line that is wrong. */
+function Spot({ s }: { s: ViewSection }) {
+  const [picked, setPicked] = useState<number[]>([]);
+  const wrong = s.wrong ?? 0;
+  const found = picked.includes(wrong);
+  return (
+    <>
+      <p className="mt-3 text-[#41506b]">Press the first line that is wrong.</p>
+      <ol className="mt-2 flex flex-col gap-2">
+        {(s.items ?? []).map((l, i) => (
+          <li key={i}>
+            <button
+              type="button"
+              disabled={found || picked.includes(i)}
+              onClick={() => setPicked([...picked, i])}
+              className={`flex w-full items-center gap-3 rounded-lg border px-4 py-2.5 text-left text-[#0b1530] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] ${picked.includes(i) ? (i === wrong ? bad : good) : "border-[#cbd5e3] bg-white enabled:hover:bg-[#edf2fb]"}`}
+            >
+              <span aria-hidden className="font-mono text-[#5d6b85]">{i + 1}</span>
+              <Rich html={l.a} className="min-w-0 flex-1" />
+              {picked.includes(i) && <span className="shrink-0 text-sm font-bold">{i === wrong ? "Here" : i < wrong ? "This is right" : "Look earlier"}</span>}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div role="status">
+        {found && (
+          <div className="mt-3 rounded-xl bg-[#eef8f6] px-4 py-3">
+            <Rich html={s.how ?? ""} />
+            <p className="mt-2 font-bold text-[#0f7a6e]">Put right</p>
+            <Rich html={s.point ?? ""} />
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 /** Where the maths holds, beside where it breaks and why. */
 function Limits({ items }: { items: NonNullable<ViewSection["items"]> }) {
   return (
@@ -128,7 +267,7 @@ function Limits({ items }: { items: NonNullable<ViewSection["items"]> }) {
   );
 }
 
-function Section({ s, n, badge, onDrill, busy, ideas, onIdea }: { s: ViewSection; n: number; badge: string; onDrill: (s: ViewSection) => void; busy: boolean; ideas: ViewConcept[]; onIdea: (id: string) => void }) {
+function Section({ s, n, badge, onDrill, busy, ideas, onIdea, onCheck }: { s: ViewSection; n: number; badge: string; onDrill: (s: ViewSection) => void; busy: boolean; ideas: ViewConcept[]; onIdea: (id: string) => void; onCheck: (key: string, firstTime: boolean) => void }) {
   const items = s.items ?? [];
   return (
     <Panel as="article" className="scroll-mt-24 p-5 sm:p-7">
@@ -142,6 +281,9 @@ function Section({ s, n, badge, onDrill, busy, ideas, onIdea }: { s: ViewSection
       {s.html && <Rich html={s.html} className="mt-3 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />}
       {s.play && <RoomGraph play={s.play} />}
       {s.kind === "start" && <Start s={s} />}
+      {s.kind === "try" && <TryFirst s={s} />}
+      {s.kind === "compare" && <Compare s={s} />}
+      {s.kind === "spot" && <Spot s={s} />}
       {s.kind === "limits" && <Limits items={items} />}
       {s.kind === "formulas" && (
         <ul className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -172,6 +314,9 @@ function Section({ s, n, badge, onDrill, busy, ideas, onIdea }: { s: ViewSection
           ))}
         </ul>
       )}
+      {s.check?.map((c, i) => (
+        <QuickCheck key={i} c={c} onRight={(firstTime) => onCheck(`${s.id}/${i}`, firstTime)} />
+      ))}
       {s.drill && (
         <button type="button" className={`${button.navy} mt-5`} onClick={() => onDrill(s)} disabled={busy}>
           {busy && <Loader2 aria-hidden className="size-4 animate-spin" />} Practise this idea <ArrowRight aria-hidden className="size-4" />
@@ -226,12 +371,15 @@ export function ConceptRoom({
   const [loading, start] = useTransition();
   const [busy, build] = useTransition();
   const view = room?.of === topic.path ? room.view : null;
+  // Which quick checks were right, and whether at the first pick. It belongs to this visit: marks come from real questions.
+  const [checks, setChecks] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let latest = true;
     start(async () => {
       setError(null);
       setSet(null);
+      setChecks({});
       const res = await roomAction(slug, topic.path);
       if (!latest) return;
       if (!res.ok) return setError(res.error);
@@ -306,6 +454,9 @@ export function ConceptRoom({
     );
 
   const word = term ? all.get(term) : undefined;
+  const asked = view?.sections.reduce((n, s) => n + (s.check?.length ?? 0), 0) ?? 0;
+  const again = view?.sections.filter((s) => s.check?.some((_, i) => checks[`${s.id}/${i}`] === false)) ?? [];
+  const goTo = (id: string) => document.getElementById(`room-${id}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
   const first = view?.sections.map((s) => ideasIn(s.id)[0]).find(Boolean);
   return (
     <div className="flex flex-col gap-4" onClick={(e) => pickTerm(e, setTerm)} onKeyDown={(e) => pickTerm(e, setTerm)}>
@@ -335,10 +486,11 @@ export function ConceptRoom({
             <nav aria-label="In this room">
               <ol className="grid gap-x-6 border-t border-[#e3eaf3] p-3 md:grid-cols-2">
                 {view.sections.map((s, i) => (
-                  <li key={s.id}>
+                  <li key={s.id} className={s.stage ? "md:col-span-2" : undefined}>
+                    {s.stage && <p className="px-2 pb-1 pt-2 text-sm font-bold text-[#0b1530]">{s.stage}</p>}
                     <button
                       type="button"
-                      onClick={() => document.getElementById(`room-${s.id}`)?.scrollIntoView({ block: "start", behavior: "smooth" })}
+                      onClick={() => goTo(s.id)}
                       className="flex w-full gap-2 rounded-lg px-2 py-1.5 text-left text-[#0b1530] hover:bg-[#edf2fb]"
                     >
                       <span className="w-5 shrink-0 font-mono text-[#5d6b85]">{i + 1}</span>
@@ -351,8 +503,33 @@ export function ConceptRoom({
             </nav>
           </details>
           {view.sections.map((s, i) => (
-            <Section key={s.id} s={s} n={i + 1} badge={labels.tiers.badge} onDrill={(x) => drill(x, x.id)} busy={busy} ideas={ideasIn(s.id)} onIdea={openPath} />
+            <Fragment key={s.id}>
+              {s.stage && (
+                <h3 className="mt-4 flex items-center gap-3 font-['Plus_Jakarta_Sans',sans-serif] text-lg font-extrabold text-[#1b3a6b] after:h-px after:flex-1 after:bg-[#cbd5e3]">{s.stage}</h3>
+              )}
+              <Section s={s} n={i + 1} badge={labels.tiers.badge} onDrill={(x) => drill(x, x.id)} busy={busy} ideas={ideasIn(s.id)} onIdea={openPath} onCheck={(key, firstTime) => setChecks((all) => ({ ...all, [key]: firstTime }))} />
+            </Fragment>
           ))}
+          {Object.keys(checks).length > 0 && (
+            <Panel className="p-5 sm:p-7">
+              <h3 className="text-lg font-extrabold text-[#0b1530]">Your quick checks</h3>
+              <p className="mt-1 text-[#41506b]">{`${Object.values(checks).filter(Boolean).length} of ${asked} right at the first pick, ${asked - Object.keys(checks).length} not answered yet.`}</p>
+              {again.length > 0 && (
+                <>
+                  <p className="mt-3 font-semibold text-[#0b1530]">Read these once more:</p>
+                  <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+                    {again.map((s) => (
+                      <li key={s.id}>
+                        <button type="button" onClick={() => goTo(s.id)} className="font-semibold text-[#1c47a8] hover:underline">
+                          {s.title}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </Panel>
+          )}
           {view.more > 0 ? (
             <ErrorNote error={`Your trial opens the start of every room. ${view.more} more parts of this one open with the full course.`} slug={slug} tone="note" />
           ) : (

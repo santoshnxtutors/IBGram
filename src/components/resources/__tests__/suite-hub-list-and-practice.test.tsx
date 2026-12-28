@@ -275,6 +275,45 @@ describe("Concept room", () => {
     expect(actions.masterySetAction).toHaveBeenCalledWith("m", { picks: [{ topic: "algebra/quadratics", section: "quadratic-graphs" }], size: 6 });
   });
 
+  it("lets a student try first, explains a wrong pick, finds the slip, and says what to read again", async () => {
+    const option = (a: string, b: string, right = false) => ({ a: `<p>${a}</p>`, b: `<p>${b}</p>`, right });
+    actions.roomAction.mockResolvedValue({
+      ok: true,
+      room: {
+        ...view,
+        sections: [
+          { id: "try", stage: "Part 1", title: "Try it", kind: "try", html: "<p>How wide?</p>", items: [{ a: "<p>Guess</p>", b: "<p>Slow</p>" }], point: "<p>There is a rule.</p>" },
+          { ...view.sections[0], check: [{ q: "<p>What is it?</p>", options: [option("Line", "A line does not bend."), option("Curve", "It bends.", true), option("Circle", "It does not close.")] }] },
+          { id: "two", title: "Two ways", kind: "compare", html: "<p>Solve</p>", ways: [{ name: "Graph", steps: ["<p>Draw</p>"] }, { name: "Algebra", steps: ["<p>Divide</p>"] }], point: "<p>Algebra is exact.</p>" },
+          { id: "slip", title: "Find it", kind: "spot", html: "<p>Working</p>", items: [{ a: "<p>2x = 4</p>", b: null }, { a: "<p>x = 8</p>", b: null }, { a: "<p>So 8</p>", b: null }], wrong: 1, how: "<p>Divide, do not multiply.</p>", point: "<p>x = 2</p>" },
+        ],
+      },
+    });
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Concept room/);
+    expect(screen.queryByText("There is a rule.")).toBeNull();
+    await click("I have tried: compare");
+    expect(screen.getByText("There is a rule.")).toBeInTheDocument();
+
+    await click(/^Line$/);
+    expect(screen.getByText("A line does not bend.")).toBeInTheDocument();
+    expect(screen.queryByText("Your quick checks")).toBeNull();
+    await click(/^Curve$/);
+    expect(screen.getByText("It bends.")).toBeInTheDocument();
+    expect(screen.getByText(/0 of 1 right at the first pick/)).toBeInTheDocument();
+    expect(screen.getByText("Read these once more:")).toBeInTheDocument();
+
+    expect(screen.queryByText("Algebra is exact.")).toBeNull();
+    await click("Compare with ours");
+    expect(screen.getByText("Algebra is exact.")).toBeInTheDocument();
+
+    await click(/So 8/);
+    expect(screen.getByText("Look earlier")).toBeInTheDocument();
+    expect(screen.queryByText("Divide, do not multiply.")).toBeNull();
+    await click(/x = 8/);
+    expect(screen.getByText("Divide, do not multiply.")).toBeInTheDocument();
+  });
+
   describe("concept path", () => {
     const idea = (id: string, name: string, level: number, more = {}) => ({ id, name, level, say: `<p>${name} means this.</p>`, needs: [], next: [], up: [], down: [], open: null, ...more });
     const concepts = [
