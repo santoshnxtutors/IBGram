@@ -3,7 +3,7 @@
 import { ArrowRight, Check, ChevronDown, Eye, Loader2, PenLine, Route, X } from "lucide-react";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
-import { masterySetAction, roomAction } from "@/app/(dashboard)/student/resources/suite-actions";
+import { masterySetAction, roomAction, typeQuestionsAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import type { ViewConcept } from "@/lib/resources/concept-map";
 import type { ViewQuestion } from "@/lib/resources/questions";
 import type { ViewRoom, ViewSection } from "@/lib/resources/room";
@@ -12,6 +12,7 @@ import type { CourseLabels } from "@/lib/resources/programme";
 
 import { Rich } from "../Rich";
 import { ConceptPath, pickTerm, TermCard } from "./ConceptPath";
+import { TypeBody, TypeHead, TypeList, TypeRun } from "./ExamType";
 import { ListContext } from "./list-context";
 import { button, ErrorNote, Eyebrow, Panel } from "./parts";
 import { RoomGraph } from "./RoomGraph";
@@ -29,6 +30,8 @@ const KIND: Record<ViewSection["kind"], string> = {
   formulas: "Formulas",
   example: "Worked example",
   finish: "Your turn: finish it",
+  types: "Exam questions, type by type",
+  type: "Exam question type",
   exam: "How the IB asks it",
   mistakes: "Slips to avoid",
   deeper: "Go deeper",
@@ -307,7 +310,10 @@ function DepthSwitch({ value, onPick, has, label }: { value: Depth; onPick: (d: 
   );
 }
 
-function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onCheck }: { s: ViewSection; depth: Depth; n: number; badge: string; onDrill: (s: ViewSection) => void; busy: boolean; ideas: ViewConcept[]; onIdea: (id: string) => void; onCheck: (key: string, firstTime: boolean) => void }) {
+/** What an exam question type needs of the room around it: the other parts, and our questions of its type. */
+type Around = { view: ViewRoom; titles: ReadonlyMap<string, string>; goTo: (id: string) => void; onOurs: (s: ViewSection) => void };
+
+function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onCheck, around }: { s: ViewSection; depth: Depth; n: number; badge: string; onDrill: (s: ViewSection) => void; busy: boolean; ideas: ViewConcept[]; onIdea: (id: string) => void; onCheck: (key: string, firstTime: boolean) => void; around: Around }) {
   const items = s.items ?? [];
   // A choice made in this part holds until the choice for the whole room changes.
   const [own, setOwn] = useState<{ under: Depth; depth: Depth } | null>(null);
@@ -329,8 +335,12 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
         </div>
         <h3 className="mt-1 font-['Plus_Jakarta_Sans',sans-serif] text-xl font-extrabold tracking-tight text-[#0b1530]">{s.title}</h3>
       </div>
+      {s.type && <TypeHead t={s.type} />}
+      {s.type && <h4 className="mt-5 text-lg font-bold text-[#0b1530]">{`Model question (${s.type.marks} ${s.type.marks === 1 ? "mark" : "marks"})`}</h4>}
       {text && <Rich html={text} className="mt-3 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />}
-      {s.play && <RoomGraph play={s.play} />}
+      {s.play && !s.type && <RoomGraph play={s.play} />}
+      {s.kind === "types" && <TypeList view={around.view} badge={badge} goTo={around.goTo} />}
+      {s.kind === "type" && <TypeBody s={s} titles={around.titles} goTo={around.goTo} onOurs={around.onOurs} busy={busy} />}
       {s.kind === "start" && <Start s={s} />}
       {s.kind === "try" && <TryFirst s={s} />}
       {s.kind === "compare" && <Compare s={s} />}
@@ -504,6 +514,8 @@ export function ConceptRoom({
   const [path, setPath] = useState<string | null>(null);
   const [term, setTerm] = useState<string | null>(null);
   const [set, setSet] = useState<{ title: string; from: string | null; questions: ViewQuestion[]; notice: string | null; reveal: boolean } | null>(null);
+  // Our own questions of one exam type; the way back is the part that shows how to solve it.
+  const [ours, setOurs] = useState<{ from: ViewSection; turn: number; questions: ViewQuestion[]; notice: string | null; reveal: boolean } | null>(null);
   const [back, setBack] = useState<string | null>(null);
   const [loading, start] = useTransition();
   const [busy, build] = useTransition();
@@ -516,6 +528,7 @@ export function ConceptRoom({
     start(async () => {
       setError(null);
       setSet(null);
+      setOurs(null);
       setChecks({});
       const res = await roomAction(slug, topic.path);
       if (!latest) return;
@@ -531,11 +544,11 @@ export function ConceptRoom({
   const target = back ?? section;
   const jumped = useRef<string | null>(null);
   useEffect(() => {
-    if (!view || set || !target || jumped.current === target) return;
+    if (!view || set || ours || !target || jumped.current === target) return;
     jumped.current = target;
     // At once: a slow scroll would aim at where the part was before the pictures above it were drawn.
     document.getElementById(`room-${target}`)?.scrollIntoView?.({ block: "start", behavior: "instant" });
-  }, [view, set, target]);
+  }, [view, set, ours, target]);
 
   const [depth, setDepth] = useDepth();
   const depths = DEPTHS.filter((d) => d === "full" || view?.sections.some((s) => (d === "simple" ? s.easy : s.deep)));
@@ -544,7 +557,7 @@ export function ConceptRoom({
     const here = [...(writing?.values() ?? [])].filter((w) => w.topic === topic.path);
     return { written: new Set(here.map((w) => w.section)), again: new Set(here.filter((w) => w.said === "not").map((w) => w.section)) };
   }, [writing, topic.path]);
-  const at = useReading(view, !!path || !!set);
+  const at = useReading(view, !!path || !!set || !!ours);
 
   const all = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
   const wide = !!path && all.size > 0 && !set;
@@ -573,6 +586,28 @@ export function ConceptRoom({
       setSet({ title: s.title, from, questions: res.questions, notice: res.notice ?? null, reveal: !!res.reveal });
       window.scrollTo({ top: 0 });
     });
+
+  const openOurs = (s: ViewSection) =>
+    build(async () => {
+      setError(null);
+      const res = await typeQuestionsAction(slug, topic.path, s.id);
+      if (!res.ok) {
+        setOurs(null);
+        jump(s.id);
+        return setError(res.error);
+      }
+      setTerm(null);
+      setOurs((was) => ({ from: s, turn: (was?.turn ?? 0) + 1, questions: res.questions, notice: res.notice, reveal: res.reveal }));
+      window.scrollTo({ top: 0 });
+    });
+
+  if (ours) {
+    const leave = () => {
+      jump(ours.from.id);
+      setOurs(null);
+    };
+    return <TypeRun key={ours.turn} slug={slug} topic={topic} title={ours.from.title} set={ours} onExit={leave} onMore={() => openOurs(ours.from)} busy={busy} />;
+  }
 
   if (set) {
     const leave = () => {
@@ -608,7 +643,8 @@ export function ConceptRoom({
   const word = term ? all.get(term) : undefined;
   const asked = view?.sections.reduce((n, s) => n + (s.check?.length ?? 0), 0) ?? 0;
   const again = view?.sections.filter((s) => s.check?.some((_, i) => checks[`${s.id}/${i}`] === false)) ?? [];
-  const goTo = (id: string) => document.getElementById(`room-${id}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  const goTo = (id: string) => document.getElementById(`room-${id}`)?.scrollIntoView({ block: "start", behavior: "instant" });
+  const titles = new Map(view?.sections.map((s) => [s.id, s.title]));
   const first = view?.sections.map((s) => ideasIn(s.id)[0]).find(Boolean);
   return (
     <div className="flex flex-col gap-4" onClick={(e) => pickTerm(e, setTerm)} onKeyDown={(e) => pickTerm(e, setTerm)}>
@@ -657,7 +693,7 @@ export function ConceptRoom({
                     )}
                     <PartContext.Provider value={{ topic: topic.path, title: topic.title, section: s.id, part: s.title, back: section === s.id && marks.written.has(s.id) }}>
                       <div data-part={s.id}>
-                        <Section s={s} depth={depth} n={i + 1} badge={labels.tiers.badge} onDrill={(x) => drill(x, x.id)} busy={busy} ideas={ideasIn(s.id)} onIdea={openPath} onCheck={(key, firstTime) => setChecks((all) => ({ ...all, [key]: firstTime }))} />
+                        <Section s={s} depth={depth} n={i + 1} badge={labels.tiers.badge} onDrill={(x) => drill(x, x.id)} busy={busy} ideas={ideasIn(s.id)} onIdea={openPath} onCheck={(key, firstTime) => setChecks((all) => ({ ...all, [key]: firstTime }))} around={{ view, titles, goTo, onOurs: openOurs }} />
                       </div>
                     </PartContext.Provider>
                   </Fragment>

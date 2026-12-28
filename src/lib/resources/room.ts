@@ -3,6 +3,7 @@ import { evaluate, parse } from "@/lib/studio/maths";
 import { type ConceptMap, type SectionIndex, termWriter } from "./concept-map";
 import { diagramErrors, replaceDiagrams } from "./diagram";
 import { readout, valueOf, withParams, type Play } from "./room-graph";
+import { isPattern } from "./patterns";
 import { plainText, renderRich, texErrors } from "./rich";
 import { NOTE } from "./writing";
 
@@ -16,6 +17,31 @@ import { NOTE } from "./writing";
  */
 
 export type Step = { do: string; why?: string; blank?: boolean };
+
+/**
+ * One question type of the exam, taught whole: how to know it, the plan, a model answer with its marks,
+ * what changes when the question changes, and one to do alone. The question is ours; only the type is the exam's.
+ * `pattern` names the type of our own questions (patterns.ts), so the part can open real ones.
+ */
+export type ExamType = {
+  pattern: string[];
+  /** The words that give it away, for the list of types. */
+  clue: string;
+  /** What it is marked on: "Criterion A". */
+  for: string;
+  marks: number;
+  spot: string;
+  plan: string[];
+  stem: string;
+  /** `see`: the section that teaches the idea this line uses. */
+  steps: { do: string; why: string; marks?: number; see?: string }[];
+  trap: string;
+  twists: { change: string; then: string }[];
+  yours: { q: string; a: string };
+  /** A well-known problem: the name people know it by. */
+  famous?: string;
+  play?: Play;
+};
 
 /** A quick check inside the reading: every option says why it is right, or what went wrong to get there. */
 export type Check = { q: string; options: { t: string; say: string; right?: boolean }[] };
@@ -42,6 +68,9 @@ export type RoomSection = Base &
     | { kind: "formulas"; items: { name: string; tex: string; when: string; booklet?: boolean }[] }
     /** `finish`: the steps marked `blank` are the student's to do before they are shown. */
     | { kind: "example" | "finish"; stem: string; steps: Step[] }
+    /** The list of question types: drawn from the "type" sections, so it is never out of step with them. */
+    | { kind: "types"; text: string }
+    | ({ kind: "type" } & ExamType)
     | { kind: "exam"; items: { ask: string; win: string }[] }
     | { kind: "mistakes"; items: { wrong: string; fix: string }[] }
     | { kind: "recall"; items: { q: string; a: string }[] }
@@ -49,7 +78,7 @@ export type RoomSection = Base &
 
 export type Room = { title: string; minutes: number; big: string; sections: RoomSection[] };
 
-export const ROOM_KINDS = ["start", "try", "ready", "compare", "spot", "limits", "idea", "deeper", "formulas", "example", "finish", "exam", "mistakes", "recall"] as const;
+export const ROOM_KINDS = ["start", "try", "ready", "compare", "spot", "limits", "idea", "deeper", "formulas", "example", "finish", "types", "type", "exam", "mistakes", "recall"] as const;
 /** A trial reads the opening of every room; the rest opens with the course. */
 export const TRIAL_SECTIONS = 2;
 
@@ -91,7 +120,10 @@ function ownTexts(s: RoomSection): string[] {
     case "idea":
     case "deeper":
     case "ready":
+    case "types":
       return [s.text];
+    case "type":
+      return [s.clue, s.for, s.spot, ...s.plan, s.stem, ...s.steps.flatMap((x) => [x.do, x.why]), s.trap, ...s.twists.flatMap((t) => [t.change, t.then]), s.yours.q, s.yours.a, ...(s.famous === undefined ? [] : [s.famous])];
     case "try":
       return [s.stem, ...s.tries.flatMap((t) => [t.did, t.shows]), s.now];
     case "compare":
@@ -134,8 +166,16 @@ export function roomErrors(room: Room): string[] {
     if (s.kind === "compare" && s.ways.length !== 2) say("compares two ways");
     if (s.kind === "spot" && !s.lines[s.wrong]) say("names no wrong line");
     for (const c of s.check ?? []) if (c.options.length < 3 || c.options.filter((o) => o.right).length !== 1) say(`check "${c.q.slice(0, 40)}" needs three options or more, one of them right`);
-    if ((s.kind === "idea" || s.kind === "deeper") && s.play) playErrors(s.play).forEach(say);
+    if ((s.kind === "idea" || s.kind === "deeper" || s.kind === "type") && s.play) playErrors(s.play).forEach(say);
+    if (s.kind === "type") {
+      for (const p of s.pattern) if (!isPattern(p)) say(`no question type "${p}"`);
+      const given = s.steps.reduce((n, x) => n + (x.marks ?? 0), 0);
+      if (given !== s.marks) say(`the lines give ${given} marks, the question ${s.marks}`);
+      for (const x of s.steps) if (x.see && !room.sections.some((o) => o.id === x.see)) say(`no section "${x.see}"`);
+      if (s.plan.length < 2 || s.twists.length < 2) say("needs a plan and two changes or more");
+    }
   }
+  if (room.sections.some((s) => s.kind === "type") !== room.sections.some((s) => s.kind === "types")) out.push("question types need their list, and the list needs types");
   return out;
 }
 
@@ -154,6 +194,8 @@ export type ViewSection = Pick<Base, "id" | "title" | "extended" | "drill" | "sk
   ways?: { name: string; steps: string[] }[];
   /** "spot" only: the line that goes wrong. */
   wrong?: number;
+  /** "type" only: rich texts as HTML. `ours`: how many of our questions of this type this learner holds. */
+  type?: Omit<ExamType, "pattern" | "stem" | "play"> & { ours?: number };
   /** The same idea in simpler words, and what to read after it to go further. */
   easy?: string;
   deep?: string;
@@ -185,6 +227,26 @@ function ownView(s: RoomSection, base: ViewSection, w: (text: string) => string)
     case "deeper":
     case "ready":
       return { ...base, html: w(s.text), play: s.play };
+    case "types":
+      return { ...base, html: w(s.text) };
+    case "type":
+      return {
+        ...base,
+        html: w(s.stem),
+        play: s.play,
+        type: {
+          clue: renderRich(s.clue),
+          for: plainText(s.for),
+          marks: s.marks,
+          spot: w(s.spot),
+          plan: s.plan.map(w),
+          steps: s.steps.map((x) => ({ ...x, do: w(x.do), why: w(x.why) })),
+          trap: w(s.trap),
+          twists: s.twists.map((t) => ({ change: w(t.change), then: w(t.then) })),
+          yours: { q: w(s.yours.q), a: w(s.yours.a) },
+          ...(s.famous && { famous: plainText(s.famous) }),
+        },
+      };
     case "try":
       return { ...base, html: w(s.stem), items: s.tries.map((t) => ({ a: w(t.did), b: w(t.shows) })), point: w(s.now) };
     case "compare":
@@ -230,7 +292,14 @@ export function toViewRoom(room: Room, { map = null, topic, ...reader }: Reader 
 
 /** What the course page needs to know about a room, with none of its text. */
 export function indexOf(room: Room): SectionIndex[] {
-  return room.sections.map(({ id, extended, skills, drill }) => ({ id, ...(extended && { extended }), ...(skills?.length && { skills }), ...(drill && { drill }) }));
+  return room.sections.map(({ id, extended, skills, drill, ...s }) => ({ id, ...(extended && { extended }), ...(skills?.length && { skills }), ...(drill && { drill }), ...(s.kind === "type" && { pattern: s.pattern }) }));
+}
+
+/** For each question type, the section that shows how to solve it. */
+export function sectionsByPattern(sections: readonly SectionIndex[], extended: boolean): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const s of sections) if (extended || !s.extended) for (const p of s.pattern ?? []) out[p] ??= s.id;
+  return out;
 }
 
 /** For each bank skill, the section that teaches it: a wrong answer links there. */
@@ -256,6 +325,8 @@ export function placesOf(s: RoomSection): Record<string, string | null> {
         return each(s.items.map((i) => i.wrong));
       case "recall":
         return each(s.items.map((i) => i.q));
+      case "type":
+        return { model: plain(s.stem), yours: plain(s.yours.q) };
       default:
         return {};
     }

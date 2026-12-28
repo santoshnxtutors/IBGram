@@ -704,8 +704,56 @@ export async function roomAction(slug: string, topic: string) {
     if (!g.ok) return g;
     const path = cleanTopic(g.open, topic);
     const [room, map] = path ? await Promise.all([roomOf(g.open.pool.id, path), mapOf(g.open.pool.id)]) : [null, null];
-    if (!room) return { ok: false as const, error: "This topic has no concept room yet." };
-    return { ok: true as const, room: toViewRoom(room, { extended: g.open.extended, trial: !!g.trial, map, topic: path ?? undefined }) };
+    if (!room || !path) return { ok: false as const, error: "This topic has no concept room yet." };
+    const view = toViewRoom(room, { extended: g.open.extended, trial: !!g.trial, map, topic: path });
+    if (view.sections.some((s) => s.type)) {
+      const held = await prisma.resQuestion.groupBy({ by: ["pattern"], where: ofType(g.open, path), _count: true });
+      const count = new Map(held.map((h) => [h.pattern, h._count]));
+      for (const s of room.sections) {
+        const shown = s.kind === "type" ? view.sections.find((v) => v.id === s.id)?.type : null;
+        if (s.kind === "type" && shown) shown.ours = s.pattern.reduce((n, p) => n + (count.get(p) ?? 0), 0);
+      }
+    }
+    return { ok: true as const, room: view };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** A topic's practice questions this learner holds. Ladder rungs open in order and mocks stay unseen, so neither is here. */
+const ofType = (open: OpenSuite, topic: string): Prisma.ResQuestionWhereInput => ({
+  productId: open.pool.id,
+  topic,
+  status: "published",
+  mode: { in: ["bank", "mastery"] },
+  OR: [{ year: null }, { year: { in: open.years } }],
+  ...(!open.extended && { extended: false }),
+});
+
+const TYPE_SET = 5;
+
+/** Our own questions of the type a room section has just shown how to solve: new ones first, the easier ones before the harder. */
+export async function typeQuestionsAction(slug: string, topic: string, section: string) {
+  try {
+    const g = await gate(slug, true);
+    if (!g.ok) return g;
+    const path = cleanTopic(g.open, topic);
+    const room = path ? await roomOf(g.open.pool.id, path) : null;
+    const s = room && openSections(room, { extended: g.open.extended, trial: !!g.trial }).shown.find((x) => x.id === section);
+    if (!path || !s || s.kind !== "type") return NOT_YOURS;
+    const rows = await prisma.resQuestion.findMany({ where: { ...ofType(g.open, path), pattern: { in: s.pattern } }, select: { id: true, difficulty: true } });
+    if (rows.length === 0) return { ok: false as const, error: "There are no questions of this type here yet." };
+    const tried = new Set((await prisma.resMark.findMany({ where: { userId: g.userId, questionId: { in: rows.map((r) => r.id) } }, select: { questionId: true } })).map((m) => m.questionId));
+    const chosen = rows
+      .map((r) => ({ ...r, rank: (tried.has(r.id) ? 100 : 0) + r.difficulty + Math.random() * 0.9 }))
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, TYPE_SET);
+    const order = new Map(chosen.sort((a, b) => a.difficulty - b.difficulty).map((r, i) => [r.id, i]));
+    const questions = await questionsOf(g.open.pool.id, { ids: [...order.keys()], years: g.open.years, extended: g.open.extended });
+    const share = await trialShare(g, questions.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)));
+    if (!share.ok) return share;
+    if (g.reveal) await markServed(g.reveal, share.questions.map((q) => q.id));
+    return { ok: true as const, questions: share.questions.map(toView), notice: noticeOf(g, share.blocked), reveal: !!g.reveal };
   } catch (error) {
     return failed(error);
   }

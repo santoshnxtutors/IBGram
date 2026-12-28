@@ -12,7 +12,7 @@ import { renderRich } from "./rich";
 import { placeKey, SAIDS, type WritingItem } from "./writing";
 import { writingOf } from "./writing-db";
 import type { SavedKind } from "./review-plan";
-import { sectionsBySkill } from "./room";
+import { sectionsByPattern, sectionsBySkill } from "./room";
 import { roomIndex } from "./rooms";
 import { savedOf, type SavedRow } from "./saved";
 import type { OpenSuite } from "./suite";
@@ -57,6 +57,8 @@ export type TopicView = {
   papers?: Partial<Record<PaperKey, { total: number; done: number }>>;
   /** The topic has a Concept Room: bank skill -> the section that teaches it ({} when no section names one). */
   room?: Record<string, string>;
+  /** Question type (patterns.ts) -> the section that shows how to solve it; absent when the room teaches none. */
+  how?: Record<string, string>;
 };
 
 export type SkillView = {
@@ -245,6 +247,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       }
     }
 
+    const how = sectionsByPattern(rooms.get(ref.path) ?? [], open.extended);
     topics.push({
       path: ref.path,
       branch: ref.branch.title,
@@ -253,6 +256,7 @@ export async function suiteDashboard(userId: string, open: OpenSuite): Promise<D
       extended: !!ref.topic.extended,
       keyIdeas: ref.topic.keyIdeas ?? null,
       ...(rooms.has(ref.path) && { room: sectionsBySkill(rooms.get(ref.path)!, open.extended) }),
+      ...(Object.keys(how).length > 0 && { how }),
       bank: { total: bank.length, done: bank.filter((q) => mark.has(q.id)).length },
       ...(open.extended && { lowerBank: { total: lowerBank.length, done: lowerBank.filter((q) => mark.has(q.id)).length } }),
       ladder: { total: ladderQs.length, rungs, passed: rungs.filter((r) => r.passed).length },

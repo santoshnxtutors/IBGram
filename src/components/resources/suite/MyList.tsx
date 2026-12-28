@@ -556,7 +556,8 @@ function ReviewRun({ title, items, slug, onDone }: { title: string; items: RunIt
   );
 }
 
-function ReviewCard({ slug, q, number, item, reveal }: { slug: string; q: ViewQuestion; number: number; item: RunItem; reveal: boolean }) {
+/** One question on its own: answered, checked, and any part opened. A `loose` item is in no list, so nothing is asked about reminders. */
+export function ReviewCard({ slug, q, number, item, reveal }: { slug: string; q: ViewQuestion; number: number; item: RunItem; reveal: boolean }) {
   const [answers, setAnswers] = useState<PartAnswers>({});
   const [ticks, setTicks] = useState<PartTicks>({});
   const [paper, setPaper] = useState<Record<string, boolean>>({});

@@ -8,10 +8,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const store = vi.hoisted(() => ({ questions: [] as Row[], marks: [] as Row[], sittings: [] as Row[], attempts: [] as Row[], saved: [] as Row[], remarks: [] as Row[], writing: [] as Row[], progress: null as unknown, notices: [] as Row[] }));
 const db = vi.hoisted(() => {
+  const TYPE = (id: string, pattern: string[]) => ({ id, title: id, kind: "type", pattern, clue: "C", for: "Criterion D", marks: 1, spot: "S", plan: ["1", "2"], stem: "Q", steps: [{ do: "D", why: "W", marks: 1 }], trap: "T", twists: [{ change: "A", then: "B" }, { change: "A", then: "B" }], yours: { q: "Q", a: "A" } });
   const sameItem = (r: Row, w: Row) => r.userId === w.userId && r.productId === w.productId && r.kind === w.kind && r.ref === w.ref;
   const client: Row = {
     resQuestion: {
-      findMany: async ({ where }: Row) => store.questions.filter((q) => (!where.id || where.id.in.includes(q.id)) && (!where.mode || q.mode === where.mode) && (!where.mock || q.mock === where.mock)),
+      findMany: async ({ where }: Row) => store.questions.filter((q) => (!where.id || where.id.in.includes(q.id)) && (!where.mode || (where.mode.in ?? [where.mode]).includes(q.mode)) && (!where.mock || q.mock === where.mock) && (!where.pattern || where.pattern.in.includes(q.pattern)) && (where.extended === undefined || q.extended === where.extended)),
+      groupBy: async ({ where }: Row) => {
+        const rows = store.questions.filter((q) => where.mode.in.includes(q.mode) && (where.extended === undefined || q.extended === where.extended));
+        return [...new Set(rows.map((q) => q.pattern))].map((pattern) => ({ pattern, _count: rows.filter((q) => q.pattern === pattern).length }));
+      },
     },
     resMark: {
       findMany: async ({ where }: Row) => store.marks.filter((m) => !where.questionId || where.questionId.in.includes(m.questionId)),
@@ -67,7 +72,7 @@ const db = vi.hoisted(() => {
     resRoom: {
       findFirst: async ({ where }: Row) =>
         where.topic === "algebra/one"
-          ? { content: { title: "One", minutes: 5, big: "B", sections: [{ id: "idea", title: "Idea", kind: "idea", text: "T" }, { id: "recall", title: "Say it", kind: "recall", items: [{ q: "Why?", a: "So." }] }, { id: "hard", title: "Hard", kind: "idea", text: "T", extended: true }] } }
+          ? { content: { title: "One", minutes: 5, big: "B", sections: [{ id: "idea", title: "Idea", kind: "idea", text: "T" }, { id: "recall", title: "Say it", kind: "recall", items: [{ q: "Why?", a: "So." }] }, { id: "hard", title: "Hard", kind: "idea", text: "T", extended: true }, { id: "types", title: "Types", kind: "types", text: "T" }, TYPE("best", ["m-optimise"]), { ...TYPE("prove", ["m-proof"]), extended: true }] } }
           : null,
     },
     resWriting: {
@@ -264,6 +269,38 @@ describe("writing in a concept room", () => {
     course.extended = true;
     good(await act.saveWritingAction("myp", "algebra/one", "hard", "note", { text: "mine" }));
     expect(store.writing).toHaveLength(1);
+  });
+});
+
+describe("our own questions of one exam type", () => {
+  beforeEach(() => {
+    store.questions.push(...[4, 1, 3, 2, 5, 3].map((difficulty, i) => question(`o${i}`, { pattern: "m-optimise", difficulty })), question("x1", { pattern: "m-optimise", extended: true }), question("p1", { pattern: "m-optimise", mode: "paper" }), question("r1", { pattern: "m-optimise", mode: "ladder", rung: 5 }), question("v1", { pattern: "m-proof" }));
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ids = (res: any) => good(res).questions.map((q: Row) => q.id);
+
+  it("gives a few, new ones first and easier before harder, with no answers in them", async () => {
+    course.extended = false;
+    store.marks.push({ userId: "u1", questionId: "o1", best: 1, max: 5 });
+    const res = good(await act.typeQuestionsAction("myp", "algebra/one", "best"));
+    expect(res.questions.map((q: Row) => q.difficulty)).toEqual([2, 3, 3, 4, 5]);
+    expect(ids(res)).not.toContain("o1");
+    expect(JSON.stringify(res)).not.toContain("SECRET");
+    course.extended = true;
+  });
+
+  it("counts what this student holds, and never a mock or a closed rung", async () => {
+    const room = good(await act.roomAction("myp", "algebra/one")).room;
+    const ours = (id: string) => room.sections.find((s: Row) => s.id === id)?.type?.ours;
+    expect([ours("best"), ours("prove")]).toEqual([7, 1]);
+    for (let i = 0; i < 6; i += 1) for (const id of ids(await act.typeQuestionsAction("myp", "algebra/one", "best"))) expect(["p1", "r1", "v1"]).not.toContain(id);
+  });
+
+  it("opens only a type the student may read", async () => {
+    course.extended = false;
+    for (const id of ["prove", "idea", "gone"]) expect((await act.typeQuestionsAction("myp", "algebra/one", id)).ok).toBe(false);
+    course.extended = true;
+    expect(ids(await act.typeQuestionsAction("myp", "algebra/one", "prove"))).toEqual(["v1"]);
   });
 });
 

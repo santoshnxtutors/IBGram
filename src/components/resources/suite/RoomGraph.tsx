@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 
-import { readout, valueOf, withParams, type Play } from "@/lib/resources/room-graph";
+import { gridGap, readout, valueOf, withParams, type Play } from "@/lib/resources/room-graph";
 import { evaluate, parse } from "@/lib/studio/maths";
 
 const W = 640;
@@ -46,7 +46,7 @@ export function RoomGraph({ play }: { play: Play }) {
   };
 
   const ticks = (from: number, to: number) => {
-    const gap = to - from > 16 ? 5 : to - from > 8 ? 2 : 1;
+    const gap = gridGap(to - from);
     const out: number[] = [];
     // Not on the frame itself, where a number would be cut off.
     for (let t = Math.ceil(from / gap) * gap; t < to; t += gap) if (t > from) out.push(t);
@@ -73,7 +73,7 @@ export function RoomGraph({ play }: { play: Play }) {
             <g key={`y${t}`}>
               <line x1={0} x2={W} y1={py(t)} y2={py(t)} stroke="#e6ecf5" />
               {t !== 0 && (
-                <text x={Math.max(18, px(0) - 6)} y={py(t) + 4} textAnchor="end" fontSize="13" className="max-sm:text-[22px]" fill="#5d6b85">
+                <text x={Math.max(4 + 8 * String(t).length, px(0) - 6)} y={py(t) + 4} textAnchor="end" fontSize="13" className="max-sm:text-[22px]" fill="#5d6b85">
                   {String(t).replace("-", "−")}
                 </text>
               )}
@@ -98,6 +98,16 @@ export function RoomGraph({ play }: { play: Play }) {
           ))}
           {path2 && <path d={path2} fill="none" stroke="#c2570c" strokeWidth="3" strokeDasharray="9 5" strokeLinejoin="round" />}
           {path && <path d={path} fill="none" stroke="#1c47a8" strokeWidth="3" strokeLinejoin="round" />}
+          {play.axes && (
+            <>
+              <text x={W - 8} y={py(0) - 8} textAnchor="end" fontSize="15" className="max-sm:text-[24px]" fill="#41506b" fontWeight="600" stroke="#fbfcfe" strokeWidth="5" paintOrder="stroke">
+                {play.axes[0]}
+              </text>
+              <text x={px(0) + 8} y={18} fontSize="15" className="max-sm:text-[24px]" fill="#41506b" fontWeight="600" stroke="#fbfcfe" strokeWidth="5" paintOrder="stroke">
+                {play.axes[1]}
+              </text>
+            </>
+          )}
           {dots.map(({ at: [x, y], name }, i) => (
             <g key={i}>
               <circle cx={px(x)} cy={py(y)} r="6" fill="#0b1530" stroke="#fff" strokeWidth="2" />
