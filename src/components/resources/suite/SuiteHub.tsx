@@ -9,6 +9,7 @@ import {
   CircleDot,
   Clock3,
   GraduationCap,
+  Lightbulb,
   Home,
   Layers3,
   LineChart,
@@ -31,14 +32,17 @@ import {
 import {
   bankQuestionsAction,
   checkSuiteQuestionAction,
+  conceptMapAction,
   masterySetAction,
   revealSuitePartAction,
   rungQuestionsAction,
   type MasteryPick,
 } from "@/app/(dashboard)/student/resources/suite-actions";
+import { inView, REMARK_VIEWS, VIEW_WORDS, type RemarkView } from "@/lib/resources/remarks";
 import { hasReveal } from "@/lib/resources/reveal";
 import { GRADE_EVIDENCE_MARKS, type RungState } from "@/lib/resources/marking";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
+import type { ViewConcept } from "@/lib/resources/concept-map";
 import type { Dashboard, TopicView } from "@/lib/resources/suite-dashboard";
 import type { BankLevel } from "@/lib/resources/levels";
 import {
@@ -66,7 +70,10 @@ import { SubjectProvider } from "../SubjectContext";
 import { GraphTool } from "../GraphTool";
 import { LevelGuide } from "./LevelGuide";
 import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
+import { ListContext } from "./list-context";
 import { MyListProvider, MyListTab, SaveButton, useDueCount } from "./MyList";
+import { RemarkBar, RemarkSummary } from "./Remarks";
+import { ConceptRoom } from "./ConceptRoom";
 import { PracticeMaker } from "./PracticeMaker";
 import { SetRunner } from "./SetRunner";
 
@@ -78,7 +85,7 @@ import { SetRunner } from "./SetRunner";
  * the full-screen exam room. The calculator floats over every tab (Alt+C).
  */
 
-type Tab = "home" | "bank" | "practice" | "mastery" | "p3" | "mocks" | "list";
+type Tab = "home" | "learn" | "bank" | "practice" | "mastery" | "p3" | "mocks" | "list";
 
 const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
   { key: "home", label: "Home", icon: Home },
@@ -92,11 +99,14 @@ const TABS: { key: Tab; label: string; icon: typeof Home }[] = [
 /** DP HL holders: the Paper 3 studio sits before Mock exams. */
 const TABS_HL: typeof TABS = [...TABS.slice(0, 4), { key: "p3", label: "Paper 3 studio", icon: Target }, ...TABS.slice(4)];
 
+/** Shown once the course has a Concept Room. */
+const LEARN: (typeof TABS)[number] = { key: "learn", label: "Concept room", icon: Lightbulb };
+
 type HubProps = { slug: string; title: string; dash: Dashboard; examPath: string };
 
 export function SuiteHub(props: HubProps) {
   return (
-    <MyListProvider slug={props.slug} list={props.dash.list}>
+    <MyListProvider slug={props.slug} list={props.dash.list} remarks={props.dash.remarks}>
       <Hub {...props} />
     </MyListProvider>
   );
@@ -105,7 +115,7 @@ export function SuiteHub(props: HubProps) {
 /** Full screen: the topic rail gives its column to the work and opens as a panel from the bar instead. */
 const FullScreen = createContext<{ on: boolean; topics: boolean; setTopics: (open: boolean) => void }>({ on: false, topics: false, setTopics: () => undefined });
 /** The tabs with a topic rail. */
-const WITH_TOPICS: Tab[] = ["bank", "practice", "p3"];
+const WITH_TOPICS: Tab[] = ["learn", "bank", "practice", "p3"];
 
 function Hub({ slug, title, dash, examPath }: HubProps) {
   const due = useDueCount();
@@ -123,7 +133,13 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
   const labels = useMemo(() => labelsFor(dash.programme, { subject: dash.subject, hl: dash.extended }), [dash.programme, dash.subject, dash.extended]);
   // Paper 3 is HL only: the studio shows for a DP holder of the HL (extended) tier.
   const studio = labels.dp && dash.extended;
-  const tabs = studio ? TABS_HL : TABS;
+  const taught = dash.topics.filter((t) => t.room).length;
+  const tabs = useMemo(() => {
+    const base = studio ? TABS_HL : TABS;
+    return taught > 0 ? [base[0], LEARN, ...base.slice(1)] : base;
+  }, [studio, taught]);
+  // "Read this idea" under a wrong answer opens the room at that section.
+  const [focusSection, setFocusSection] = useState<string | null>(null);
   // On a narrow screen the tab bar scrolls sideways: keep the open tab in view.
   const tabBar = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -168,8 +184,9 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
     return () => window.removeEventListener("popstate", read);
   }, [tabs]);
 
-  const setTab = useCallback((next: Tab, topic?: string | null) => {
+  const setTab = useCallback((next: Tab, topic?: string | null, section?: string | null) => {
     setTabState(next);
+    setFocusSection(section ?? null);
     setTopicsOpen(false);
     setFocusTopic(topic ?? null);
     const url = new URL(window.location.href);
@@ -182,6 +199,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
 
   const counts: Partial<Record<Tab, string>> = {
     bank: dash.totals.bank.toLocaleString("en"),
+    ...(taught > 0 && { learn: String(taught) }),
     practice: `${dash.topics.length} topics`,
     mastery: "360°",
     mocks: String(dash.mocks.length),
@@ -307,7 +325,8 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
         )}
         {tab === "list" && <MyListTab openTopic={(path) => setTab("bank", path)} />}
         {tab === "home" && <HomeTab dash={dash} setTab={setTab} labels={labels} />}
-        {tab === "bank" && <BankTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} />}
+        {tab === "learn" && taught > 0 && <LearnTab slug={slug} dash={dash} initialTopic={focusTopic} section={focusSection} labels={labels} setTab={setTab} />}
+        {tab === "bank" && <BankTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} readIdea={(path, section) => setTab("learn", path, section)} />}
         {tab === "practice" && <PracticeTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} />}
         {tab === "mastery" && <MasteryTab slug={slug} dash={dash} labels={labels} />}
         {tab === "p3" && studio && <Paper3Tab slug={slug} dash={dash} examPath={examPath} labels={labels} initialTopic={focusTopic} />}
@@ -366,6 +385,8 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
           </div>
         </div>
       </section>
+
+      <RemarkSummary onOpen={() => setTab("list")} />
 
       <section aria-labelledby="crit-h">
         <div className="mb-3 flex items-end justify-between gap-3">
@@ -743,6 +764,33 @@ function TopicList({
   );
 }
 
+/* ── Concept room ──────────────────────────────────────────────────── */
+
+function LearnTab({ slug, dash, initialTopic, section, labels, setTab }: { slug: string; dash: Dashboard; initialTopic: string | null; section: string | null; labels: CourseLabels; setTab: (t: Tab, topic?: string | null) => void }) {
+  const rooms = dash.topics.filter((t) => t.room);
+  const [topic, setTopic] = useState<string>(rooms.some((t) => t.path === initialTopic) ? (initialTopic as string) : rooms[0].path);
+  const [at, setAt] = useState(topic === initialTopic ? section : null);
+  const current = rooms.find((t) => t.path === topic) ?? rooms[0];
+  // The map joins every topic of the course, so it is read once for all the rooms. Without it a room still opens.
+  const [concepts, setConcepts] = useState<ViewConcept[]>([]);
+  useEffect(() => {
+    let latest = true;
+    conceptMapAction(slug).then((res) => latest && res.ok && setConcepts(res.concepts), () => undefined);
+    return () => {
+      latest = false;
+    };
+  }, [slug]);
+  const open = (path: string, part: string | null) => {
+    setTopic(path);
+    setAt(part);
+  };
+  return (
+    <TopicLayout topics={rooms} current={current.path} onPick={(path) => open(path, null)} meta={() => ""} badge={labels.tiers.badge}>
+      <ConceptRoom key={current.path} slug={slug} topic={current} section={at} labels={labels} go={setTab} concepts={concepts} topics={dash.topics} read={open} />
+    </TopicLayout>
+  );
+}
+
 /* ── Question bank ─────────────────────────────────────────────────── */
 
 /** A topic's bank on one exam paper; the whole bank for "all", or when the dashboard has no per-paper counts. */
@@ -750,17 +798,22 @@ function onPaperOf(t: TopicView, k: "all" | PaperKey): { total: number; done: nu
   return k === "all" ? t.bank : (t.papers?.[k] ?? t.bank);
 }
 
+type MineView = "new" | RemarkView;
+
 function BankTab({
   slug,
   dash,
   initialTopic,
   labels,
   paper,
+  readIdea,
 }: {
   slug: string;
   dash: Dashboard;
   initialTopic: string | null;
   labels: CourseLabels;
+  /** Opens the topic's Concept Room, at the section that teaches a skill when one does. */
+  readIdea?: (topic: string, section: string | null) => void;
   /** The Paper 3 studio: one paper's questions only, topics that have them. */
   paper?: "P3";
 }) {
@@ -781,9 +834,14 @@ function BankTab({
   // When a switch hides the open topic, the first topic still shown opens instead.
   const topic = picked && withBank.some((t) => t.path === picked) ? picked : (withBank[0]?.path ?? null);
   // Kept with the topic they belong to: while another topic loads, the old one's questions never stand under its name.
-  const [bank, setBank] = useState<{ of: string; questions: ViewQuestion[] } | null>(null);
+  const [bank, setBank] = useState<{ of: string; questions: ViewQuestion[]; marks: Record<string, { best: number; max: number; at: string }> } | null>(null);
   const wanted = `${paper ?? ""}|${topic}`;
   const questions = bank?.of === wanted ? bank.questions : null;
+  const marksOf = (id: string) => (bank?.of === wanted ? (bank.marks[id] ?? null) : null);
+  // "Struggling", "Will do", "Not tried yet"…: the questions are fixed when the filter is chosen, so one never vanishes while it is being answered.
+  const own = useContext(ListContext);
+  const [mine, setMine] = useState<{ of: string; view: MineView; ids: Set<string> } | null>(null);
+  const mineOn = mine?.of === wanted ? mine : null;
   // The numbered list of questions: closed until asked for, so it never covers the page.
   const [numbers, setNumbers] = useState(false);
   const [answers, setAnswers] = useState<Record<string, PartAnswers>>({});
@@ -816,7 +874,7 @@ function BankTab({
       // Another topic was opened meanwhile: this answer is out of date.
       if (!latest) return;
       if (!res.ok) return setError(res.error);
-      setBank({ of: `${paper ?? ""}|${topic}`, questions: res.questions });
+      setBank({ of: `${paper ?? ""}|${topic}`, questions: res.questions, marks: res.marks ?? {} });
       setNotice(res.notice ?? null);
       setRevealMode(!!res.reveal);
     });
@@ -837,7 +895,14 @@ function BankTab({
   const levelOf = labels.levelOf;
   const levelInfo = (key: string) => levelsShown.find((l) => l.key === key) ?? null;
   const sectioned = course === "AA" && (onPaper === "P1" || onPaper === "P2");
-  const onThisPaper = (questions ?? []).filter((q) => (onPaper === "all" || q.paper === onPaper) && !(lowerOn && q.extended));
+  const beforeMine = (questions ?? []).filter((q) => (onPaper === "all" || q.paper === onPaper) && !(lowerOn && q.extended));
+  const inMine = (q: ViewQuestion, view: MineView) => {
+    if (view === "new") return !marksOf(q.id) && !results[q.id];
+    const r = own?.remarks.get(q.id);
+    return !!r && inView(r, view);
+  };
+  const mineShown = (["new", ...REMARK_VIEWS] as const).map((view) => ({ view, n: beforeMine.filter((q) => inMine(q, view)).length })).filter((x) => x.n > 0 || x.view === mineOn?.view);
+  const onThisPaper = mineOn ? beforeMine.filter((q) => mineOn.ids.has(q.id)) : beforeMine;
   const bySection = (k: "A" | "B") => onThisPaper.filter((q) => bankSectionOf(q.marks) === k);
   const byPaper = sectioned && onSection !== "all" ? bySection(onSection) : onThisPaper;
   // Section chips count what the question-type and AO filters let through, so a chip never promises questions the list will not show.
@@ -954,6 +1019,11 @@ function BankTab({
             <Eyebrow>{paper ? "Paper 3 studio" : "Question bank"}{current?.year ? ` · ${yearLabel(current.year)}` : ""}</Eyebrow>
             <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{current?.title}</h2>
             {current?.keyIdeas && <p className="text-[#41506b]">{current.keyIdeas}</p>}
+            {current?.room && readIdea && (
+              <button type="button" onClick={() => readIdea(current.path, null)} className={`${button.quiet} mr-2 mt-2`}>
+                <Lightbulb aria-hidden className="size-4 text-[#dd7006]" /> Learn this topic first
+              </button>
+            )}
             {current && <span className="mt-2 inline-block"><SaveButton key={current.path} place={{ kind: "topic", ref: current.path, title: current.title, detail: "Topic" }} noun="topic" /></span>}
           </div>
           {labels.dp && (
@@ -1022,6 +1092,27 @@ function BankTab({
                   {filterIntents.map((i) => (
                     <option key={i.key} value={i.key}>
                       {i.name} ({byPaper.filter((q) => (q.intents ?? []).includes(i.key)).length})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {/* Only once there is something to tell apart: a remark, or a question already tried. */}
+            {(mineOn || mineShown.some((x) => x.view !== "new" || x.n < beforeMine.length)) && (
+              <label className="flex items-center gap-2 text-sm font-semibold text-[#41506b]">
+                My remarks
+                <select
+                  value={mineOn?.view ?? "all"}
+                  onChange={(e) => {
+                    const view = e.target.value as MineView | "all";
+                    setMine(view === "all" ? null : { of: wanted, view, ids: new Set((questions ?? []).filter((q) => inMine(q, view)).map((q) => q.id)) });
+                  }}
+                  className="rounded-lg border border-[#cbd5e3] bg-white px-2 py-1 font-normal text-[#0b1530]"
+                >
+                  <option value="all">Every question</option>
+                  {mineShown.map(({ view, n }) => (
+                    <option key={view} value={view}>
+                      {`${view === "new" ? "Not tried yet" : VIEW_WORDS[view]} (${n})`}
                     </option>
                   ))}
                 </select>
@@ -1181,12 +1272,19 @@ function BankTab({
                       <CriterionChip key={k} k={k} />
                     ))}
                     <span className="ml-auto">
-                      <SaveButton place={{ kind: "question", ref: q.id, title: current?.title ?? "Question", detail: "Question bank" }} noun="question" />
+                      <SaveButton place={{ kind: "question", ref: q.id, topic, title: current?.title ?? "Question", detail: "Question bank" }} noun="question" />
                     </span>
                   </span>
                 }
                 reportSlug={slug}
+                foot={<RemarkBar id={q.id} mark={marksOf(q.id)} result={results[q.id] ?? null} />}
               />
+              {/* A slip points back to the part of the Concept Room that teaches it. */}
+              {current?.room && readIdea && results[q.id] && stateOf(q) !== "full" && (
+                <button type="button" onClick={() => readIdea(current.path, current.room?.[q.skillPath ?? ""] ?? null)} className={`${button.quiet} mt-2`}>
+                  <Lightbulb aria-hidden className="size-4 text-[#dd7006]" /> Read the idea behind this question
+                </button>
+              )}
             </li>
           ))}
         </ol>

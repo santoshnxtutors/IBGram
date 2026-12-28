@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { BellRing, Bookmark, BookmarkCheck, ChevronLeft, Loader2 } from "lucide-react";
 
 import {
@@ -14,43 +14,53 @@ import {
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import { hasReveal } from "@/lib/resources/reveal";
 import { isDue, MAX_REMIND_DAYS, REVIEW_DAYS, type RemindChoice } from "@/lib/resources/review-plan";
+import { inView, isEmpty, REMARK_VIEWS, type RemarkItem, type RemarkView, topReason, VIEW_WORDS, WHY_WORDS, WHYS } from "@/lib/resources/remarks";
 import type { Dashboard, ListItem } from "@/lib/resources/suite-dashboard";
 
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
+import { ListContext as Context, type Place, type Plan } from "./list-context";
 import { button, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
+import { RemarkBar, RemarkTags } from "./Remarks";
 
 /**
  * My list: questions and topics a student keeps, when to be reminded of them, and the mistakes still
  * to put right. A Save button sits on every bank question and topic; the list has its own tab.
  */
 
-type Plan = Pick<ListItem, "remindAt" | "smart" | "step">;
-type Place = { kind: "question" | "topic"; ref: string; title: string; detail: string };
-type ListState = {
-  slug: string;
-  saved: ListItem[];
-  mistakes: ListItem[];
-  mistakesTotal: number;
-  /** The time the course page opened: what is due does not flicker while the student works. */
-  now: number;
-  keep: (place: Place, plan: Plan) => void;
-  drop: (kind: ListItem["kind"], ref: string) => void;
-  replan: (item: ListItem, plan: Plan, done: boolean) => void;
-};
+const NO_LIST: Dashboard["list"] = { saved: [], mistakes: [], mistakesTotal: 0 };
 
-const Context = createContext<ListState | null>(null);
-
-export function MyListProvider({ slug, list, children }: { slug: string; list: Dashboard["list"]; children: ReactNode }) {
+/** The exam room passes remarks only: its results carry the same strip under each question. */
+export function MyListProvider({ slug, list = NO_LIST, remarks: before = [], children }: { slug: string; list?: Dashboard["list"]; remarks?: RemarkItem[]; children: ReactNode }) {
   const [saved, setSaved] = useState(list.saved);
   const [mistakes, setMistakes] = useState(list.mistakes);
   const [total, setTotal] = useState(list.mistakesTotal);
   const [now] = useState(() => Date.now());
+  const [remarks, setRemarks] = useState<ReadonlyMap<string, RemarkItem>>(() => new Map(before.map((r) => [r.ref, r])));
+  const counted = useRef(new WeakSet<object>());
+  const remark = useCallback((ref: string, item: RemarkItem | null) => {
+    setRemarks((all) => {
+      // The latest first, as the server lists them.
+      const rest = [...all].filter(([id]) => id !== ref);
+      return new Map(item && !isEmpty(item) ? [[ref, item], ...rest] : rest);
+    });
+  }, []);
+  const tried = useCallback((ref: string, result: { got: number; max: number }) => {
+    if (counted.current.has(result)) return;
+    counted.current.add(result);
+    setRemarks((all) => {
+      const item = all.get(ref);
+      if (!item) return all;
+      // Never before the remark itself, whatever the device's clock says.
+      const at = new Date(Math.max(Date.now(), new Date(item.at).getTime() + 1)).toISOString();
+      return new Map(all).set(ref, { ...item, best: Math.max(item.best ?? 0, result.got), max: result.max, triedAt: at });
+    });
+  }, []);
   const drop = useCallback((kind: ListItem["kind"], ref: string) => setSaved((all) => all.filter((x) => x.kind !== kind || x.ref !== ref)), []);
   const keep = useCallback((place: Place, plan: Plan) => {
     setSaved((all) =>
       all.some((x) => x.kind === place.kind && x.ref === place.ref)
         ? all.map((x) => (x.kind === place.kind && x.ref === place.ref ? { ...x, ...plan } : x))
-        : [{ ...place, ...plan }, ...all],
+        : [{ ...place, topic: place.topic ?? (place.kind === "topic" ? place.ref : null), ...plan }, ...all],
     );
   }, []);
   const replan = useCallback((item: ListItem, plan: Plan, done: boolean) => {
@@ -61,7 +71,7 @@ export function MyListProvider({ slug, list, children }: { slug: string; list: D
       if (done) setTotal((n) => Math.max(0, n - 1));
     } else setSaved(change);
   }, []);
-  const value = useMemo(() => ({ slug, saved, mistakes, mistakesTotal: total, now, keep, drop, replan }), [slug, saved, mistakes, total, now, keep, drop, replan]);
+  const value = useMemo(() => ({ slug, saved, mistakes, mistakesTotal: total, remarks, now, keep, drop, replan, remark, tried }), [slug, saved, mistakes, total, remarks, now, keep, drop, replan, remark, tried]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -187,16 +197,26 @@ const AT_ONCE = 10;
 
 export function MyListTab({ openTopic }: { openTopic: (path: string) => void }) {
   const list = useContext(Context);
-  const [run, setRun] = useState<{ title: string; items: ListItem[] } | null>(null);
+  const [run, setRun] = useState<{ title: string; items: RunItem[] } | null>(null);
+  const [only, setOnly] = useState("all");
   if (!list) return null;
   if (run) return <ReviewRun title={run.title} items={run.items} slug={list.slug} onDone={() => setRun(null)} />;
 
-  const { saved, mistakes, mistakesTotal, now } = list;
+  const { now } = list;
+  const everything = [...list.saved, ...list.mistakes, ...list.remarks.values()];
+  const topics = [...new Map(everything.flatMap((x) => (x.topic ? [[x.topic, x.title] as const] : []))).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  // A topic whose last item has gone is no longer a filter.
+  const topic = topics.some(([path]) => path === only) ? only : "all";
+  const here = <T extends { topic: string | null }>(all: T[]) => (topic === "all" ? all : all.filter((x) => x.topic === topic));
+  const saved = here(list.saved);
+  const mistakes = here(list.mistakes);
+  const mistakesTotal = topic === "all" ? list.mistakesTotal : mistakes.length;
+  const remarks = here([...list.remarks.values()]);
   const due = [...saved, ...mistakes].filter((x) => isDue(x, now));
   const dueQuestions = due.filter((x) => x.kind !== "topic");
   const ready = mistakes.filter((x) => x.remindAt === null || isDue(x, now));
   const keptQuestions = saved.filter((x) => x.kind === "question");
-  const practise = (title: string, items: ListItem[]) => setRun({ title, items: items.slice(0, AT_ONCE) });
+  const practise = (title: string, items: RunItem[]) => setRun({ title, items: items.slice(0, AT_ONCE) });
   const many = (n: number) => `Practise ${n > AT_ONCE ? `${AT_ONCE} of them` : n === 1 ? "it" : `all ${n}`}`;
 
   return (
@@ -205,8 +225,22 @@ export function MyListTab({ openTopic }: { openTopic: (path: string) => void }) 
         <Eyebrow>My list</Eyebrow>
         <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">Come back to what matters</h2>
         <p className="max-w-2xl text-[#41506b]">
-          Press Save on any question or topic to keep it here, with a reminder if you want one. Questions you lost marks on are added for you.
+          Press Save on any question or topic to keep it here, with a reminder if you want one. Questions you lost marks on are added for you, and so is what you
+          said under each question.
         </p>
+        {topics.length > 1 && (
+          <label className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-[#41506b]">
+            Topic
+            <select value={topic} onChange={(e) => setOnly(e.target.value)} className="max-w-full rounded-lg border border-[#cbd5e3] bg-white px-2 py-1.5 font-normal text-[#0b1530]">
+              <option value="all">Every topic</option>
+              {topics.map(([path, title]) => (
+                <option key={path} value={path}>
+                  {`${title} (${new Set(everything.filter((x) => x.topic === path).map((x) => x.ref)).size})`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       <Section title="Ready to review" count={due.length} action={dueQuestions.length > 0 && { label: many(dueQuestions.length), run: () => practise("Ready to review", dueQuestions) }}>
@@ -222,7 +256,101 @@ export function MyListTab({ openTopic }: { openTopic: (path: string) => void }) 
       <Section title="Saved" count={saved.length} action={keptQuestions.length > 0 && { label: many(keptQuestions.length), run: () => practise("Saved questions", keptQuestions) }}>
         {saved.length === 0 ? <Quiet>Nothing saved yet.</Quiet> : <Items items={saved} openTopic={openTopic} />}
       </Section>
+
+      <MyRemarks key={topic} items={remarks} practise={practise} many={many} />
     </div>
+  );
+}
+
+/** A question to try again. `loose`: only a remark holds it, so there is no review date to move. */
+type RunItem = ListItem & { loose?: true };
+
+const ROWS = 20;
+
+/** Everything the student said about questions: by how it felt, by reason, and topic by topic. */
+function MyRemarks({ items, practise, many }: { items: RemarkItem[]; practise: (title: string, items: RunItem[]) => void; many: (n: number) => string }) {
+  const list = useContext(Context);
+  const [view, setView] = useState<RemarkView | "all">("all");
+  const [why, setWhy] = useState<string>("all");
+  const [all, setAll] = useState(false);
+  if (!list) return null;
+  const views = REMARK_VIEWS.map((v) => ({ v, n: items.filter((r) => inView(r, v)).length })).filter((x) => x.n > 0 || x.v === view);
+  const inThisView = view === "all" ? items : items.filter((r) => inView(r, view));
+  const whys = WHYS.map((w) => ({ w, n: inThisView.filter((r) => r.whys.includes(w)).length })).filter((x) => x.n > 0 || x.w === why);
+  const shown = why === "all" ? inThisView : inThisView.filter((r) => (r.whys as string[]).includes(why));
+  const often = topReason(items);
+  const runItem = (r: RemarkItem): RunItem =>
+    list.saved.find((x) => x.kind === "question" && x.ref === r.ref) ??
+    list.mistakes.find((x) => x.ref === r.ref) ?? { kind: "question", ref: r.ref, topic: r.topic, title: r.title, detail: r.detail, remindAt: null, smart: false, step: 0, loose: true };
+  const title = view === "all" ? "My remarks" : VIEW_WORDS[view];
+  const rows = all ? shown : shown.slice(0, ROWS);
+  const groups = [...new Set(rows.map((r) => r.title))].map((name) => ({ name, rows: rows.filter((r) => r.title === name) }));
+  const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#0f2350] text-white" : "bg-white text-[#41506b] ring-1 ring-[#cbd5e3] hover:bg-[#f4f8fe]"}`;
+  return (
+    <Section title="My remarks" count={items.length} action={shown.length > 0 && { label: many(shown.length), run: () => practise(title, shown.map(runItem)) }}>
+      {items.length === 0 ? (
+        <Quiet>Under any question, tick “Struggling”, “Will do” or “I’m OK with this”. It is kept here, by topic.</Quiet>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Filter my remarks" className="flex flex-wrap gap-1.5">
+              {[{ v: "all" as const, n: items.length }, ...views].map(({ v, n }) => (
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={chip(view === v)}>
+                  {v === "all" ? "All" : VIEW_WORDS[v]} <span className="ml-0.5 font-mono text-xs opacity-80">{n}</span>
+                </button>
+              ))}
+            </div>
+            {whys.length > 0 && (
+              <label className="flex max-w-full items-center gap-2 text-sm font-semibold text-[#41506b]">
+                <span className="shrink-0">Reason</span>
+                <select value={why} onChange={(e) => setWhy(e.target.value)} className="min-w-0 max-w-full rounded-lg border border-[#cbd5e3] bg-white px-2 py-1 font-normal text-[#0b1530]">
+                  <option value="all">Every reason</option>
+                  {whys.map(({ w, n }) => (
+                    <option key={w} value={w}>
+                      {`${WHY_WORDS[w].label} (${n})`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          {often && (
+            <p className="mt-3 rounded-lg bg-[#fff8e8] px-3 py-2 text-sm text-[#0b1530]">
+              <b>{`You tick this most: ${WHY_WORDS[often.why].label.toLowerCase()} (${often.count}).`}</b> {WHY_WORDS[often.why].tip}
+            </p>
+          )}
+          {shown.length === 0 && <p className="mt-3 text-[#41506b]">No remarks match these filters.</p>}
+          {groups.map((g) => (
+            <div key={g.name} className="mt-4">
+              <h4 className="font-bold text-[#0b1530]">
+                {g.name} <span className="ml-1 font-mono text-xs font-medium text-[#5d6b85]">{shown.filter((r) => r.title === g.name).length}</span>
+              </h4>
+              <ul className="flex flex-col divide-y divide-[#eef2f8]">
+                {g.rows.map((r) => (
+                  <li key={r.ref} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+                    <span className="min-w-0 flex-1 basis-60">
+                      <span className="block text-sm text-[#41506b]">
+                        {[r.detail, r.max ? `best ${r.best ?? 0} of ${r.max} marks` : "not tried yet", r.triedAt && `last tried ${day(r.triedAt)}`].filter(Boolean).join(" · ")}
+                      </span>
+                      <RemarkTags r={r} />
+                      {r.note && <span className="mt-1 block break-words text-sm text-[#0b1530]">{`“${r.note}”`}</span>}
+                    </span>
+                    <button type="button" className={button.quiet} aria-label={`Try this ${g.name} question`} onClick={() => practise(g.name, [runItem(r)])}>
+                      {r.max ? "Try it again" : "Try it"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          {shown.length > rows.length && (
+            <button type="button" className={`${button.quiet} mt-3`} onClick={() => setAll(true)}>
+              {`Show all ${shown.length}`}
+            </button>
+          )}
+        </>
+      )}
+    </Section>
   );
 }
 
@@ -258,11 +386,12 @@ function Items({ items, openTopic }: { items: ListItem[]; openTopic: (path: stri
           <span className="min-w-0 flex-1 basis-60">
             <span className="block font-semibold text-[#0b1530]">{x.title}</span>
             <span className="block text-sm text-[#5d6b85]">{x.max ? `${x.detail} · ${x.best} of ${x.max} marks` : x.detail}</span>
+            {list.remarks.has(x.ref) && <RemarkTags r={list.remarks.get(x.ref)!} />}
           </span>
           {x.kind === "mistake" ? (
             x.remindAt && <span className="text-sm text-[#41506b]">{planWords(x, list.now)}</span>
           ) : (
-            <SaveButton place={{ kind: x.kind, ref: x.ref, title: x.title, detail: x.detail }} noun={x.kind} />
+            <SaveButton place={{ kind: x.kind, ref: x.ref, topic: x.topic, title: x.title, detail: x.detail }} noun={x.kind} />
           )}
           {x.kind === "topic" && (
             <>
@@ -310,7 +439,7 @@ function Verdict({ item, onSaid }: { item: ListItem; onSaid?: (got: boolean) => 
 }
 
 /** A few questions from the list, tried again from a blank answer box, each with its verdict. */
-function ReviewRun({ title, items, slug, onDone }: { title: string; items: ListItem[]; slug: string; onDone: () => void }) {
+function ReviewRun({ title, items, slug, onDone }: { title: string; items: RunItem[]; slug: string; onDone: () => void }) {
   const [questions, setQuestions] = useState<ViewQuestion[] | null>(null);
   const [reveal, setReveal] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -353,7 +482,7 @@ function ReviewRun({ title, items, slug, onDone }: { title: string; items: ListI
   );
 }
 
-function ReviewCard({ slug, q, number, item, reveal }: { slug: string; q: ViewQuestion; number: number; item: ListItem; reveal: boolean }) {
+function ReviewCard({ slug, q, number, item, reveal }: { slug: string; q: ViewQuestion; number: number; item: RunItem; reveal: boolean }) {
   const [answers, setAnswers] = useState<PartAnswers>({});
   const [ticks, setTicks] = useState<PartTicks>({});
   const [paper, setPaper] = useState<Record<string, boolean>>({});
@@ -394,8 +523,9 @@ function ReviewCard({ slug, q, number, item, reveal }: { slug: string; q: ViewQu
         hints
         aside={<span className="mb-2 block text-sm font-semibold text-[#5d6b85]">{`${item.title} · ${item.detail}`}</span>}
         reportSlug={slug}
+        foot={<RemarkBar id={q.id} result={result} />}
       />
-      {result && (
+      {result && !item.loose && (
         <Panel as="div" className="flex flex-wrap items-center gap-3 px-4 py-3">
           <BellRing aria-hidden className="size-4 text-[#dd7006]" />
           <p role="status" className="mr-auto text-sm font-semibold text-[#0b1530]">

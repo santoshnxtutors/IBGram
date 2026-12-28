@@ -12,6 +12,7 @@ import { getServerUser } from "@/lib/auth/server";
 import { watermarkOrg } from "@/lib/resources/licenses";
 import { dpCourseOf } from "@/lib/resources/programme";
 import { toView } from "@/lib/resources/questions";
+import { remarksOf } from "@/lib/resources/remarks-db";
 import { isLive, mockOf, openSitting, serverNow, sittingQuestions } from "@/lib/resources/sitting";
 import { openSuite } from "@/lib/resources/suite";
 import { trialOf } from "@/lib/resources/trial-gate";
@@ -57,6 +58,7 @@ export default async function ExamPage({ params }: Props) {
   // A trial prints nothing (the counter and the limits live on the course page and in the actions).
   const trial = await trialOf(user, open).catch(() => null);
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || "IBGram student";
+  const remarks = (await remarksOf(user.id, open.pool.id)).map(({ questionId, updatedAt, ...r }) => ({ ref: questionId, topic: null, title: "Question", detail: "Mock exam", ...r, at: updatedAt.toISOString() }));
   return (
     <div className="student-ui">
       <ExamRoom
@@ -68,6 +70,7 @@ export default async function ExamPage({ params }: Props) {
         code={studentCode(user.id)}
         backHref={`/student/resources/${slug}/?tab=mocks`}
         resume={resume}
+        remarks={remarks}
         subject={open.pool.subject}
         programme={open.pool.programme}
         course={isDp(open.pool.programme) ? (dpCourseOf(open.pool) ?? dpCourseOf(open.product)) : null}

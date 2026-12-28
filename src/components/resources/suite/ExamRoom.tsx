@@ -1,17 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Atom, Calculator, ChevronLeft, ChevronRight, Flag, LineChart, Loader2, NotebookPen, Send, Sigma, X } from "lucide-react";
 
 import { saveTicksAction } from "@/app/(dashboard)/student/resources/actions";
-import { checkSuiteQuestionAction, revealSuitePartAction, saveMockAction, startMockAction, submitMockAction } from "@/app/(dashboard)/student/resources/suite-actions";
+import { checkSuiteQuestionAction, revealSuitePartAction, remarkAction, saveMockAction, startMockAction, submitMockAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import { groupByTask, isTaskPaper, taskOf, type ExamTask } from "@/lib/resources/exam-tasks";
 import { dpExamIntro, labelsFor, paperOfMock, paperRules, paperSections, type CourseLabels, type DpCourse, type PaperRules } from "@/lib/resources/programme";
 import { hasReveal } from "@/lib/resources/reveal";
 import { GRADE_EVIDENCE_MARKS, estimatedMypGrade, levelFor } from "@/lib/resources/marking";
 import { profileFor } from "@/lib/resources/subjects";
 import type { ViewQuestion, ViewResult } from "@/lib/resources/questions";
+import { cleanHighlights, type Highlight } from "@/lib/resources/highlights";
+import { EMPTY, type RemarkItem } from "@/lib/resources/remarks";
 import type { Answers, Tally } from "@/lib/resources/types";
 
 import { QuestionCard, type PartTicks } from "../QuestionCard";
@@ -20,7 +22,11 @@ import { FormulaBooklet } from "../FormulaBooklet";
 import { GraphTool } from "../GraphTool";
 import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
+import { Highlighter } from "./Highlighter";
 import { LevelGuide } from "./LevelGuide";
+import { ListContext } from "./list-context";
+import { MyListProvider } from "./MyList";
+import { RemarkBar } from "./Remarks";
 import { Bar, button, CRITERION_COLOUR, CriterionChip, ErrorNote } from "./parts";
 
 /**
@@ -61,19 +67,20 @@ function sectionGroups(questions: ViewQuestion[], tags: ("A" | "B")[] | null): N
 }
 type Marked = { attemptId: string; score: number; max: number; byCriterion: Tally; results: ViewResult[] };
 
-export function ExamRoom({
-  slug,
-  mockKey,
-  title,
-  minutes,
-  candidate,
-  code,
-  backHref,
-  resume,
-  subject = null,
-  programme = null,
-  course = null,
-}: {
+const UNMARKED: Highlight[] = [];
+
+/** What was highlighted on this paper, kept on the device while it is sat. */
+function readPen(key: string): Record<string, Highlight[]> {
+  if (typeof window === "undefined") return {};
+  try {
+    const all: unknown = JSON.parse(window.localStorage.getItem(key) ?? "{}");
+    return Object.fromEntries(Object.entries(all && typeof all === "object" ? all : {}).map(([id, list]) => [id, cleanHighlights(list)]));
+  } catch {
+    return {};
+  }
+}
+
+type RoomProps = {
   subject?: string | null;
   /** The pool's programme: "IB DP" sits the paper by DP rules. */
   programme?: string | null;
@@ -87,7 +94,30 @@ export function ExamRoom({
   code: string;
   backHref: string;
   resume: { id: string; endsAt: string; questions: ViewQuestion[]; answers: Answers; flags: string[]; now: string } | null;
-}) {
+};
+
+/** The remarks from earlier are held round the whole room; only the results show them. */
+export function ExamRoom({ remarks, ...room }: RoomProps & { remarks?: RemarkItem[] }) {
+  return (
+    <MyListProvider slug={room.slug} remarks={remarks}>
+      <Sitting {...room} />
+    </MyListProvider>
+  );
+}
+
+function Sitting({
+  slug,
+  mockKey,
+  title,
+  minutes,
+  candidate,
+  code,
+  backHref,
+  resume,
+  subject = null,
+  programme = null,
+  course = null,
+}: RoomProps) {
   const toLive = (data: NonNullable<typeof resume>): Live => ({
     id: data.id,
     endsAt: new Date(data.endsAt).getTime(),
@@ -224,6 +254,9 @@ function Room({
   const toggleTable = useCallback(() => setTable((t) => !t), []);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notes, setNotes] = useState(() => (typeof window === "undefined" ? "" : (window.localStorage.getItem(`ibg-notes-${live.id}`) ?? "")));
+  const penKey = `ibg-pen-${live.id}`;
+  const [pen, setPen] = useState(() => readPen(penKey));
+  const own = useContext(ListContext);
   const [now, setNow] = useState(() => Date.now() + offset);
   const [saved, setSaved] = useState<string | null>(null);
   const [marked, setMarked] = useState<Marked | null>(null);
@@ -231,10 +264,10 @@ function Room({
   const [error, setError] = useState<string | null>(null);
   const [submitting, startSubmit] = useTransition();
   const dirty = useRef(false);
-  const latest = useRef({ answers, flags });
+  const latest = useRef({ answers, flags, pen, own });
   useEffect(() => {
-    latest.current = { answers, flags };
-  }, [answers, flags]);
+    latest.current = { answers, flags, pen, own };
+  }, [answers, flags, pen, own]);
 
   const left = Math.max(0, Math.floor((live.endsAt - now) / 1000));
   const notesKey = `ibg-notes-${live.id}`;
@@ -242,6 +275,12 @@ function Room({
   useEffect(() => {
     window.localStorage.setItem(notesKey, notes);
   }, [notes, notesKey]);
+
+  const highlight = (id: string, next: Highlight[]) => {
+    const all = { ...pen, [id]: next };
+    setPen(all);
+    window.localStorage.setItem(penKey, JSON.stringify(all));
+  };
 
   const save = useCallback(async () => {
     if (!dirty.current) return;
@@ -261,8 +300,19 @@ function Room({
       setMarked({ attemptId: res.attemptId, score: res.score, max: res.max, byCriterion: res.byCriterion as Tally, results: res.results });
       window.localStorage.removeItem(notesKey);
       window.scrollTo({ top: 0 });
+      // A mock's questions take remarks only once it is handed in: now what was highlighted joins them.
+      const { pen: drawn, own: list } = latest.current;
+      let kept = true;
+      for (const [id, highlights] of Object.entries(drawn)) {
+        if (highlights.length === 0) continue;
+        const before = list?.remarks.get(id) ?? EMPTY;
+        const said = await remarkAction(slug, id, { feel: before.feel, whys: before.whys, note: before.note, highlights });
+        if (said.ok) list?.remark(id, said.item);
+        else kept = false;
+      }
+      if (kept) window.localStorage.removeItem(penKey);
     });
-  }, [slug, live.id, notesKey]);
+  }, [slug, live.id, notesKey, penKey]);
 
   useEffect(() => {
     if (marked) return;
@@ -445,6 +495,11 @@ function Room({
                 }}
                 flagged={flags.has(q.id)}
                 onFlag={() => toggleFlag(q.id)}
+                foot={
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#e3eaf3] px-4 py-2.5 text-sm empty:hidden sm:px-5">
+                    <Highlighter highlights={pen[q.id] ?? UNMARKED} onChange={(next) => highlight(q.id, next)} />
+                  </div>
+                }
               />
               <div className="flex flex-wrap items-center gap-3">
                 <button type="button" className={button.quiet} onClick={() => go(index - 1)} disabled={index === 0}>
@@ -682,6 +737,7 @@ function Results({
                   note: notes[q.id] ?? null,
                 })}
                 reportSlug={slug}
+                foot={<RemarkBar id={q.id} result={byId.get(q.id) ?? null} />}
               />
             </li>
           ))}

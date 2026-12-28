@@ -31,6 +31,25 @@
 .rs-rich strong {
   font-weight: 650;
 }
+/* A word the concept map explains: it reads as text and opens as a button. */
+.rs-rich .rs-term {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted #1c47a8;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+  cursor: help;
+}
+.rs-rich .rs-term:hover,
+.rs-rich .rs-term:focus-visible {
+  color: #1c47a8;
+  text-decoration-style: solid;
+}
 .rs-rich code {
   font-family: var(--font-data), ui-monospace, monospace;
   font-size: 0.92em;
@@ -290,6 +309,17 @@
 .rs-protect {
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* A student's highlighter (suite/Highlighter.tsx): see-through, so the words keep their contrast. */
+::highlight(rs-hl-key) {
+  background-color: rgba(250, 204, 21, 0.42);
+}
+::highlight(rs-hl-given) {
+  background-color: rgba(56, 189, 248, 0.32);
+}
+::highlight(rs-hl-care) {
+  background-color: rgba(244, 114, 182, 0.34);
 }
 
 /* The circled score on a paper cover (Cover.tsx): drawn once, like a pen stroke. */

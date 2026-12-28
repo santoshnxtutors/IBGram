@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+
+import { indexOf, type Room, roomErrors, sectionsBySkill, toViewRoom } from "../room";
+import { readout } from "../room-graph";
+
+const play = { fn: "a*(x-p)*(x-q)", params: [{ name: "a", min: -3, max: 3, step: 1, value: 1 }, { name: "p", min: -5, max: 5, step: 1, value: -1 }, { name: "q", min: -5, max: 5, step: 1, value: 3 }], xRange: [-8, 8] as [number, number], yRange: [-9, 9] as [number, number], readouts: [{ label: "Middle", value: "x = {(p+q)/2}" }], task: "Move p." };
+const room = (): Room => ({
+  title: "Lines",
+  minutes: 10,
+  big: "A line has one gradient.",
+  sections: [
+    { id: "idea", kind: "idea", title: "Idea", text: "Look at $y = 2x$.", play, skills: ["graphs/reading"] },
+    { id: "try", kind: "finish", title: "Try", stem: "Solve $2x = 4$.", steps: [{ do: "$x = 4 \\div 2$" }, { do: "$x = 2$", why: "Divide.", blank: true }], drill: "lines/solving" },
+    { id: "more", kind: "deeper", title: "More", text: "Proof.", extended: true, skills: ["proof/rules", "graphs/reading"] },
+    { id: "say", kind: "recall", title: "Say", items: [{ q: "What?", a: "That." }] },
+  ],
+});
+
+describe("Concept Room", () => {
+  it("passes a good room and names what is wrong with a bad one", () => {
+    expect(roomErrors(room())).toEqual([]);
+    const bad = room();
+    bad.sections[0] = { ...bad.sections[0], text: "$\\frac{1$", play: { ...play, params: [{ ...play.params[0], name: "x" }] } } as Room["sections"][number];
+    bad.sections[1] = { ...bad.sections[1], id: "idea", steps: [{ do: "x" }] } as Room["sections"][number];
+    bad.sections[2] = { ...bad.sections[2], text: '```diagram\n{"kind":"plane","alt":"A","elements":[{"point":[0,0],"pos":"left"}]}\n```' } as Room["sections"][number];
+    const said = roomErrors(bad).join("\n");
+    for (const part of ["must be one letter", "needs its own id", "leaves nothing to finish", "more: Diagram 1"]) expect(said).toContain(part);
+    expect(roomErrors({ ...room(), sections: [] })).toHaveLength(1);
+  });
+
+  it("shows a Standard learner no Extended part, and a trial only the opening", () => {
+    const ids = (r: ReturnType<typeof toViewRoom>) => r.sections.map((s) => s.id);
+    expect(ids(toViewRoom(room(), { extended: true, trial: false }))).toEqual(["idea", "try", "more", "say"]);
+    const standard = toViewRoom(room(), { extended: false, trial: false });
+    expect(ids(standard)).toEqual(["idea", "try", "say"]);
+    expect(standard.more).toBe(0);
+    expect(JSON.stringify(standard)).not.toContain("Proof");
+    const trial = toViewRoom(room(), { extended: true, trial: true });
+    expect(ids(trial)).toEqual(["idea", "try"]);
+    expect(trial.more).toBe(2);
+    expect(JSON.stringify(trial)).not.toContain("That.");
+  });
+
+  it("points each skill at the first section this learner can read", () => {
+    const index = indexOf(room());
+    expect(JSON.stringify(index)).not.toContain("Proof");
+    expect(sectionsBySkill(index, true)).toEqual({ "graphs/reading": "idea", "proof/rules": "more" });
+    expect(sectionsBySkill(index, false)).toEqual({ "graphs/reading": "idea" });
+  });
+
+  it("opens with the whole idea, and says where it breaks", () => {
+    const r = room();
+    r.sections.unshift({ id: "start", kind: "start", title: "First", what: "A path.", how: "Step on.", flow: ["Look", "Read"], point: "One slope." });
+    r.sections.push({ id: "limits", kind: "limits", title: "Limits", works: ["Any $x$."], breaks: [{ what: "A vertical line.", why: "You would divide by $0$." }] });
+    expect(roomErrors(r)).toEqual([]);
+    const view = toViewRoom(r, { extended: true, trial: false }).sections;
+    expect(view[0]).toMatchObject({ how: expect.stringContaining("Step on."), point: expect.stringContaining("One slope."), items: [{ b: null }, { b: null }] });
+    expect(view.at(-1)?.items?.map((i) => i.b === null)).toEqual([true, false]);
+    r.sections[0] = { ...r.sections[0], point: "" } as Room["sections"][number];
+    expect(roomErrors(r)).toEqual(["start: has an empty text"]);
+  });
+
+  it("reads values off the graph", () => {
+    expect(readout("({(p+q)/2}, {a*p*q})", { a: 1, p: -1, q: 3 })).toBe("(1, −3)");
+    expect(readout("{sqrt(b)}", { b: -4 })).toBe("none");
+  });
+});

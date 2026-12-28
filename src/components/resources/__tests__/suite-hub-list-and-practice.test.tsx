@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { RemarkItem } from "@/lib/resources/remarks";
 import type { ListItem } from "@/lib/resources/suite-dashboard";
 import { bankQuestion, dpDashboard, dpMock, mypDashboard } from "./suite-fixtures";
 
@@ -19,6 +20,7 @@ const actions = vi.hoisted(() => ({
   checkSuiteQuestionAction: vi.fn(),
   listQuestionsAction: vi.fn(),
   removeItemAction: vi.fn(),
+  remarkAction: vi.fn(),
   reviewItemAction: vi.fn(),
   saveItemAction: vi.fn(),
   revealSuitePartAction: vi.fn(),
@@ -28,6 +30,8 @@ const actions = vi.hoisted(() => ({
   startMockAction: vi.fn(),
   saveMockAction: vi.fn(),
   submitMockAction: vi.fn(),
+  roomAction: vi.fn(),
+  conceptMapAction: vi.fn(),
 }));
 vi.mock("@/app/(dashboard)/student/resources/suite-actions", () => actions);
 vi.mock("@/app/(dashboard)/student/resources/actions", () => ({ saveTicksAction: vi.fn(), reportMistakeAction: vi.fn() }));
@@ -45,7 +49,7 @@ const click = async (name: string | RegExp, within_: HTMLElement = document.body
   });
 };
 const yesterday = new Date(Date.now() - 86_400_000).toISOString();
-const mistake: ListItem = { kind: "mistake", ref: "b1", title: "Quadratics", detail: "Question bank", remindAt: null, smart: false, step: 0, best: 1, max: 2 };
+const mistake: ListItem = { kind: "mistake", ref: "b1", topic: "algebra/quadratics", title: "Quadratics", detail: "Question bank", remindAt: null, smart: false, step: 0, best: 1, max: 2 };
 
 beforeAll(() => {
   window.scrollTo = () => undefined;
@@ -137,7 +141,7 @@ describe("the question bank", () => {
 describe("My list", () => {
   it("shows what is due on Home, and practises a mistake from a blank answer", async () => {
     const dash = mypDashboard();
-    dash.list = { saved: [{ kind: "topic", ref: "algebra/surds", title: "Surds", detail: "Topic", remindAt: yesterday, smart: false, step: 0 }], mistakes: [mistake], mistakesTotal: 1 };
+    dash.list = { saved: [{ kind: "topic", ref: "algebra/surds", topic: "algebra/quadratics", title: "Surds", detail: "Topic", remindAt: yesterday, smart: false, step: 0 }], mistakes: [mistake], mistakesTotal: 1 };
     actions.checkSuiteQuestionAction.mockResolvedValue({
       ok: true,
       notice: null,
@@ -161,7 +165,7 @@ describe("My list", () => {
 
   it("reviews a due topic and opens it in the bank", async () => {
     const dash = mypDashboard();
-    dash.list.saved = [{ kind: "topic", ref: "algebra/surds", title: "Surds", detail: "Topic", remindAt: yesterday, smart: false, step: 0 }];
+    dash.list.saved = [{ kind: "topic", ref: "algebra/surds", topic: "algebra/quadratics", title: "Surds", detail: "Topic", remindAt: yesterday, smart: false, step: 0 }];
     render(<SuiteHub slug="m" title="MYP" dash={dash} examPath="/exam/m" />);
     await tab(/My list/);
     await act(async () => void fireEvent.click(screen.getAllByRole("button", { name: "Open topic" })[0]));
@@ -230,5 +234,162 @@ describe("full screen", () => {
     expect(onScreen()).toBe(true);
     await esc();
     expect(onScreen()).toBe(false);
+  });
+});
+
+describe("Concept room", () => {
+  beforeEach(() => actions.conceptMapAction.mockResolvedValue({ ok: true, concepts: [] }));
+  const view = {
+    title: "Quadratics",
+    minutes: 35,
+    big: "One curve, several forms.",
+    more: 0,
+    sections: [
+      { id: "idea", title: "The curve", kind: "idea", html: "<p>It is a parabola.</p>", drill: "quadratic-graphs" },
+      { id: "finish", title: "The garden", kind: "finish", html: "<p>Find the area.</p>", items: [{ a: "<p>Set up</p>", b: null, blank: false }, { a: "<p>A = 162</p>", b: "<p>Units</p>", blank: true }] },
+    ],
+  };
+  const taught = () => {
+    const dash = mypDashboard();
+    const area = { key: "quadratic-graphs", title: "Graphs", depth: "sub" as const, total: 10, angles: [], tried: 3, share: 0.6, mastered: false, ultras: [] };
+    dash.topics[0] = { ...dash.topics[0], room: { "algebra/solve": "finish" }, mastery: { total: 10, subtopics: [area] } };
+    return dash;
+  };
+
+  it("has no tab until a topic has a room", () => {
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    expect(screen.queryByRole("button", { name: /Concept room/ })).toBeNull();
+  });
+
+  it("teaches, keeps a blank step closed until asked, and drills the same idea", async () => {
+    actions.roomAction.mockResolvedValue({ ok: true, room: view });
+    actions.masterySetAction.mockResolvedValue({ ok: false, error: "No set yet." });
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Concept room/);
+    expect(actions.roomAction).toHaveBeenCalledWith("m", "algebra/quadratics");
+    expect(screen.getByText("It is a parabola.")).toBeInTheDocument();
+    expect(screen.queryByText("A = 162")).toBeNull();
+    await click("Check this step");
+    expect(screen.getByText("A = 162")).toBeInTheDocument();
+    await click(/Practise this idea/);
+    expect(actions.masterySetAction).toHaveBeenCalledWith("m", { picks: [{ topic: "algebra/quadratics", section: "quadratic-graphs" }], size: 6 });
+  });
+
+  describe("concept path", () => {
+    const idea = (id: string, name: string, level: number, more = {}) => ({ id, name, level, say: `<p>${name} means this.</p>`, needs: [], next: [], up: [], down: [], open: null, ...more });
+    const concepts = [
+      idea("factor", "Factor", 0, { next: ["curve"] }),
+      idea("curve", "Parabola", 1, { needs: ["factor"], up: ["poly"], say: '<p>Built from a <button type="button" data-term="factor">factor</button>.</p>', open: { topic: "algebra/quadratics", section: "idea", drill: "quadratic-graphs" } }),
+      idea("poly", "Polynomial", 4, { down: ["curve"] }),
+    ];
+    const open = async () => {
+      actions.conceptMapAction.mockResolvedValue({ ok: true, concepts });
+      actions.roomAction.mockResolvedValue({ ok: true, room: { ...view, sections: [{ ...view.sections[0], html: '<p>It is a <button type="button" data-term="curve">parabola</button>.</p>' }, view.sections[1]] } });
+      render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+      await tab(/Concept room/);
+    };
+
+    it("explains a word where it is read, and every hard word inside the meaning", async () => {
+      await open();
+      await click("parabola");
+      expect(within(screen.getByRole("dialog", { name: "What Parabola means" })).getByRole("button", { name: "Factor" })).toBeInTheDocument();
+      await click("factor");
+      expect(screen.getByRole("dialog", { name: "What Factor means" })).toHaveTextContent("You met this before MYP 4");
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("walks back, up and home again, and practises the idea alone", async () => {
+      actions.masterySetAction.mockResolvedValue({ ok: false, error: "No set yet." });
+      await open();
+      await click("See the concept path");
+      const stage = screen.getByRole("group", { name: /Concept path around Parabola/ });
+      fireEvent.keyDown(stage, { key: "ArrowUp" });
+      expect(screen.getByRole("heading", { name: "Polynomial" })).toBeInTheDocument();
+      expect(screen.getByText(/not part of your course/)).toBeInTheDocument();
+      await click("Last idea");
+      expect(screen.getByRole("heading", { name: "Parabola" })).toBeInTheDocument();
+      await click("Practise this idea");
+      expect(actions.masterySetAction).toHaveBeenCalledWith("m", { picks: [{ topic: "algebra/quadratics", section: "quadratic-graphs" }], size: 6 });
+      // From the student's own marks: 3 of 10 tried on this idea.
+      expect(screen.getByText("10 questions on this idea")).toBeInTheDocument();
+      expect(screen.getByText(/3 tried, 60% of the marks/)).toBeInTheDocument();
+      expect(screen.getByText(/Your marks show nothing to go back to/)).toBeInTheDocument();
+      await click("Read the concept");
+      expect(screen.getByRole("heading", { name: "The curve" })).toBeInTheDocument();
+    });
+  });
+
+  it("opens from the question bank", async () => {
+    actions.roomAction.mockResolvedValue({ ok: true, room: view });
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    await click(/Learn this topic first/);
+    expect(screen.getByText("It is a parabola.")).toBeInTheDocument();
+  });
+});
+
+describe("Remarks", () => {
+  const at = "2026-12-20T10:00:00.000Z";
+  const said = (ref: string, extra: Partial<RemarkItem>): RemarkItem => ({ ref, topic: "algebra/quadratics", title: "Quadratics", detail: "Question bank", feel: null, whys: [], note: null, highlights: [], at, ...extra });
+  const answer = (extra: object, saved: object | null = null) => ({ ok: true, item: said("b1", { at: new Date().toISOString(), ...extra }), saved });
+  const card = () => screen.getAllByRole("article")[0];
+
+  it("sits under a bank question: last try, how it felt, reasons, and My list for a struggle", async () => {
+    actions.bankQuestionsAction.mockResolvedValue({ ok: true, questions: [bankQuestion("b1"), bankQuestion("b2")], marks: { b1: { best: 1, max: 2, at } }, notice: null, reveal: false });
+    actions.remarkAction.mockResolvedValueOnce(answer({ feel: "struggling" }, { remindAt: new Date(Date.now() + 86_400_000).toISOString(), smart: true, step: 0 }));
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    expect(card()).toHaveTextContent("Last tried 20 Dec · best 1 of 2 marks");
+    await click("Struggling", card());
+    expect(actions.remarkAction).toHaveBeenCalledWith("m", "b1", { feel: "struggling", whys: [], note: null, highlights: [] });
+    expect(within(card()).getByRole("button", { name: "Struggling" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(card()).getByRole("button", { name: /^Saved question: Back on/ })).toBeInTheDocument();
+    actions.remarkAction.mockResolvedValueOnce(answer({ feel: "struggling", whys: ["slip"] }));
+    await act(async () => {
+      fireEvent.click(within(card()).getByLabelText("Small slip in the working"));
+    });
+    expect(actions.remarkAction).toHaveBeenLastCalledWith("m", "b1", { feel: "struggling", whys: ["slip"], note: null, highlights: [] });
+  });
+
+  it("puts the tick back when it could not be saved", async () => {
+    actions.remarkAction.mockResolvedValueOnce({ ok: false, error: "Please try again." });
+    render(<SuiteHub slug="m" title="MYP" dash={mypDashboard()} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    await click("I'm OK with this", card());
+    expect(within(card()).getByRole("alert")).toHaveTextContent("Please try again.");
+    expect(within(card()).getByRole("button", { name: "I'm OK with this" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("filters the bank by remark, and a question stays put while its remark changes", async () => {
+    render(<SuiteHub slug="m" title="MYP" dash={{ ...mypDashboard(), remarks: [said("b2", { feel: "later" })] }} examPath="/exam/m" />);
+    await tab(/Question bank/);
+    const filter = screen.getByLabelText("My remarks");
+    expect(within(filter).getAllByRole("option").map((o) => o.textContent)).toEqual(["Every question", "Not tried yet (2)", "Will do (1)"]);
+    fireEvent.change(filter, { target: { value: "later" } });
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    actions.remarkAction.mockResolvedValueOnce({ ok: true, item: said("b2", { feel: "ok" }), saved: null });
+    await click("I'm OK with this", card());
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+  });
+
+  it("lists them in My list by topic, feeling and reason, and practises what is shown", async () => {
+    const remarks = [
+      said("b1", { feel: "struggling", whys: ["slip"], note: "Watch the sign" }),
+      said("b2", { feel: "ok", whys: ["slip"], best: 1, max: 2, triedAt: at }),
+      said("s1", { topic: "algebra/surds", title: "Surds", feel: "later", whys: ["slip"] }),
+    ];
+    render(<SuiteHub slug="m" title="MYP" dash={{ ...mypDashboard(), remarks }} examPath="/exam/m" />);
+    expect(screen.getByText("From your own remarks")).toBeInTheDocument();
+    await tab(/My list/);
+    expect(screen.getByText(/You tick this most: small slip in the working \(3\)/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "algebra/quadratics" } });
+    expect(screen.queryByRole("heading", { name: /^Surds/ })).toBeNull();
+    const views = screen.getByRole("group", { name: "Filter my remarks" });
+    expect(within(views).getAllByRole("button").map((b) => b.textContent)).toEqual(["All 2", "Struggling 1", "Felt OK, but lost marks 1", "I'm OK with this 1", "With my note 1"]);
+    await click(/^Struggling/, views);
+    expect(screen.getByText("“Watch the sign”")).toBeInTheDocument();
+    await click("Practise it");
+    expect(actions.listQuestionsAction).toHaveBeenCalledWith("m", ["b1"]);
   });
 });

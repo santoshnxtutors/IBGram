@@ -5,6 +5,11 @@ import type { Prisma } from "@prisma/client";
 import { getServerUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { ladderState, markQuestion, markSet } from "@/lib/resources/marking";
+import { toViewMap } from "@/lib/resources/concept-map";
+import { cleanRemark, type RemarkItem } from "@/lib/resources/remarks";
+import { saveRemark } from "@/lib/resources/remarks-db";
+import { mapOf, roomIndex, roomOf } from "@/lib/resources/rooms";
+import { toViewRoom, TRIAL_SECTIONS } from "@/lib/resources/room";
 import { buildPractice, practiceOf } from "@/lib/resources/practice-paper";
 import { dpCourseOf, paperRules } from "@/lib/resources/programme";
 import { bankMarksOf, outlineOf, questionsOf, toView, toViewResult, type ViewResult } from "@/lib/resources/questions";
@@ -13,7 +18,7 @@ import { dropItem, keepItem, SAVED_FULL, savedItem } from "@/lib/resources/saved
 import { mockOf, mockQuestions, openSitting, saveSitting, sittingOf, sittingQuestions, startSitting, submitSitting } from "@/lib/resources/sitting";
 import { cleanAnswers, cleanTicks, keepBest, keepFirst } from "@/lib/resources/store";
 import { openSuite, type OpenSuite } from "@/lib/resources/suite";
-import { findTopic, inTier, inYears } from "@/lib/resources/suite-tree";
+import { findTopic, inTier, inYears, topicsOf } from "@/lib/resources/suite-tree";
 import { ANGLES, isDp, PAPERS, type Answers, type Question, type QuestionResult, type Ticks } from "@/lib/resources/types";
 import { questionLimit, TOO_FAST } from "@/lib/resources/abuse";
 import { onlyOpened, openMock, serveQuestions, solutionsAllowed, trialOf, trialSetLimit, usageOf, withheld, type TrialScope } from "@/lib/resources/trial-gate";
@@ -560,12 +565,12 @@ export async function bankQuestionsAction(slug: string, topic: string, paper?: s
     if (g.reveal) await markServed(g.reveal, questions.map((q) => q.id));
     const marks = await prisma.resMark.findMany({
       where: { userId: g.userId, questionId: { in: questions.map((q) => q.id) } },
-      select: { questionId: true, best: true, max: true },
+      select: { questionId: true, best: true, max: true, updatedAt: true },
     });
     return {
       ok: true as const,
       questions: questions.map(toView),
-      marks: Object.fromEntries(marks.map((m) => [m.questionId, { best: m.best, max: m.max }])),
+      marks: Object.fromEntries(marks.map((m) => [m.questionId, { best: m.best, max: m.max, at: m.updatedAt.toISOString() }])),
       // Some of this topic stayed closed: the trial's share of it is used up.
       notice: noticeOf(g, share.blocked),
       reveal: !!g.reveal,
@@ -638,6 +643,39 @@ export async function reviewItemAction(slug: string, kind: SavedKind, ref: strin
   }
 }
 
+const MODE_WORDS: Record<string, string> = { bank: "Question bank", ladder: "Practice", mastery: "Mastery", paper: "Mock exam" };
+
+/**
+ * A remark on a question: how it felt, why, a note. "Struggling" also puts the question on My list, spaced
+ * by IBGram, unless the student already chose when it comes back.
+ */
+export async function remarkAction(slug: string, ref: string, input: unknown) {
+  try {
+    const g = await gate(slug, false, true);
+    if (!g.ok) return g;
+    const remark = cleanRemark(input);
+    const found = remark && typeof ref === "string" && ref.length <= 200 ? await practiceQuestion(g, ref) : null;
+    if (!remark || !found?.ok) return NOT_YOURS;
+    const { q } = found;
+    await saveRemark(g.userId, q.id, remark);
+    let saved: ReturnType<typeof savedView> | null = null;
+    if (remark.feel === "struggling") {
+      const at = { userId: g.userId, productId: g.open.pool.id, kind: "question" as const };
+      const before = await savedItem(at.userId, at.productId, at.kind, q.id);
+      if (!before?.remindAt || before.doneAt) {
+        const plan = planFor("smart", new Date())!;
+        // A full list never blocks the remark itself.
+        if (await keepItem({ ...at, slug, ref: q.id }, plan)) saved = savedView(plan);
+      }
+    }
+    const topic = q.topic ? findTopic(g.open.suite, q.topic) : null;
+    const item: RemarkItem = { ref: q.id, topic: topic?.path ?? null, title: topic?.topic.title ?? q.skill ?? "Question", detail: MODE_WORDS[q.mode] ?? "Question", ...remark, at: new Date().toISOString() };
+    return { ok: true as const, item, saved };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
 /** Up to ten questions from My list (saved ones or mistakes), without answers, to try again. */
 export async function listQuestionsAction(slug: string, ids: string[]) {
   try {
@@ -651,6 +689,35 @@ export async function listQuestionsAction(slug: string, ids: string[]) {
     if (questions.length === 0) return { ok: false as const, error: "Those questions are not in your course any more." };
     if (g.reveal) await markServed(g.reveal, questions.filter((q) => q.mode !== "paper").map((q) => q.id));
     return { ok: true as const, questions: questions.map(toView), reveal: !!g.reveal };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** A topic's Concept Room, drawn for this learner: their tier's sections, and only the opening for a trial. */
+export async function roomAction(slug: string, topic: string) {
+  try {
+    // Paid text leaves the server here, so it counts against the same hourly ceiling as a set of questions.
+    const g = await gate(slug, true);
+    if (!g.ok) return g;
+    const path = cleanTopic(g.open, topic);
+    const [room, map] = path ? await Promise.all([roomOf(g.open.pool.id, path), mapOf(g.open.pool.id)]) : [null, null];
+    if (!room) return { ok: false as const, error: "This topic has no concept room yet." };
+    return { ok: true as const, room: toViewRoom(room, { extended: g.open.extended, trial: !!g.trial, map }) };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** The course's concept map for this learner: every idea by name, with the way to the notes and questions they hold. */
+export async function conceptMapAction(slug: string) {
+  try {
+    const g = await gate(slug, false, true);
+    if (!g.ok) return g;
+    const [map, rooms] = await Promise.all([mapOf(g.open.pool.id), roomIndex(g.open.pool.id)]);
+    if (!map) return { ok: true as const, concepts: [] };
+    const topics = new Map(topicsOf(g.open.suite).map((t) => [t.path, !!t.topic.extended]));
+    return { ok: true as const, concepts: toViewMap(map, { suite: g.open.pool.slug, extended: g.open.extended, trial: !!g.trial, topics, rooms, trialSections: TRIAL_SECTIONS }) };
   } catch (error) {
     return failed(error);
   }
