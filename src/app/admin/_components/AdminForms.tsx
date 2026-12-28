@@ -424,16 +424,12 @@ export function AdminTutorEditor({
 
   return (
     <form
-      className="grid gap-4 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-4 md:grid-cols-2"
+      className="space-y-6"
       onSubmit={onSubmit}
     >
-      <h2 className="md:col-span-2 text-xl font-black text-[var(--ac-ink)]">
-        {tutor ? `Edit ${tutor.name}` : "New tutor"}
-      </h2>
-
       {toast && (
         <div
-          className={`md:col-span-2 flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-bold ${
+          className={`flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-bold ${
             toast.tone === "ok"
               ? "border-[var(--ac-green-600)] bg-[var(--ac-ok-50)] text-[var(--ac-ok)]"
               : "border-[var(--ac-danger)] bg-[var(--ac-danger-50)] text-[var(--ac-danger)]"
@@ -444,227 +440,209 @@ export function AdminTutorEditor({
         </div>
       )}
 
-      <div className="md:col-span-2">
-        <MediaPicker
-          label="Profile photo / avatar"
-          value={avatarAssetId}
-          currentUrl={avatarUrl}
-          onChange={(id, url) => {
-            setAvatarAssetId(id);
-            setAvatarUrl(url ?? null);
-          }}
-          folder="tutors"
-        />
-        {avatarUrl && (
-          <p className="mt-2 text-[10px] font-mono text-[var(--ac-ink-3)]">
-            Saved URL: <code className="text-[var(--ac-ink-2)]">{avatarUrl}</code>
-          </p>
-        )}
-      </div>
-      <Field name="displayName" label="Name" defaultValue={tutor?.name} />
-      <Field name="slug" label="Slug (URL-safe id, must be unique)" defaultValue={tutor?.slug} />
-      <Field name="headline" label="Headline" defaultValue={tutor?.headline} />
-      <Textarea
-        name="bio"
-        label="Professional Biography (SHORT — shown on the tutor card / quick-view)"
-        defaultValue={tutor?.bio}
-      />
-      <Textarea
-        name="about"
-        label="About (LONG — shown in the 'About' section on the full profile page; leave blank to reuse the short bio)"
-        defaultValue={tutor?.about}
-      />
-
-      <Field name="tags" label="Tags (comma-separated — e.g. Examiner, Oxford Alumni)" defaultValue={(tutor?.tags ?? []).join(", ")} />
-      <Field name="languages" label="Languages (comma-separated)" defaultValue={(tutor?.languages ?? []).join(", ")} />
-      <Field name="rating" label="Rating (0.0–5.0)" type="number" defaultValue={String(tutor?.rating ?? "")} />
-      <Field name="experienceYears" label="Experience (years)" type="number" defaultValue={tutor?.experienceYears != null ? String(tutor.experienceYears) : ""} />
-      {rates && (
-        <Field name="hourlyRate" label="Hourly rate (number, e.g. 85)" type="number" defaultValue={tutor?.hourlyRate != null ? String(tutor.hourlyRate) : ""} />
-      )}
-      {/**
-        * The currency a tutor is PRICED in — searchable, not typed.
-        *
-        * It was a free-text box labelled "(INR / USD)", which is two problems
-        * at once. A typo ("inr", "Rs", "USD ") is stored verbatim and every
-        * price derived from it then goes through `Intl.NumberFormat`, which
-        * throws a RangeError on anything that is not a 3-letter ISO code —
-        * so one bad character takes down the tutor's public page and the
-        * checkout. And the label implied two options when 165 have a stored
-        * exchange rate.
-        *
-        * The same control the payment page uses. It writes a hidden input, so
-        * the surrounding form submits exactly as before.
-        */}
-      {rates && (
-        <div>
-          <span
-            className="mb-1 block text-xs font-black uppercase tracking-wider"
-            style={{ color: "var(--ac-ink-3)" }}
-          >
-            Currency the tutor is priced in
-          </span>
-          <SearchSelect
-            name="currency"
-            label="Currency"
-            value={currency}
-            onChange={setCurrency}
-            options={ADMIN_CURRENCY_OPTIONS}
-            searchPlaceholder="Search currency"
-            className="h-10 w-full rounded-md border px-3 text-sm font-semibold [background:var(--ac-surface)] [border-color:var(--ac-line-strong)] [color:var(--ac-ink)]"
+      {/* ── Identity ── */}
+      <Section title="Identity">
+        <div className="md:col-span-2">
+          <MediaPicker
+            label="Profile photo / avatar"
+            value={avatarAssetId}
+            currentUrl={avatarUrl}
+            onChange={(id, url) => {
+              setAvatarAssetId(id);
+              setAvatarUrl(url ?? null);
+            }}
+            folder="tutors"
           />
-          <p className="mt-1" style={{ fontSize: "var(--ac-text-xs)", color: "var(--ac-ink-3)" }}>
-            Every price a parent sees is quoted in this, and converted from it when they pick their own.
-          </p>
         </div>
-      )}
-      <Textarea
-        name="education"
-        label="Education background (one qualification per line — e.g. B.Tech Computer Science, Amity University). Each line shows as its own card at the top of the public profile."
-        defaultValue={tutor?.education ?? ""}
-      />
-      <Field name="successRate" label="Success rate (e.g. 99%)" defaultValue={tutor?.successRate ?? ""} />
-      <Field name="responseTime" label="Response time (e.g. < 5 mins)" defaultValue={tutor?.responseTime ?? ""} />
-      <Field name="availabilityText" label="Availability text (e.g. Mon–Sat 4–9pm)" defaultValue={tutor?.availabilityText ?? ""} />
-      <Textarea name="methodology" label="Teaching methodology" defaultValue={tutor?.methodology ?? ""} />
-      <Textarea
-        name="faqsText"
-        label="Teacher FAQs (shown on the public profile) — write the question on one line, the answer on the next, and leave a BLANK line between each FAQ"
-        defaultValue={faqsToText(tutor?.faqs)}
-      />
-      <Textarea
-        name="qualificationsText"
-        label="Qualifications & Background (shown on the public profile) — write the qualification title on one line, its description on the next, and leave a BLANK line between each. Description is optional. Each tutor can have its own."
-        defaultValue={qualificationsToText(tutor?.qualifications)}
-      />
+        <Field name="displayName" label="Name" defaultValue={tutor?.name} />
+        <Field name="slug" label="Slug (URL-safe id, must be unique)" defaultValue={tutor?.slug} />
+        <Field name="headline" label="Headline" defaultValue={tutor?.headline} />
+        <Field name="tags" label="Tags (comma-separated)" defaultValue={(tutor?.tags ?? []).join(", ")} />
+        <Field name="languages" label="Languages (comma-separated)" defaultValue={(tutor?.languages ?? []).join(", ")} />
+        <Field name="rating" label="Rating (0.0–5.0)" type="number" defaultValue={String(tutor?.rating ?? "")} />
+        <Field name="experienceYears" label="Experience (years)" type="number" defaultValue={tutor?.experienceYears != null ? String(tutor.experienceYears) : ""} />
+      </Section>
 
-      <label className="flex items-center gap-2 text-sm font-bold text-[var(--ac-ink-2)]">
-        <input type="checkbox" name="approved" value="true" defaultChecked={tutor?.profileStatus === "active"} className="size-4" />
-        Approved (required for public visibility)
-      </label>
-      <label className="flex items-center gap-2 text-sm font-bold text-[var(--ac-ink-2)]">
-        <input type="checkbox" name="showInDirectory" value="true" defaultChecked={tutor?.showInDirectory !== false} className="size-4" />
-        Show in tutor directory (uncheck for anonymous tutors — profile stays accessible via direct link)
-      </label>
-      <Field name="curriculums" label="Curriculums (comma-separated)" defaultValue={tutor?.curriculums ?? "IB"} />
-      <Field name="ibProgrammes" label="IB programmes" defaultValue={tutor?.ibProgrammes.join(", ")} />
-      <div className="md:col-span-2 grid gap-3">
-        <Field
-          name="ibSubjects"
-          label="IB subjects"
-          defaultValue={tutor?.ibSubjects.join(", ")}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIbSubjectList(csvToArray(e.target.value))}
+      {/* ── Bio & Profile content ── */}
+      <Section title="Profile content">
+        <Textarea
+          name="bio"
+          label="Professional biography (short — shown on the tutor card / quick-view)"
+          defaultValue={tutor?.bio}
         />
-        {ibSubjectList.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {ibSubjectList.map((name) => {
-              const key = `IB:${name}`;
-              return (
-                <label key={key} className="flex items-center gap-1 text-xs text-[var(--ac-ink-2)]">
-                  <span className="font-semibold">{name}</span>
-                  <select
-                    value={subjectLevels[key] ?? ""}
-                    onChange={(e) => setSubjectLevels((prev) => ({ ...prev, [key]: e.target.value }))}
-                    className="h-7 rounded border border-[var(--ac-line)] bg-[var(--ac-surface)] px-1 text-xs"
-                  >
-                    <option value="">No level</option>
-                    <option value="HL">HL</option>
-                    <option value="SL">SL</option>
-                    <option value="HL and SL">HL and SL</option>
-                    <option value="MYP">MYP</option>
-                    <option value="PYP">PYP</option>
-                    <option value="Core">Core</option>
-                  </select>
-                </label>
-              );
-            })}
+        <Textarea
+          name="about"
+          label="About (long — shown in the 'About' section on the full profile page; leave blank to reuse the short bio)"
+          defaultValue={tutor?.about}
+        />
+        <Textarea
+          name="education"
+          label="Education background (one qualification per line). Each line shows as its own card at the top of the profile."
+          defaultValue={tutor?.education ?? ""}
+        />
+        <Textarea name="methodology" label="Teaching methodology" defaultValue={tutor?.methodology ?? ""} />
+        <Textarea
+          name="faqsText"
+          label="Teacher FAQs — write the question on one line, the answer on the next, blank line between each"
+          defaultValue={faqsToText(tutor?.faqs)}
+        />
+        <Textarea
+          name="qualificationsText"
+          label="Qualifications & background — title on one line, description on the next, blank line between each"
+          defaultValue={qualificationsToText(tutor?.qualifications)}
+        />
+      </Section>
+
+      {/* ── Stats & availability ── */}
+      <Section title="Stats & availability">
+        <Field name="successRate" label="Success rate (e.g. 99%)" defaultValue={tutor?.successRate ?? ""} />
+        <Field name="responseTime" label="Response time (e.g. < 5 mins)" defaultValue={tutor?.responseTime ?? ""} />
+        <Field name="availabilityText" label="Availability text (e.g. Mon–Sat 4–9pm)" defaultValue={tutor?.availabilityText ?? ""} />
+        {rates && (
+          <Field name="hourlyRate" label="Hourly rate (number, e.g. 85)" type="number" defaultValue={tutor?.hourlyRate != null ? String(tutor.hourlyRate) : ""} />
+        )}
+        {rates && (
+          <div>
+            <span className="mb-1 block text-xs font-black uppercase tracking-wider" style={{ color: "var(--ac-ink-3)" }}>
+              Currency the tutor is priced in
+            </span>
+            <SearchSelect
+              name="currency"
+              label="Currency"
+              value={currency}
+              onChange={setCurrency}
+              options={ADMIN_CURRENCY_OPTIONS}
+              searchPlaceholder="Search currency"
+              className="h-10 w-full rounded-md border px-3 text-sm font-semibold [background:var(--ac-surface)] [border-color:var(--ac-line-strong)] [color:var(--ac-ink)]"
+            />
           </div>
         )}
-        <Field
-          name="igcseSubjects"
-          label="IGCSE subjects"
-          defaultValue={tutor?.igcseSubjects.join(", ")}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIgcseSubjectList(csvToArray(e.target.value))}
-        />
-        {igcseSubjectList.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {igcseSubjectList.map((name) => {
-              const key = `IGCSE:${name}`;
-              return (
-                <label key={key} className="flex items-center gap-1 text-xs text-[var(--ac-ink-2)]">
-                  <span className="font-semibold">{name}</span>
-                  <select
-                    value={subjectLevels[key] ?? ""}
-                    onChange={(e) => setSubjectLevels((prev) => ({ ...prev, [key]: e.target.value }))}
-                    className="h-7 rounded border border-[var(--ac-line)] bg-[var(--ac-surface)] px-1 text-xs"
-                  >
-                    <option value="">No level</option>
-                    <option value="Core">Core</option>
-                    <option value="Extended">Extended</option>
-                    <option value="Core and Extended">Core and Extended</option>
-                    <option value="AS Level">AS Level</option>
-                    <option value="A Level">A Level</option>
-                  </select>
-                </label>
-              );
-            })}
-          </div>
-        )}
-      </div>
-      <Field name="teachingModes" label="Teaching modes (home, online, hybrid)" defaultValue={tutor?.teachingModes.join(", ")} />
-      <CountriesField defaultValue={tutor?.countriesCovered} />
-      <Field name="primaryCitySlug" label="Primary city" defaultValue={tutor?.primaryCity} />
-      <Field name="areas" label="Areas" defaultValue={tutor?.availableAreas.join(", ")} />
-      <Field name="sectors" label="Sectors" defaultValue={tutor?.availableSectors.join(", ")} />
-      <Field name="societies" label="Societies" defaultValue={tutor?.availableSocieties.join(", ")} />
-      <Textarea name="travelNotes" label="Travel notes" defaultValue={tutor?.travelNotes} />
+      </Section>
 
-      {/**
-        * The login, last and required: creating a tutor creates the account
-        * they sign in with, in the same request. A `Tutor` row with no `User`
-        * is a public profile that cannot open the tutor dashboard, see a
-        * student or read a message.
-        *
-        * Only on CREATE. An existing tutor's login is changed in its own
-        * panel, which can reset a password but cannot read the old one back.
-        */}
+      {/* ── Curriculum & subjects ── */}
+      <Section title="Curriculum & subjects">
+        <Field name="curriculums" label="Curriculums (comma-separated)" defaultValue={tutor?.curriculums ?? "IB"} />
+        <Field name="ibProgrammes" label="IB programmes" defaultValue={tutor?.ibProgrammes.join(", ")} />
+        <div className="md:col-span-2 grid gap-3">
+          <Field
+            name="ibSubjects"
+            label="IB subjects"
+            defaultValue={tutor?.ibSubjects.join(", ")}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIbSubjectList(csvToArray(e.target.value))}
+          />
+          {ibSubjectList.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {ibSubjectList.map((name) => {
+                const key = `IB:${name}`;
+                return (
+                  <label key={key} className="flex items-center gap-1 text-xs text-[var(--ac-ink-2)]">
+                    <span className="font-semibold">{name}</span>
+                    <select
+                      value={subjectLevels[key] ?? ""}
+                      onChange={(e) => setSubjectLevels((prev) => ({ ...prev, [key]: e.target.value }))}
+                      className="h-7 rounded border border-[var(--ac-line)] bg-[var(--ac-surface)] px-1 text-xs"
+                    >
+                      <option value="">No level</option>
+                      <option value="HL">HL</option>
+                      <option value="SL">SL</option>
+                      <option value="HL and SL">HL and SL</option>
+                      <option value="MYP">MYP</option>
+                      <option value="PYP">PYP</option>
+                      <option value="Core">Core</option>
+                    </select>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          <Field
+            name="igcseSubjects"
+            label="IGCSE subjects"
+            defaultValue={tutor?.igcseSubjects.join(", ")}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIgcseSubjectList(csvToArray(e.target.value))}
+          />
+          {igcseSubjectList.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {igcseSubjectList.map((name) => {
+                const key = `IGCSE:${name}`;
+                return (
+                  <label key={key} className="flex items-center gap-1 text-xs text-[var(--ac-ink-2)]">
+                    <span className="font-semibold">{name}</span>
+                    <select
+                      value={subjectLevels[key] ?? ""}
+                      onChange={(e) => setSubjectLevels((prev) => ({ ...prev, [key]: e.target.value }))}
+                      className="h-7 rounded border border-[var(--ac-line)] bg-[var(--ac-surface)] px-1 text-xs"
+                    >
+                      <option value="">No level</option>
+                      <option value="Core">Core</option>
+                      <option value="Extended">Extended</option>
+                      <option value="Core and Extended">Core and Extended</option>
+                      <option value="AS Level">AS Level</option>
+                      <option value="A Level">A Level</option>
+                    </select>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </Section>
+
+      {/* ── Location & coverage ── */}
+      <Section title="Location & coverage">
+        <Field name="teachingModes" label="Teaching modes (home, online, hybrid)" defaultValue={tutor?.teachingModes.join(", ")} />
+        <CountriesField defaultValue={tutor?.countriesCovered} />
+        <Field name="primaryCitySlug" label="Primary city" defaultValue={tutor?.primaryCity} />
+        <Field name="areas" label="Areas" defaultValue={tutor?.availableAreas.join(", ")} />
+        <Field name="sectors" label="Sectors" defaultValue={tutor?.availableSectors.join(", ")} />
+        <Field name="societies" label="Societies" defaultValue={tutor?.availableSocieties.join(", ")} />
+        <Textarea name="travelNotes" label="Travel notes" defaultValue={tutor?.travelNotes} />
+      </Section>
+
+      {/* ── Visibility ── */}
+      <Section title="Visibility">
+        <div className="md:col-span-2 flex flex-wrap gap-x-8 gap-y-3">
+          <label className="flex items-center gap-2 text-sm font-bold text-[var(--ac-ink-2)]">
+            <input type="checkbox" name="approved" value="true" defaultChecked={tutor?.profileStatus === "active"} className="size-4" />
+            Approved (required for public visibility)
+          </label>
+          <label className="flex items-center gap-2 text-sm font-bold text-[var(--ac-ink-2)]">
+            <input type="checkbox" name="showInDirectory" value="true" defaultChecked={tutor?.showInDirectory !== false} className="size-4" />
+            Show in tutor directory (uncheck for anonymous tutors — profile stays accessible via direct link)
+          </label>
+        </div>
+      </Section>
+
+      {/* ── Login (create only) ── */}
       {!tutor && (
-        <div
-          className="mt-2 rounded-[var(--ac-radius)] border p-4 md:col-span-2"
-          style={{ borderColor: "var(--ac-line-strong)", background: "var(--ac-surface-2)" }}
-        >
-          <h3 className="ac-section" style={{ color: "var(--ac-ink-3)" }}>
-            Their login
-          </h3>
-          <p className="mt-1" style={{ fontSize: "var(--ac-text-sm)", color: "var(--ac-ink-2)" }}>
+        <Section title="Login credentials">
+          <p className="md:col-span-2 -mt-2 text-sm text-[var(--ac-ink-3)]">
             Created with the profile and emailed to them. Required: without it the tutor cannot sign in.
           </p>
-
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Field name="loginEmail" label="Login email" type="email" required />
-            <Field name="loginPhone" label="Mobile number" type="tel" />
-            <div>
-              <Field name="loginPassword" label="First password (at least 10 characters)" required />
-              <button
-                type="button"
-                onClick={(event) => {
-                  const field = event.currentTarget.form?.elements.namedItem("loginPassword");
-                  if (field instanceof HTMLInputElement) field.value = suggestPassword();
-                }}
-                className="mt-1.5 h-8 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
-              >
-                Suggest one
-              </button>
-            </div>
+          <Field name="loginEmail" label="Login email" type="email" required />
+          <Field name="loginPhone" label="Mobile number" type="tel" />
+          <div className="md:col-span-2">
+            <Field name="loginPassword" label="First password (at least 10 characters)" required />
+            <button
+              type="button"
+              onClick={(event) => {
+                const field = event.currentTarget.form?.elements.namedItem("loginPassword");
+                if (field instanceof HTMLInputElement) field.value = suggestPassword();
+              }}
+              className="mt-1.5 h-8 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)]"
+            >
+              Suggest one
+            </button>
           </div>
-        </div>
+        </Section>
       )}
 
-      <div className="md:col-span-2 flex flex-wrap items-center gap-2">
+      {/* ── Action bar ── */}
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-4 py-3 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
         <div className="mr-auto flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">
-          Status:
+          Status
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-black tracking-[0.15em] ${
+            className={`rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.15em] ${
               tutor?.profileStatus === "active"
                 ? "bg-[var(--ac-ok-50)] text-[var(--ac-ok)]"
                 : tutor?.profileStatus === "paused"
@@ -675,44 +653,37 @@ export function AdminTutorEditor({
             {(tutor?.profileStatus ?? "draft").toUpperCase()}
           </span>
         </div>
-        {toast && (
-          <span className={`text-xs font-bold ${toast.tone === "ok" ? "text-[var(--ac-ok)]" : "text-[var(--ac-danger)]"}`}>
-            {toast.message}
-          </span>
-        )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--ac-navy-500)] px-4 text-sm font-black text-white hover:bg-[var(--ac-navy-500)] disabled:opacity-50"
-        >
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-          {busy ? "Saving…" : "Save to database"}
-        </button>
         <button
           type="button"
-          onClick={handlePublish}
+          onClick={handleDraft}
           disabled={busy}
-          title="Set status=active, approved=true — tutor goes live on the public site"
-          className="h-10 rounded-lg bg-[var(--ac-azure-600)] px-4 text-sm font-black text-white hover:bg-[var(--ac-azure-600)] disabled:opacity-50"
+          className="h-9 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink-2)] hover:bg-[var(--ac-azure-50)] disabled:opacity-50"
         >
-          Publish
+          Mark as draft
         </button>
         <button
           type="button"
           onClick={handleUnpublish}
           disabled={busy}
-          title="Set status=paused — hidden from public site but kept in DB"
-          className="h-10 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-4 text-sm font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)] disabled:opacity-50"
+          className="h-9 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-3 text-xs font-bold text-[var(--ac-ink-2)] hover:bg-[var(--ac-azure-50)] disabled:opacity-50"
         >
           Unpublish
         </button>
         <button
           type="button"
-          onClick={handleDraft}
+          onClick={handlePublish}
           disabled={busy}
-          className="h-10 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] px-4 text-sm font-black text-[var(--ac-ink)] hover:bg-[var(--ac-azure-50)] disabled:opacity-50"
+          className="h-9 rounded-lg bg-[var(--ac-azure-600)] px-4 text-xs font-bold text-white disabled:opacity-50"
         >
-          Mark as draft
+          Publish
+        </button>
+        <button
+          type="submit"
+          disabled={busy}
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--ac-navy-500)] px-4 text-xs font-bold text-white disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+          {busy ? "Saving…" : "Save to database"}
         </button>
       </div>
     </form>
@@ -759,6 +730,15 @@ export function AdminSettingsForm() {
       <Field label="AI generation default tone" defaultValue="premium, helpful, parent-facing" />
       <p className="rounded-lg border border-[var(--ac-green-600)] bg-[var(--ac-ok-50)] p-3 text-sm font-semibold text-[var(--ac-ok)]">Auth secrets are read from server-only environment variables and are never sent to this form.</p>
     </FormShell>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="grid gap-4 rounded-lg border border-[var(--ac-line)] bg-[var(--ac-surface)] p-4 md:grid-cols-2">
+      <legend className="px-2 text-xs font-black uppercase tracking-[0.16em] text-[var(--ac-ink-3)]">{title}</legend>
+      {children}
+    </fieldset>
   );
 }
 
