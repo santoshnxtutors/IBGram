@@ -135,7 +135,7 @@ describe("saving subjects", () => {
     ]);
     const created = (called("tutorSubject", "createMany")[0]!.args as { data: Array<Record<string, unknown>> }).data;
     expect(created).toEqual([
-      { subjectName: "Biology", curriculum: "IB", priority: 0, tutorId: "t-1", subjectSlug: "biology" },
+      { subjectName: "Biology", curriculum: "IB", priority: 0, tutorId: "t-1", subjectSlug: "biology", level: null },
     ]);
   });
 });

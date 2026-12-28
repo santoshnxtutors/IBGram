@@ -10,7 +10,7 @@ import { normalizePath } from "./canonical";
 export type SearchTarget = { t?: string; d?: string; h?: string; l?: string[][] };
 export type SeeAlsoLink = { label: string; href: string };
 
-const TARGETS: Record<string, SearchTarget> = data;
+const TARGETS: Record<string, SearchTarget> = data as Record<string, SearchTarget>;
 
 export function searchTarget(path: string | null | undefined): SearchTarget | undefined {
   return path ? TARGETS[normalizePath(path)] : undefined;
