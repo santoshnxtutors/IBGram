@@ -320,7 +320,7 @@ describe("Concept room", () => {
   it("teaches a question type line by line, then opens our own questions of it and comes back", async () => {
     const type = {
       clue: "<p>Greatest</p>", for: "Criterion D", marks: 3, spot: "<p>Two things pull.</p>", plan: ["<p>Name it</p>", "<p>Go halfway</p>"],
-      steps: [{ do: "<p>I = 24 - n</p>", why: "<p>Price</p>", marks: 1, see: "idea" }, { do: "<p>n = 6</p>", why: "<p>Halfway</p>", marks: 2, see: "gone" }],
+      steps: [{ do: "<p>I = 24 - n</p>", why: "<p>Price</p>", marks: 1, code: "M1", see: "idea" }, { do: "<p>n = 6</p>", why: "<p>Halfway</p>", marks: 2, see: "gone" }],
       trap: "<p>A price, not n.</p>", twists: [{ change: "<p>A full boat</p>", then: "<p>Take the end.</p>" }], yours: { q: "<p>48 m of rope</p>", a: "<p>144</p>" }, ours: 23,
     };
     actions.roomAction.mockResolvedValue({ ok: true, room: { ...view, sections: [view.sections[0], { id: "types", title: "Which type?", kind: "types", html: "<p>Name it.</p>" }, { id: "best", title: "Best value", kind: "type", html: "<p>A boat tour</p>", type }] } });
@@ -333,6 +333,7 @@ describe("Concept room", () => {
     expect(screen.queryByText("I = 24 - n")).toBeNull();
     await click("Show me how, line by line");
     expect(screen.getByText("1 of 3 marks so far")).toBeInTheDocument();
+    expect(screen.getByText("M1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "The idea behind this line: The curve" })).toBeInTheDocument();
     expect(screen.queryByText("n = 6")).toBeNull();
     await click("Next line");
@@ -350,6 +351,20 @@ describe("Concept room", () => {
     expect(actions.typeQuestionsAction).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getAllByRole("button", { name: "Back to how to solve it" })[0]);
     expect(screen.getByText("A boat tour")).toBeInTheDocument();
+  });
+
+  it("folds the parts list away for more reading space, and remembers it", async () => {
+    actions.roomAction.mockResolvedValue({ ok: true, room: view });
+    const { unmount } = render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Concept room/);
+    await click("Hide the parts, for more reading space");
+    expect(window.localStorage.getItem("ibg_parts_small")).toBe("1");
+    unmount();
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Concept room/);
+    await click(/^Show the \d+ parts$/);
+    expect(screen.getByRole("button", { name: "Hide the parts, for more reading space" })).toBeInTheDocument();
+    expect(window.localStorage.getItem("ibg_parts_small")).toBe("0");
   });
 
   it("offers how to solve the type under a slip in the bank", async () => {

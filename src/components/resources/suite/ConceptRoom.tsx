@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, ChevronDown, Eye, Loader2, PenLine, Route, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Eye, Loader2, PanelRightClose, PanelRightOpen, PenLine, Route, X } from "lucide-react";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { masterySetAction, roomAction, typeQuestionsAction } from "@/app/(dashboard)/student/resources/suite-actions";
@@ -17,6 +17,7 @@ import { ListContext } from "./list-context";
 import { button, ErrorNote, Eyebrow, Panel } from "./parts";
 import { RoomGraph } from "./RoomGraph";
 import { SetRunner } from "./SetRunner";
+import { useStoredFlag } from "./use-stored-flag";
 import { OwnNote, PartContext, Write, WriteThenSee } from "./Writing";
 
 const KIND: Record<ViewSection["kind"], string> = {
@@ -558,6 +559,7 @@ export function ConceptRoom({
     return { written: new Set(here.map((w) => w.section)), again: new Set(here.filter((w) => w.said === "not").map((w) => w.section)) };
   }, [writing, topic.path]);
   const at = useReading(view, !!path || !!set || !!ours);
+  const [folded, setFolded] = useStoredFlag("ibg_parts_small");
 
   const all = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
   const wide = !!path && all.size > 0 && !set;
@@ -674,7 +676,7 @@ export function ConceptRoom({
           {writing === null && <ErrorNote error="Your saved writing could not be opened just now, so the writing boxes are closed. Refresh the page to try again." slug={slug} tone="note" />}
           {/* The reading, and beside it the way around: the width a line of text cannot use. */}
           <div className="@container">
-            <div className="grid items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_17.5rem]">
+            <div className={`grid items-start gap-5 ${folded ? "@5xl:grid-cols-[minmax(0,1fr)_3rem]" : "@5xl:grid-cols-[minmax(0,1fr)_17.5rem]"}`}>
               <div className="flex min-w-0 flex-col gap-4">
                 {/* No room beside the reading: the same list, closed until asked for. */}
                 <details className="group rounded-xl border border-[#d5deeb] bg-white @5xl:hidden">
@@ -739,8 +741,25 @@ export function ConceptRoom({
                   </section>
                 )}
               </div>
+              {folded ? (
+                <button
+                  type="button"
+                  onClick={() => setFolded(false)}
+                  title="Show the parts"
+                  aria-label={`Show the ${view.sections.length} parts`}
+                  className="sticky top-[4.5rem] hidden flex-col items-center gap-3 rounded-2xl border border-[#e3eaf3] bg-white py-3 text-[#41506b] shadow-[0_1px_3px_rgba(11,21,48,.06)] hover:bg-[#f4f8fe] @5xl:flex"
+                >
+                  <PanelRightOpen aria-hidden className="size-5" />
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] [writing-mode:vertical-rl]">{`Parts · ${view.sections.length}`}</span>
+                </button>
+              ) : (
               <Panel as="div" className="sticky top-[4.5rem] hidden p-3 @5xl:block">
-                <p className="px-2 pb-2 text-sm font-semibold text-[#41506b]">{`${view.sections.length} short parts`}</p>
+                <div className="flex items-center justify-between gap-2 pb-2 pl-2">
+                  <p className="text-sm font-semibold text-[#41506b]">{`${view.sections.length} short parts`}</p>
+                  <button type="button" onClick={() => setFolded(true)} title="Hide the parts" aria-label="Hide the parts, for more reading space" className="grid size-8 place-items-center rounded-lg text-[#5d6b85] hover:bg-[#f0f4fa]">
+                    <PanelRightClose aria-hidden className="size-4" />
+                  </button>
+                </div>
                 <Parts view={view} badge={labels.tiers.badge} at={at} marks={marks} goTo={goTo} wide={false} />
                 {writing && (
                   <div className="mt-3 border-t border-[#e3eaf3] px-2 pt-3 text-sm">
@@ -753,6 +772,7 @@ export function ConceptRoom({
                   </div>
                 )}
               </Panel>
+              )}
             </div>
           </div>
         </>
