@@ -60,6 +60,29 @@ describe("Concept Room", () => {
     expect(roomErrors(r)).toEqual(["start: has an empty text"]);
   });
 
+  it("asks, compares two ways and hides a slip, and names a check nobody can answer", () => {
+    const r = room();
+    const options = [{ t: "$1$", say: "Too small." }, { t: "$2$", say: "Yes.", right: true }, { t: "$3$", say: "Too big." }];
+    r.sections.unshift(
+      { id: "first", kind: "try", stage: "Part 1", title: "Try it", stem: "Find $x$.", tries: [{ did: "Guess.", shows: "Slow." }], now: "There is a rule." },
+      { id: "ready", kind: "ready", title: "Ready?", text: "You need this.", check: [{ q: "What is $1 + 1$?", options }] },
+      { id: "two", kind: "compare", title: "Two ways", stem: "Solve.", ways: [{ name: "Graph", steps: ["Draw."] }, { name: "Algebra", steps: ["Divide."] }], which: "Either." },
+      { id: "slip", kind: "spot", title: "Find it", stem: "Solve $2x = 4$.", lines: ["$2x = 4$", "$x = 8$"], wrong: 1, why: "Divide.", right: "$x = 2$" },
+    );
+    expect(roomErrors(r)).toEqual([]);
+    const view = toViewRoom(r, { extended: true, trial: false }).sections;
+    expect(view[0]).toMatchObject({ stage: "Part 1", point: expect.stringContaining("There is a rule."), items: [{ b: expect.stringContaining("Slow.") }] });
+    expect(view[1].check?.[0].options.map((o) => o.right)).toEqual([false, true, false]);
+    expect(view[2].ways?.map((w) => w.name)).toEqual(["Graph", "Algebra"]);
+    expect(view[3]).toMatchObject({ wrong: 1, how: expect.stringContaining("Divide.") });
+
+    r.sections[1] = { ...r.sections[1], check: [{ q: "Which?", options: options.map((o) => ({ ...o, right: true })) }] };
+    r.sections[2] = { ...r.sections[2], ways: [{ name: "Only one", steps: ["Draw."] }] } as Room["sections"][number];
+    r.sections[3] = { ...r.sections[3], wrong: 5 } as Room["sections"][number];
+    const said = roomErrors(r).join("\n");
+    for (const part of ["one of them right", "compares two ways", "names no wrong line"]) expect(said).toContain(part);
+  });
+
   it("reads values off the graph", () => {
     expect(readout("({(p+q)/2}, {a*p*q})", { a: 1, p: -1, q: 3 })).toBe("(1, −3)");
     expect(readout("{sqrt(b)}", { b: -4 })).toBe("none");
