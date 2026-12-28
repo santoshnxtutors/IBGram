@@ -61,7 +61,7 @@ const FAQS: Faq[] = [
 async function ensureCity() {
   let country = await prisma.country.findUnique({ where: { code: "EG" } });
   country ??= await prisma.country.create({ data: { name: "Egypt", code: "EG", slug: "egypt" } });
-  let city = await prisma.city.findFirst({ where: { countryId: country.id, slug: "cairo" } });
+  const city = await prisma.city.findFirst({ where: { countryId: country.id, slug: "cairo" } });
   if (city) return city;
   let state = await prisma.state.findFirst({ where: { countryId: country.id, name: "Cairo" } });
   state ??= await prisma.state.create({ data: { countryId: country.id, name: "Cairo", slug: "cairo" } });

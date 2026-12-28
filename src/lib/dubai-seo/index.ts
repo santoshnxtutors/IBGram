@@ -88,8 +88,6 @@ export function dubaiKeywordsFor(page: DubaiSeoPage): string[] {
 /* Metadata                                                            */
 /* ------------------------------------------------------------------ */
 
-/** Dubai geo coordinates for geo meta tags. */
-const DUBAI_GEO = { lat: "25.2048", lng: "55.2708" };
 
 const CITY_GEO: Record<string, { lat: string; lng: string; region: string }> = {
   Dubai: { lat: "25.2048", lng: "55.2708", region: "AE-DU" },

@@ -111,7 +111,7 @@ async function ensureCity(p: Place) {
   const [cName, code] = p.country;
   let country = await prisma.country.findUnique({ where: { code } });
   country ??= await prisma.country.create({ data: { name: cName, code, slug: slugify(cName) } });
-  let city = await prisma.city.findFirst({ where: { countryId: country.id, slug: slugify(p.city) } });
+  const city = await prisma.city.findFirst({ where: { countryId: country.id, slug: slugify(p.city) } });
   if (city) return city;
   let state = await prisma.state.findFirst({ where: { countryId: country.id, name: p.state } });
   state ??= await prisma.state.create({ data: { countryId: country.id, name: p.state, slug: slugify(p.state) } });

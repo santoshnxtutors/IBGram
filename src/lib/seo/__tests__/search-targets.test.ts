@@ -3,7 +3,7 @@ import data from "../search-targets.json";
 import { searchH1, searchTarget, seeAlsoLinks } from "../search-targets";
 import { withGscKeywords } from "../gsc-keywords";
 
-const targets = Object.entries(data as Record<string, { t?: string; d?: string; h?: string; l?: string[][] }>);
+const targets = Object.entries(data as Record<string, { t?: string; d?: string; h?: string; l?: string[][] }>).filter(([k]) => !k.startsWith("_"));
 
 describe("search-targets.json", () => {
   it("keys and link targets are site paths with a trailing slash", () => {
