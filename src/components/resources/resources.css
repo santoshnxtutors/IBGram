@@ -625,3 +625,24 @@ details[open] > summary > .rs-syl-chev {
     transition: none;
   }
 }
+
+/* Concept path: a light that runs along each line, from what comes first to what comes next. */
+@media (prefers-reduced-motion: no-preference) {
+  .rs-path-flow {
+    stroke-dasharray: 10 60;
+    animation: rs-path-flow 2.4s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-path-flow {
+    display: none;
+  }
+}
+@keyframes rs-path-flow {
+  from {
+    stroke-dashoffset: 70;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

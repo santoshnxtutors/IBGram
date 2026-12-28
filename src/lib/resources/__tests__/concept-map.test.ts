@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { around, type ConceptMap, mapErrors, mapGaps, spread, standingOf, gapBefore, termWriter, toViewMap, trailTo, unexplained } from "../concept-map";
+import { around, type ConceptMap, mapErrors, mapGaps, standingOf, gapBefore, termWriter, toViewMap, trailTo, unexplained } from "../concept-map";
 
 const at = (topic: string, section?: string) => [{ suite: "c", topic, ...(section && { section }) }];
 const map = (): ConceptMap => ({
@@ -47,7 +47,8 @@ describe("Concept map", () => {
   });
 
   it("lays an idea out between what comes before, after and above it", () => {
-    const { spots, links } = around([...see().values()], "slope");
+    const { spots, links, left } = around([...see().values()], "slope");
+    expect(left).toBe(0);
     expect(Object.fromEntries(spots.map((s) => [s.id, [s.step, s.floor]]))).toEqual({ slope: [0, 0], ratio: [-1, -1], line: [1, 0], rate: [0, 2] });
     expect(links).toContainEqual({ from: "slope", to: "rate", up: true });
     expect(trailTo([...see().values()], "rate")).toEqual(["ratio", "slope", "line", "rate"]);
@@ -65,16 +66,6 @@ describe("Concept map", () => {
     expect(gapBefore(before, topics(area("lines/slope", 4, 0.5)))?.id).toBe("slope");
     expect(gapBefore(before, topics(area("lines/slope", 0, 0)))?.id).toBe("slope");
     expect(gapBefore(before, topics(area("lines/slope", 10, 0.9, true)))).toBeNull();
-  });
-
-  it("moves boxes apart and keeps them in the picture", () => {
-    const boxes = Array.from({ length: 8 }, (_, i) => ({ x: 200 + i, y: 150, w: 90, h: 30, fixed: i === 0 }));
-    const at = spread(boxes, 390, 460);
-    expect(at[0]).toEqual({ x: 200, y: 150 });
-    at.forEach((a, i) => {
-      expect(a.x >= 45 && a.x <= 345 && a.y >= 15 && a.y <= 445).toBe(true);
-      for (const b of at.slice(i + 1)) expect(Math.abs(a.x - b.x) >= 90 || Math.abs(a.y - b.y) >= 30).toBe(true);
-    });
   });
 
   it("finds the gaps: words nobody explains and ideas joined to nothing", () => {

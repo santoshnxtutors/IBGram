@@ -609,6 +609,7 @@ function TopicLayout({
   children,
   badge = "EXT",
   lower,
+  bare = false,
 }: {
   topics: TopicView[];
   current: string | null;
@@ -619,13 +620,15 @@ function TopicLayout({
   badge?: string;
   /** Extended / HL holders: the "SL topics only" / "Standard topics only" switch. */
   lower?: LowerSwitch;
+  /** The work has its own way of moving about and wants the width: no topic list beside it. */
+  bare?: boolean;
 }) {
   const [slim, setSlim] = useStoredFlag("ibg_topics_small");
   const now = topics.find((t) => t.path === current);
   const full = useContext(FullScreen);
   return (
     // One tree for both views: going full screen moves nothing, so a half-typed answer or an open hint stays.
-    <div className={`grid items-start gap-5 ${full.on ? "grid-cols-[minmax(0,1fr)]" : slim ? "lg:grid-cols-[3rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]"}`}>
+    <div className={`grid items-start gap-5 ${full.on || bare ? "grid-cols-[minmax(0,1fr)]" : slim ? "lg:grid-cols-[3rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]"}`}>
       {full.on ? (
         full.topics && (
           <div className="fixed inset-0 z-40">
@@ -654,7 +657,7 @@ function TopicLayout({
             </div>
           </div>
         )
-      ) : slim ? (
+      ) : bare ? null : slim ? (
         <button
           type="button"
           onClick={() => setSlim(false)}
@@ -671,7 +674,7 @@ function TopicLayout({
         </Panel>
       )}
       {/* On small screens the rail is always the full list, above the work. */}
-      {slim && !full.on && (
+      {slim && !full.on && !bare && (
         <Panel className="p-3 lg:hidden">
           <TopicList topics={topics} current={current} onPick={onPick} meta={meta} badge={badge} lower={lower} />
         </Panel>
@@ -780,13 +783,14 @@ function LearnTab({ slug, dash, initialTopic, section, labels, setTab }: { slug:
       latest = false;
     };
   }, [slug]);
+  const [onPath, setOnPath] = useState(false);
   const open = (path: string, part: string | null) => {
     setTopic(path);
     setAt(part);
   };
   return (
-    <TopicLayout topics={rooms} current={current.path} onPick={(path) => open(path, null)} meta={() => ""} badge={labels.tiers.badge}>
-      <ConceptRoom key={current.path} slug={slug} topic={current} section={at} labels={labels} go={setTab} concepts={concepts} topics={dash.topics} read={open} />
+    <TopicLayout topics={rooms} current={current.path} onPick={(path) => open(path, null)} meta={() => ""} badge={labels.tiers.badge} bare={onPath}>
+      <ConceptRoom key={current.path} slug={slug} topic={current} section={at} labels={labels} go={setTab} concepts={concepts} topics={dash.topics} read={open} onPath={setOnPath} />
     </TopicLayout>
   );
 }

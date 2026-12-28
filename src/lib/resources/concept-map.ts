@@ -203,13 +203,13 @@ export function gapBefore(before: readonly ViewConcept[], topics: ReadonlyMap<st
 }
 
 export type Spot = { id: string; step: number; floor: number; lane: number };
-const SIDE = { near: 5, far: 3 };
+const SIDE = { near: 4, far: 2 };
 
-/** The idea in the middle, two steps back on the left, two forward on the right, the same idea above and below. */
-export function around(concepts: readonly ViewConcept[], id: string, steps = 2): { spots: Spot[]; links: { from: string; to: string; up: boolean }[] } {
+/** The idea in the middle, two steps back on the left, two forward on the right, the same idea above and below. `left`: direct neighbours that found no room. */
+export function around(concepts: readonly ViewConcept[], id: string, steps = 2): { spots: Spot[]; links: { from: string; to: string; up: boolean }[]; left: number } {
   const all = new Map(concepts.map((c) => [c.id, c]));
   const focus = all.get(id);
-  if (!focus) return { spots: [], links: [] };
+  if (!focus) return { spots: [], links: [], left: 0 };
   const step = new Map<string, number>([[id, 0]]);
   const put = (ids: readonly string[], n: number, most: number) => {
     let left = most;
@@ -221,6 +221,7 @@ export function around(concepts: readonly ViewConcept[], id: string, steps = 2):
   put([...focus.up, ...focus.down], 0, SIDE.near);
   put(focus.needs, -1, SIDE.near);
   put(focus.next, 1, SIDE.near);
+  const left = new Set([...focus.up, ...focus.down, ...focus.needs, ...focus.next].filter((x) => all.has(x) && !step.has(x))).size;
   if (steps > 1) {
     put(focus.needs.flatMap((n) => all.get(n)?.needs ?? []), -2, SIDE.far);
     put(focus.next.flatMap((n) => all.get(n)?.next ?? []), 2, SIDE.far);
@@ -237,41 +238,7 @@ export function around(concepts: readonly ViewConcept[], id: string, steps = 2):
     ...all.get(x)!.needs.filter((n) => step.has(n) && !all.get(n)!.up.includes(x)).map((n) => ({ from: n, to: x, up: false })),
     ...all.get(x)!.up.filter((u) => step.has(u)).map((u) => ({ from: x, to: u, up: true })),
   ]);
-  return { spots, links };
-}
-
-export type Box = { x: number; y: number; w: number; h: number; fixed?: boolean };
-
-/** Moves boxes (by their centres) apart until none covers another, inside a picture of this size. */
-export function spread(boxes: readonly Box[], width: number, height: number, gap = 6): { x: number; y: number }[] {
-  const out = boxes.map((b) => ({ ...b }));
-  const keep = (b: Box) => {
-    if (b.fixed) return;
-    b.x = Math.max(b.w / 2 + 4, Math.min(width - b.w / 2 - 4, b.x));
-    b.y = Math.max(b.h / 2 + 4, Math.min(height - b.h / 2 - 4, b.y));
-  };
-  out.forEach(keep);
-  for (let round = 0; round < 80; round += 1) {
-    let moved = false;
-    for (let i = 0; i < out.length; i += 1) for (let j = i + 1; j < out.length; j += 1) {
-      const a = out[i];
-      const b = out[j];
-      const x = (a.w + b.w) / 2 + gap - Math.abs(a.x - b.x);
-      const y = (a.h + b.h) / 2 + gap - Math.abs(a.y - b.y);
-      if (x <= 0.5 || y <= 0.5 || (a.fixed && b.fixed)) continue;
-      moved = true;
-      // Along the shorter way out; a box that cannot move leaves the whole step to the other.
-      const way = x < y ? "x" : "y";
-      const push = Math.min(x, y) * (a[way] <= b[way] ? 1 : -1);
-      const share = a.fixed ? 0 : b.fixed ? 1 : 0.5;
-      a[way] -= push * share;
-      b[way] += push * (1 - share);
-      keep(a);
-      keep(b);
-    }
-    if (!moved) break;
-  }
-  return out.map(({ x, y }) => ({ x, y }));
+  return { spots, links, left };
 }
 
 /* ── Finding gaps ──────────────────────────────────────────────────── */

@@ -348,6 +348,7 @@ export function ConceptRoom({
   concepts,
   topics,
   read,
+  onPath,
 }: {
   slug: string;
   topic: TopicView;
@@ -360,6 +361,8 @@ export function ConceptRoom({
   topics: TopicView[];
   /** Opens another topic's room at a section. */
   read: (topic: string, section: string) => void;
+  /** Tells the page the concept path is open: it wants the whole width. */
+  onPath: (open: boolean) => void;
 }) {
   const [room, setRoom] = useState<{ of: string; view: ViewRoom } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -400,6 +403,11 @@ export function ConceptRoom({
   }, [view, set, target]);
 
   const all = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
+  const wide = !!path && all.size > 0 && !set;
+  useEffect(() => {
+    onPath(wide);
+    return () => onPath(false);
+  }, [wide, onPath]);
   const ideasIn = (id: string) => concepts.filter((c) => c.open?.topic === topic.path && c.open.section === id);
   const jump = (id: string) => {
     jumped.current = null;
