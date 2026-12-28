@@ -10,6 +10,7 @@ import {
   Clock3,
   GraduationCap,
   Lightbulb,
+  Rotate3d,
   Route,
   Home,
   Layers3,
@@ -69,6 +70,7 @@ import { FormulaBooklet } from "../FormulaBooklet";
 import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
 import { GraphTool } from "../GraphTool";
+import { MathsLab } from "../lab/MathsLab";
 import { LevelGuide } from "./LevelGuide";
 import { ANGLE_NAME, Bar, button, CRITERION_COLOUR, CriterionChip, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
 import { ListContext } from "./list-context";
@@ -127,6 +129,8 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
   const toggleCalc = useCallback(() => setCalc((c) => !c), []);
   const [graph, setGraph] = useState(false);
   const toggleGraph = useCallback(() => setGraph((g) => !g), []);
+  const [lab, setLab] = useState(false);
+  const toggleLab = useCallback(() => setLab((l) => !l), []);
   const [formulae, setFormulae] = useState(false);
   const toggleFormulae = useCallback(() => setFormulae((f) => !f), []);
   const [table, setTable] = useState(false);
@@ -289,6 +293,18 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
         {!profileFor(dash.subject).science && (
         <button
           type="button"
+          onClick={toggleLab}
+          aria-pressed={lab}
+          title="Maths lab: 3D, unit circle, complex numbers (Alt+L)"
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${lab ? "bg-[#eef4ff] text-[#1c47a8] ring-1 ring-[#9db8ea]" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+        >
+          <Rotate3d aria-hidden className={`size-4 ${lab ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
+          <span className="sr-only whitespace-nowrap min-[2100px]:not-sr-only">Maths lab</span>
+        </button>
+        )}
+        {!profileFor(dash.subject).science && (
+        <button
+          type="button"
           onClick={toggleFormulae}
           aria-pressed={formulae}
           title="Formula booklet (Alt+B)"
@@ -336,6 +352,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
       </div>
       <FloatingCalculator open={calc} onClose={() => setCalc(false)} onToggle={toggleCalc} />
       <GraphTool open={graph} onClose={() => setGraph(false)} onToggle={toggleGraph} />
+      {!profileFor(dash.subject).science && <MathsLab open={lab} onClose={() => setLab(false)} onToggle={toggleLab} />}
       {!profileFor(dash.subject).science && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} course={labels.dp ? (dash.course ?? "AA") : null} />}
       {science && <PeriodicTable open={table} onClose={() => setTable(false)} onToggle={toggleTable} />}
     </div>

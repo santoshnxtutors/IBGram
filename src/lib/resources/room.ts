@@ -3,6 +3,7 @@ import { evaluate, parse } from "@/lib/studio/maths";
 import { type ConceptMap, type SectionIndex, termWriter } from "./concept-map";
 import { diagramErrors, replaceDiagrams } from "./diagram";
 import { readout, valueOf, withParams, type Play } from "./room-graph";
+import { type Lab, labErrors } from "./lab";
 import { isPattern } from "./patterns";
 import { plainText, renderRich, texErrors } from "./rich";
 import { NOTE } from "./writing";
@@ -57,7 +58,7 @@ export type RoomSection = Base &
     /** The whole idea before any detail: what it is, how it goes (`flow`, a few short steps) and the one point to keep. */
     | { kind: "start"; what: string; how: string; flow: string[]; point: string }
     /** `ready`: what the student must already know, tested by its checks. */
-    | { kind: "idea" | "deeper" | "ready"; text: string; play?: Play }
+    | { kind: "idea" | "deeper" | "ready"; text: string; play?: Play; lab?: Lab }
     /** A problem to try before it is taught; then what students often do, and what each try shows. */
     | { kind: "try"; stem: string; tries: { did: string; shows: string }[]; now: string }
     /** One problem solved two ways, side by side; `which` says when each is the better choice. */
@@ -168,6 +169,7 @@ export function roomErrors(room: Room): string[] {
     if (s.kind === "spot" && !s.lines[s.wrong]) say("names no wrong line");
     for (const c of s.check ?? []) if (c.options.length < 3 || c.options.filter((o) => o.right).length !== 1) say(`check "${c.q.slice(0, 40)}" needs three options or more, one of them right`);
     if ((s.kind === "idea" || s.kind === "deeper" || s.kind === "type") && s.play) playErrors(s.play).forEach(say);
+    if ((s.kind === "idea" || s.kind === "deeper") && s.lab) labErrors(s.lab).forEach(say);
     if (s.kind === "type") {
       for (const p of s.pattern) if (!isPattern(p)) say(`no question type "${p}"`);
       const given = s.steps.reduce((n, x) => n + (x.marks ?? 0), 0);
@@ -190,6 +192,7 @@ export type ViewSection = Pick<Base, "id" | "title" | "extended" | "drill" | "sk
   kind: RoomSection["kind"];
   html?: string;
   play?: Play;
+  lab?: Lab;
   /** "start" only: how it goes, and the point to keep. */
   how?: string;
   point?: string;
@@ -233,7 +236,7 @@ function ownView(s: RoomSection, base: ViewSection, w: (text: string) => string)
     case "idea":
     case "deeper":
     case "ready":
-      return { ...base, html: w(s.text), play: s.play };
+      return { ...base, html: w(s.text), play: s.play, ...(s.lab && { lab: s.lab }) };
     case "types":
       return { ...base, html: w(s.text) };
     case "type":
