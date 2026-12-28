@@ -34,7 +34,6 @@ import {
 import { isPlaceholderStaffId } from "./work";
 import { dispatchEvent } from "@/lib/notifications/event";
 import { notifyUsers } from "@/lib/notify/user";
-import { dispatchEvent } from "@/lib/notifications/event";
 import { countForPayout } from "@/lib/student/invoice-payment";
 
 /**
