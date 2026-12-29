@@ -163,12 +163,12 @@ function Model({ t, titles, goTo }: { t: Shown; titles: ReadonlyMap<string, stri
       {shown > 0 && (
         <ol className="flex flex-col gap-2">
           {t.steps.slice(0, shown).map((s, i) => (
-            <li key={i} className="grid gap-x-6 rs-glass-box gap-y-1 rounded-xl px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <li key={i} className="rs-tone-two grid gap-x-6 gap-y-1 rounded-xl px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <div className="flex min-w-0 items-start gap-3">
                 <Rich html={s.do} className="min-w-0 flex-1" />
                 {(s.code || !!s.marks) && <span className={`shrink-0 rounded-full bg-[#eef8f6] px-2 py-0.5 text-sm font-bold text-[#0f7a6e] ${s.code ? "font-mono" : ""}`}>{s.code ?? `+${marksOf(s.marks!)}`}</span>}
               </div>
-              <div className="min-w-0 text-[#41506b] @2xl:border-l @2xl:border-[#2f7bff]/15 @2xl:pl-6">
+              <div className="min-w-0 text-[#41506b] @2xl:pl-2">
                 <Rich html={s.why} />
                 {s.see && titles.has(s.see) && (
                   <button type="button" onClick={() => goTo(s.see!)} className={`mt-1 inline-flex items-start gap-1.5 text-left text-sm ${link}`}>
@@ -210,11 +210,11 @@ export function TypeHead({ t }: { t: Shown }) {
         {t.famous && <span className="rounded-full bg-[#fff3e6] px-2.5 py-0.5 text-[#8a4504]">{`Famous problem: ${t.famous}`}</span>}
       </div>
       <div className="mt-4 grid gap-3 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div className="rs-glass-box min-w-0 rounded-xl p-4 @lg:p-5">
+        <div className="rs-tone-sky min-w-0 rounded-xl p-4 @lg:p-5">
           <h4 className="font-bold text-[#0b1530]">How to know it</h4>
           <Rich html={t.spot} className="mt-1" />
         </div>
-        <div className="rs-glass-box min-w-0 rounded-xl p-4 @lg:p-5">
+        <div className="rs-tone-lilac min-w-0 rounded-xl p-4 @lg:p-5">
           <h4 className="font-bold text-[#0b1530]">The plan</h4>
           <ol className="mt-2 flex flex-col gap-2">
             {t.plan.map((p, i) => (

@@ -101,6 +101,44 @@ const staysWhole = (source: string) => {
 const OPENS = /["(]+$/;
 const CLOSES = /^[.,;:?!)"]+/;
 
+/** An arrow or a word such as "so" between two formulas: it goes with the formula after it. */
+const JOINER = /^(?:\\(?:Rightarrow|Leftrightarrow|Longrightarrow|Longleftrightarrow|implies|iff|therefore|text\{[^{}]*\})[\s,]*)+$/;
+const GAP = /\\(left|right|begin|end|q?quad)(?![a-zA-Z])|\\.|[{}]/g;
+
+/** The formulas on one display line, cut at the wide gaps that are not inside brackets or a matrix. */
+function links(source: string): string[] {
+  const pieces: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (const m of source.matchAll(GAP)) {
+    if (m[0] === "{" || m[1] === "left" || m[1] === "begin") depth += 1;
+    else if (m[0] === "}" || m[1] === "right" || m[1] === "end") depth -= 1;
+    else if (depth === 0 && m[1]) {
+      pieces.push(source.slice(from, m.index).trim());
+      from = m.index + m[0].length;
+    }
+  }
+  pieces.push(source.slice(from).trim());
+  const out: string[] = [];
+  let joiner = "";
+  for (const piece of pieces.filter(Boolean)) {
+    if (JOINER.test(piece)) joiner += `${piece}\\quad `;
+    else {
+      out.push(joiner + piece);
+      joiner = "";
+    }
+  }
+  if (joiner && out.length) out[out.length - 1] += `\\quad ${joiner}`;
+  return out;
+}
+
+/** A display line. Several formulas on it stay whole, and go under each other where there is no room beside each other. */
+function display(source: string): string {
+  const parts = links(source);
+  if (parts.length < 2) return tex(source, true);
+  return `<span class="katex-display rs-chain">${parts.map((p) => `<span class="rs-link">${tex(`\\displaystyle ${p}`, false)}</span>`).join(" ")}</span>`;
+}
+
 /** One line: maths, bold and italics, no block structure. */
 export function renderInline(text: string): string {
   const source = markEmphasis(text.replace(/\\\$/g, DOLLAR));
@@ -111,7 +149,7 @@ export function renderInline(text: string): string {
     at = (match.index ?? 0) + match[0].length;
     const whole = match[1] === undefined && staysWhole(match[2]);
     if (match[1] !== undefined || (match[2].length > KEEP_MAX && !whole)) {
-      out += prose(before) + tex(match[1] ?? match[2], match[1] !== undefined);
+      out += prose(before) + (match[1] !== undefined ? display(match[1]) : tex(match[2], false));
       continue;
     }
     const open = before.match(OPENS)?.[0] ?? "";

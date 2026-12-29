@@ -126,6 +126,25 @@
   overflow-y: hidden;
   padding: 0.15em 0;
 }
+/* Several formulas on one line: each stays whole, and goes under the one before where there is no room. */
+.rs-rich .rs-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35em 1.5em;
+}
+.rs-rich .rs-link {
+  min-width: 0;
+  text-align: center;
+}
+/* A long formula breaks after a sign and goes on underneath, so a phone does not hide the end of it. */
+.rs-rich .katex-display > .katex {
+  white-space: normal;
+}
+.rs-rich .katex-display .katex-base {
+  margin-block: 0.12em;
+}
 
 /*
  * Reading in the Concept Room: softer ink, room between words and lines, tables without a cage.

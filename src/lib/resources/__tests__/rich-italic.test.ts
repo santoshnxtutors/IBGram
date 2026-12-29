@@ -62,6 +62,16 @@ describe("a short formula and the marks that touch it", () => {
     expect(renderInline("So $\\log(x + y) = \\log x + \\log y$ here")).not.toContain("rs-keep");
   });
 
+  it("keeps each formula of a display line whole, with its arrow, and never cuts inside brackets", () => {
+    const parts = (tex: string) => (renderRich(`$$${tex}$$`).match(/class="rs-link"/g) ?? []).length;
+    expect(parts("5 + 2\\lambda = 9 \\quad\\Rightarrow\\quad \\lambda = 2")).toBe(2);
+    expect(parts("\\sin 2A = 2\\sin A\\cos A \\qquad \\cos 2A = 1 - 2\\sin^2 A")).toBe(2);
+    expect(parts("A = 5 \\quad\\text{and}\\quad B = 7 \\quad\\text{litres.}")).toBe(2);
+    expect(parts("x = 2")).toBe(0);
+    expect(parts("\\left(a \\quad b\\right) = \\begin{cases} 1 \\quad x > 0 \\\\ 2 \\quad x < 0 \\end{cases}")).toBe(0);
+    expect(renderRich("$$a = 1 \\quad\\Rightarrow\\quad b = 2$$")).not.toContain("katex-error");
+  });
+
   it("marks a column of a table that holds sentences, and leaves columns of numbers", () => {
     const html = renderRich("| Case | $n$ |\n|---|---|\n| the line lies in it | $3$ |");
     expect(html).toContain('<th class="rs-words">Case</th><th>');

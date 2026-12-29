@@ -52,9 +52,9 @@ function Steps({ items, finish, stem }: { items: NonNullable<ViewSection["items"
           <li key={i} className="flex flex-col gap-3">
             {s.blank && <Write place={`step-${i}`} ask={`${stem}<p><strong>Step ${i + 1}</strong></p>`} label={`Your step ${i + 1}`} placeholder="Write this step here, or on paper." />}
             {i < shown && (
-              <div className={`grid gap-x-6 gap-y-1 rounded-xl px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] ${s.blank ? "bg-[#eef8f6]" : "rs-glass-box"}`}>
+              <div className={`grid gap-x-6 gap-y-1 rounded-xl px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] ${s.blank ? "bg-[#eef8f6]" : s.b ? "rs-tone-two" : "rs-tone-sky"}`}>
                 <Rich html={s.a} />
-                {s.b && <Rich html={s.b} className="text-[#41506b] @2xl:border-l @2xl:border-[#2f7bff]/15 @2xl:pl-6" />}
+                {s.b && <Rich html={s.b} className="text-[#41506b] @2xl:pl-2" />}
               </div>
             )}
           </li>
@@ -143,13 +143,13 @@ function QuickCheck({ c, onRight }: { c: NonNullable<ViewSection["check"]>[numbe
 /** The quick checks of one part in one box, with a thin line between them. `across`: beside each other where the page is wide. */
 function Checks({ checks, across, onRight }: { checks: NonNullable<ViewSection["check"]>; across: boolean; onRight: (i: number, firstTime: boolean) => void }) {
   return (
-    <section aria-label={checks.length > 1 ? "Quick checks" : "Quick check"} className="rs-glass-box mt-5 rounded-2xl p-4 @lg:p-5">
-      <p className="flex items-center gap-1.5 text-sm font-bold text-[#1c47a8]">
+    <section aria-label={checks.length > 1 ? "Quick checks" : "Quick check"} className="rs-tone-lilac mt-5 rounded-2xl p-4 @lg:p-5">
+      <p className="rs-tone-head flex items-center gap-1.5 text-sm font-bold">
         <CircleHelp aria-hidden className="size-4" /> {checks.length > 1 ? "Quick checks" : "Quick check"}
       </p>
       <div className={`mt-2 grid gap-5 ${across && checks.length > 1 ? "@4xl:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] @4xl:gap-x-8" : ""}`}>
         {checks.map((c, i) => (
-          <div key={i} className={`min-w-0 ${i > 0 ? `border-t border-[#2f7bff]/15 pt-5 ${across ? "@4xl:border-t-0 @4xl:pt-0" : ""}` : ""}`}>
+          <div key={i} className={`min-w-0 ${i > 0 ? `border-t border-[#8e5fd0]/20 pt-5 ${across ? "@4xl:border-t-0 @4xl:pt-0" : ""}` : ""}`}>
             <QuickCheck c={c} onRight={(firstTime) => onRight(i, firstTime)} />
           </div>
         ))}
@@ -184,9 +184,9 @@ function TryFirst({ s }: { s: ViewSection }) {
       <h4 className="mt-5 font-bold text-[#0b1530]">What students often try</h4>
       <ul className="mt-2 flex flex-col gap-2">
         {(s.items ?? []).map((t, i) => (
-          <li key={i} className="grid gap-x-6 rs-glass-box gap-y-1 rounded-xl px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <li key={i} className="rs-tone-two grid gap-x-6 gap-y-1 rounded-xl px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <Rich html={t.a} className="font-semibold" />
-            <Rich html={t.b ?? ""} className="text-[#41506b] @2xl:border-l @2xl:border-[#2f7bff]/15 @2xl:pl-6" />
+            <Rich html={t.b ?? ""} className="text-[#41506b] @2xl:pl-2" />
           </li>
         ))}
       </ul>
@@ -200,12 +200,12 @@ function Compare({ s }: { s: ViewSection }) {
     <>
       <div className="mt-4 grid gap-3 @2xl:grid-cols-2">
         {(s.ways ?? []).map((w, i) => (
-          <div key={i} className={`min-w-0 rounded-xl p-4 @lg:p-5 ${i ? "bg-gradient-to-b from-[#f6871f]/12 to-[#f6871f]/[.03] ring-1 ring-[#f6871f]/25" : "rs-glass-box"}`}>
+          <div key={i} className={`min-w-0 rounded-xl p-4 @lg:p-5 ${i ? "rs-tone-lilac" : "rs-tone-sky"}`}>
             <h4 className="font-bold text-[#0b1530]">{w.name}</h4>
             <ol className="mt-2 flex flex-col gap-2.5">
               {w.steps.map((x, k) => (
                 <li key={k} className="flex items-baseline gap-3">
-                  <Num className={i ? "bg-[#f6871f]/18 text-[#8a4504]" : ""}>{k + 1}</Num>
+                  <Num>{k + 1}</Num>
                   <Rich html={x} className="min-w-0 flex-1" />
                 </li>
               ))}
@@ -334,9 +334,9 @@ function DepthSwitch({ value, onPick, has, label }: { value: Depth; onPick: (d: 
 const CHOSEN = "rs-glass-on border-transparent font-bold";
 
 const WAYS = [
-  { key: "see", name: "See it", Icon: Eye },
-  { key: "why", name: "Say why", Icon: Lightbulb },
-  { key: "numbers", name: "Numbers", Icon: Calculator },
+  { key: "see", name: "See it", Icon: Eye, tone: "rs-tone-sky" },
+  { key: "why", name: "Say why", Icon: Lightbulb, tone: "rs-tone-lilac" },
+  { key: "numbers", name: "Numbers", Icon: Calculator, tone: "rs-tone-mix" },
 ] as const;
 
 /** One idea three ways. Side by side where there is room, so that they can be compared; one at a time on a phone. */
@@ -352,9 +352,9 @@ function Ways({ t, title }: { t: ThreeWays; title: string }) {
         ))}
       </div>
       <div className="rs-tight grid gap-3 @5xl:grid-cols-3">
-        {WAYS.map(({ key, name, Icon }) => (
-          <div key={key} className={`min-w-0 rs-glass-box rounded-2xl p-4 ${one === key ? "" : "@max-5xl:hidden"}`}>
-            <h4 className="flex items-center gap-2 font-bold text-[#1c47a8] @max-5xl:sr-only">
+        {WAYS.map(({ key, name, Icon, tone }) => (
+          <div key={key} className={`min-w-0 ${tone} rounded-2xl p-4 ${one === key ? "" : "@max-5xl:hidden"}`}>
+            <h4 className="rs-tone-head flex items-center gap-2 font-bold text-[#14397f] @max-5xl:sr-only">
               <Icon aria-hidden className="size-4 shrink-0" /> {name}
             </h4>
             <Rich html={t[key]} className="mt-2 [&_.rs-diagram]:text-[#14397f] [&_.rs-diagram_svg]:max-h-60 [&_.rs-diagram_svg]:max-w-full!" />
@@ -481,8 +481,8 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
         </div>
       )}
       {depth === "deep" && s.deep && (
-        <div className="mt-6 rounded-xl border border-[#d9cdf0] bg-[#faf8fe] p-4 sm:p-6">
-          <p className="text-sm font-bold text-[#6b34a3]">In depth</p>
+        <div className="rs-tone-sky mt-6 rounded-xl p-4 sm:p-6">
+          <p className="text-sm font-bold text-[#14397f]">In depth</p>
           <Rich html={s.deep} className="mt-2 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />
         </div>
       )}

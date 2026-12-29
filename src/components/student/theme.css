@@ -33,7 +33,7 @@
   --st-hero-ink: #12285c;        /* 11.5:1 on the hero */
   --st-hero-ink-2: #3d5279;      /* 6.4:1 on the hero */
   --st-hero-line: rgba(47, 123, 255, 0.28);
-  --st-hero-glow: rgba(96, 165, 250, 0.42);
+  --st-hero-glow: rgba(160, 118, 214, 0.34);
 
   /* The wordmark's "IB": the site's #e8780c, a shade darker so the 24px bold
      logo clears 3:1 (large text) on white — 3.28:1. */

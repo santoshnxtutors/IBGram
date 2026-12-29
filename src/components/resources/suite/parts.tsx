@@ -81,7 +81,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 /** The number or letter that leads a line. In a row with `items-baseline` it stands level with the first line, however tall that line is. */
 export function Num({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <span aria-hidden className={`inline-grid size-6 shrink-0 place-items-center rounded-full bg-[#2f7bff]/12 text-[13px] leading-none font-bold text-[#14397f] ${className}`}>
+    <span aria-hidden className={`rs-num inline-grid size-6 shrink-0 place-items-center rounded-full bg-[#2f7bff]/12 text-[13px] leading-none font-bold text-[#14397f] ${className}`}>
       {children}
     </span>
   );
