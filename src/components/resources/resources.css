@@ -74,6 +74,13 @@
   /* A column is never narrower than its longest word: "Hypotenu-se" is worse than a table that slides. */
   overflow-wrap: break-word;
 }
+@media (max-width: 30rem) {
+  .rs-rich th,
+  .rs-rich td {
+    padding-inline: 0.45em;
+    min-width: 2.25em;
+  }
+}
 .rs-rich th {
   background: var(--ac-surface-2);
   font-weight: 600;
