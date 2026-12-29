@@ -24,7 +24,6 @@ import { SubjectMark } from "./SubjectMark";
 type Prices = Record<string, Record<string, PriceView>>;
 export type FamilyOffer = { slug: string; summary: string };
 
-const n = (value: number) => value.toLocaleString("en");
 const href = (slug: string) => `/resources/${slug}/`;
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
@@ -121,13 +120,11 @@ function DpCard({ course, price }: { course: DpCourse; price: (slug: string) => 
           </Link>
         </div>
         <ul className="no-accent-cycle grid gap-2 border-t border-border pt-5 text-[14px] font-medium text-foreground">
-          {[full.questions > 0 ? `${n(full.questions)} original questions, each with a worked solution` : null, "Timed mock exams for Papers 1 and 2, and Paper 3 for HL", "HL includes everything in SL"].map((line) =>
-            line ? (
-              <li key={line} className="flex gap-2.5">
-                <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" /> {line}
-              </li>
-            ) : null,
-          )}
+          {["See each mark you won or lost, with a worked solution for every part", "Timed mock exams for Papers 1 and 2, and Paper 3 for HL", "HL includes everything in SL"].map((line) => (
+            <li key={line} className="flex gap-2.5">
+              <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" /> {line}
+            </li>
+          ))}
         </ul>
       </div>
 
@@ -191,10 +188,7 @@ function PackCard({ offer, price, saving, currency }: { offer: MypOffer; price: 
         {offer.subjects.map((s) => (
           <li key={s.slug} className="flex min-w-0 items-center gap-3 rounded-xl bg-white/8 p-2.5">
             <SubjectMark item={s} />
-            <span className="min-w-0">
-              <span className="block text-[15px] font-bold leading-snug text-white">{s.name}</span>
-              {s.questions > 0 ? <span className="block text-[13px] font-medium tabular-nums text-white/75">{n(s.questions)} questions</span> : null}
-            </span>
+            <span className="min-w-0 text-[15px] font-bold leading-snug text-white">{s.name}</span>
           </li>
         ))}
       </ul>
@@ -230,7 +224,7 @@ function PackCard({ offer, price, saving, currency }: { offer: MypOffer; price: 
 function rowNote(offer: MypOffer, more: number | null, currency: string): string {
   if (more === 0) return "The full pack costs the same today";
   if (more) return `The full pack is only ${priceLabel(more, currency)} more`;
-  return offer.questions > 0 ? `${n(offer.questions)} questions` : `${offer.access} of access`;
+  return offer.access.startsWith("until") ? `Open ${offer.access}` : `${offer.access} of access`;
 }
 
 function Myp({ offers, prices, currency, price }: { offers: MypOffer[]; prices: Prices; currency: string; price: (slug: string) => PriceView | undefined }) {

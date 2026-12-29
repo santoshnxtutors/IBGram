@@ -4,11 +4,10 @@ import { describe, expect, it } from "vitest";
 import { Trust } from "../Trust";
 
 describe("Trust", () => {
-  it("states the live question count only when the page speaks for the whole range", () => {
-    const { container, rerender } = render(<Trust id="t" questions={26156} />);
-    expect(container.textContent).toContain("All 26,156 questions have one");
-    rerender(<Trust id="t" programme="dp" />);
-    expect(container.textContent).not.toMatch(/All [\d,]+ questions/);
+  it("promises a worked solution, never a count of questions", () => {
+    const { container } = render(<Trust id="t" />);
+    expect(container.textContent).toContain("every part of every question shows how to do it");
+    expect(container.textContent).not.toMatch(/[\d,]+\+? questions/);
   });
 
   it("speaks of criteria only where they are marked, and links to who runs IBGram", () => {
