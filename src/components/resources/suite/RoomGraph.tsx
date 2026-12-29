@@ -57,7 +57,7 @@ export function RoomGraph({ play }: { play: Play }) {
   return (
     <div className="mt-4 overflow-hidden rounded-xl border border-[#d5deeb] bg-white">
       <p className="border-b border-[#e3eaf3] bg-[#f4f8fe] px-4 py-2.5 font-semibold text-[#0f2350]">{`Try it: ${play.task}`}</p>
-      <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,44rem)_minmax(17rem,1fr)]">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Graph. ${said.map((r) => `${r.label}: ${r.value}`).join(". ")}`} className="w-full rounded-lg bg-[#fbfcfe]">
           {!play.plain && ticks(x0, x1).map((t) => (
             <g key={`x${t}`}>
@@ -122,9 +122,9 @@ export function RoomGraph({ play }: { play: Play }) {
         <div className="flex flex-col gap-4">
           {play.params.map((p) => (
             <div key={p.name}>
-              <label htmlFor={`${id}-${p.name}`} className="flex justify-between font-semibold text-[#0b1530]">
+              <label htmlFor={`${id}-${p.name}`} className="flex justify-between gap-3 font-semibold text-[#0b1530]">
                 {p.label ? <span>{p.label}</span> : <i className="font-serif">{p.name}</i>}
-                <span className="font-mono">{String(values[p.name]).replace("-", "−")}</span>
+                <span className="shrink-0 font-mono">{String(values[p.name]).replace("-", "−")}</span>
               </label>
               <input
                 id={`${id}-${p.name}`}
