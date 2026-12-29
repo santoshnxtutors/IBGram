@@ -382,7 +382,7 @@ function Room({
     `inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold ${on ? "rs-glass-on border-transparent" : "border-[#2f7bff]/25 bg-white/60 text-[#26334f] hover:bg-white"}`;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#eef3f9]">
+    <div className="rs-soft flex min-h-screen flex-col bg-[#eef3f9]">
       <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b border-[#2f7bff]/25 bg-[#dfeaff]/80 px-4 py-2.5 text-[#0b1530] backdrop-blur-xl backdrop-saturate-150 sm:px-6">
         <div className="mr-auto min-w-0 text-sm leading-tight">
           <p className="truncate font-semibold">{title}</p>
@@ -646,7 +646,7 @@ function Results({
       })
     : [];
   return (
-    <div className="min-h-screen bg-[#eef3f9] px-4 py-8 sm:px-6">
+    <div className="rs-soft min-h-screen bg-[#eef3f9] px-4 py-8 sm:px-6">
       <div className="mx-auto flex max-w-4xl flex-col gap-5">
         <div className="overflow-hidden rounded-2xl bg-white shadow-[0_20px_50px_-30px_rgba(11,21,48,.5)]">
           <div className="rs-glass-band px-6 py-6">

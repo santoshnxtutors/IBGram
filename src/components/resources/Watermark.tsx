@@ -18,7 +18,7 @@ export function Watermark({ userId, name, org, at }: { userId: string; name: str
         zIndex: 2147483000,
         pointerEvents: "none",
         userSelect: "none",
-        opacity: 0.06,
+        opacity: 0.05,
         backgroundImage: tile,
         backgroundRepeat: "repeat",
         backgroundSize: `${TILE.width}px ${TILE.height}px`,

@@ -276,7 +276,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
     <SubjectProvider value={dash.subject}>
     <FullScreen.Provider value={full}>
     <KeepPlace.Provider value={keepPlace}>
-    <div className="rs-glass-page flex flex-col gap-5">
+    <div className="rs-soft rs-glass-page flex flex-col gap-5">
       <div className="sticky top-0 z-20 -mx-1 flex items-center gap-1 min-[2100px]:gap-2 rounded-2xl border border-white/80 bg-white/70 p-1.5 shadow-[0_8px_24px_-18px_rgba(28,71,168,.6)] ring-1 ring-[#2f7bff]/12 backdrop-blur-xl backdrop-saturate-150">
         {focus && WITH_TOPICS.includes(tab) && (
           <button

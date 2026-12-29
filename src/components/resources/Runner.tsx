@@ -256,7 +256,7 @@ export function Runner({
 
   if (stage === "cover") {
     return (
-      <div ref={topRef} className="grid scroll-mt-24 gap-5 @3xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div ref={topRef} className="rs-soft grid scroll-mt-24 gap-5 @3xl:grid-cols-[minmax(0,1fr)_20rem]">
         <Paper title={title} subtitle={edition} licensee={licensee} className="min-w-0">
         <section aria-labelledby="cover-title">
           <div>
@@ -406,7 +406,7 @@ export function Runner({
 
   if (stage === "review" && review) {
     return (
-      <div ref={topRef} className="flex scroll-mt-24 flex-col gap-5">
+      <div ref={topRef} className="rs-soft flex scroll-mt-24 flex-col gap-5">
         <ScoreHead
           score={review.score}
           max={review.max}
@@ -453,7 +453,7 @@ export function Runner({
 
   const unanswered = questions.length - answeredCount;
   return (
-    <div ref={topRef} className="flex scroll-mt-24 flex-col gap-5">
+    <div ref={topRef} className="rs-soft flex scroll-mt-24 flex-col gap-5">
       <div
         className="st-card sticky top-2 z-20 flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-5"
         role="region"
