@@ -300,3 +300,30 @@ describe("exam graph paper", () => {
     expect(svg).toContain("paint-order:stroke");
   });
 });
+
+describe("box plots on one scale", () => {
+  const plots = (n: number) => ({
+    kind: "plane",
+    axes: "x",
+    equal: false,
+    width: "small",
+    alt: `${n} box plots`,
+    xRange: [0, 50],
+    yRange: [0, 2 * n],
+    elements: Array.from({ length: n }, (_, i) => ({ box: { min: 0, q1: 10, median: 20, q3: 30, max: 40, y: 2 * i + 1 } })),
+  });
+  /** Top and bottom of each box: the only closed shapes drawn. */
+  const boxes = (n: number) =>
+    [...(renderDiagram(plots(n) as never) as string).matchAll(/<path d="(M[^"]*Z)"/g)]
+      .map((m) => [...m[1].matchAll(/-?[\d.]+[ ,](-?[\d.]+)/g)].map((v) => Number(v[1])))
+      .map((ys) => [Math.min(...ys), Math.max(...ys)])
+      .sort((a, b) => a[0] - b[0]);
+
+  it("keeps two, three and four boxes apart", () => {
+    for (const n of [2, 3, 4]) {
+      const b = boxes(n).filter(([top, bottom]) => bottom - top > 20);
+      expect(b).toHaveLength(n);
+      for (let i = 1; i < n; i += 1) expect(b[i][0] - b[i - 1][1]).toBeGreaterThan(8);
+    }
+  });
+});

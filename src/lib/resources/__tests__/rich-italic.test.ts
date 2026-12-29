@@ -72,6 +72,15 @@ describe("a short formula and the marks that touch it", () => {
     expect(renderRich("$$a = 1 \\quad\\Rightarrow\\quad b = 2$$")).not.toContain("katex-error");
   });
 
+  it("keeps the ending of 25th and a short unit with their number", () => {
+    expect(renderInline("the $25$th value")).toMatch(/^the <span class="rs-keep"><span class="katex">.*<\/span>th<\/span> value$/);
+    expect(renderInline("about $10.7$ m, so")).toMatch(/<\/span> m,<\/span> so$/);
+    expect(renderInline("$14$ km")).toMatch(/<\/span> km<\/span>$/);
+    expect(renderInline("for $x$ metres")).not.toContain("rs-keep");
+    expect(renderInline("take $x$ this time")).not.toContain("rs-keep");
+    expect(renderInline("the $3$ men")).not.toContain("rs-keep");
+  });
+
   it("marks a column of a table that holds sentences, and leaves columns of numbers", () => {
     const html = renderRich("| Case | $n$ |\n|---|---|\n| the line lies in it | $3$ |");
     expect(html).toContain('<th class="rs-words">Case</th><th>');

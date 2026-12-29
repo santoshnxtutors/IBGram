@@ -755,7 +755,11 @@ function frameOf(spec: PlaneSpec, W: number): Frame {
       ph = (pw * (y1 - y0)) / (x1 - x0);
     }
     ph = Math.min(Math.max(ph, 20), W * 1.6);
-  } else ph = axes === "x" ? Math.min(140, Math.max(60, pw * 0.25)) : pw * 0.62;
+  } else if (axes === "x") {
+    // Box plots on one scale each need their own band, or the boxes touch.
+    const plots = spec.elements.filter((el) => "box" in el).length;
+    ph = Math.max(Math.min(140, Math.max(60, pw * 0.25)), plots > 1 ? plots * 42 : 0);
+  } else ph = pw * 0.62;
   return {
     x0,
     x1,
