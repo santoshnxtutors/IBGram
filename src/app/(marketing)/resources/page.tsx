@@ -151,7 +151,7 @@ export default async function ResourcesHubPage() {
   const facts = [
     ["Instant", "marking on your answers"],
     ["Every part", "has a worked solution"],
-    ["Weakest first", "so you know what to practise"],
+    ["Weakest first", "topics to practise"],
     ["One", "payment, no renewal"],
   ];
 
@@ -237,7 +237,7 @@ export default async function ResourcesHubPage() {
                   </a>
                 ))}
             </div>
-            <dl className="mt-9 flex max-w-2xl flex-wrap gap-x-9 gap-y-4">
+            <dl className="mt-9 flex max-w-2xl flex-wrap gap-x-7 gap-y-4">
               {facts.map(([value, label]) => (
                 <div key={label} className="flex flex-col-reverse">
                   <dt className="text-[13px] font-medium text-muted-foreground">{label}</dt>
