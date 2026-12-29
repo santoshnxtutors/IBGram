@@ -71,6 +71,8 @@
   padding: 0.35em 0.8em;
   text-align: center;
   min-width: 2.75em;
+  /* A column is never narrower than its longest word: "Hypotenu-se" is worse than a table that slides. */
+  overflow-wrap: break-word;
 }
 .rs-rich th {
   background: var(--ac-surface-2);
@@ -78,6 +80,10 @@
 }
 .rs-rich .katex {
   font-size: 1.06em;
+}
+/* A short formula and the full stop after it stay on one line. */
+.rs-rich .rs-keep {
+  white-space: nowrap;
 }
 /* Diagrams: SVG from `@/lib/resources/diagram`, drawn in currentColor. */
 .rs-rich .rs-diagram {
