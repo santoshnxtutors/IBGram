@@ -403,6 +403,38 @@ describe("Concept room", () => {
     window.localStorage.clear();
   });
 
+  it("explains an idea three ways, with one of them in front on a phone", async () => {
+    const three = { see: "<p>A strip</p>", why: "<p>One factor less</p>", numbers: "<p>Eight, four, two</p>", same: "<p>One cut is one division</p>" };
+    actions.roomAction.mockResolvedValue({ ok: true, room: { ...view, sections: [{ id: "a", title: "Powers", kind: "idea", html: "<p>Full</p>", three }] } });
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Concept room/);
+    const ways = screen.getByRole("region", { name: "Three ways to understand: Powers" });
+    for (const t of ["A strip", "One factor less", "Eight, four, two", "One cut is one division"]) expect(within(ways).getByText(t)).toBeInTheDocument();
+    const behind = () => ["A strip", "One factor less", "Eight, four, two"].filter((t) => within(ways).getByText(t).closest("[class*='max-3xl:hidden']")).length;
+    expect(behind()).toBe(2);
+    await click("Say why", ways);
+    expect(within(ways).getByText("One factor less").closest("[class*='max-3xl:hidden']")).toBeNull();
+    expect(behind()).toBe(2);
+  });
+
+  it("shows only the parts for what the student needs today, by their own numbers, and brings the rest back", async () => {
+    const part = (id: string, kind: string, extra: object = {}) => ({ id, title: `Part ${id}`, kind, html: `<p>Text ${id}</p>`, items: [], ...extra });
+    const sections = [part("a", "idea", { stage: "Understand" }), part("b", "idea"), part("c", "idea"), part("d", "idea"), part("e", "example", { stage: "Do" }), part("f", "mistakes"), part("g", "exam", { stage: "Exam" }), part("h", "recall"), part("i", "deeper")];
+    actions.roomAction.mockResolvedValue({ ok: true, room: { ...view, more: 0, sections } });
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Concept room/);
+    const aims = screen.getByRole("group", { name: "What do you need today?" });
+    const open = () => [...document.querySelectorAll<HTMLElement>("[data-part]")].map((e) => e.dataset.part).join("");
+    expect(open()).toBe("abcdefghi");
+    await click(/Get ready for the exam/, aims);
+    expect(open()).toBe("fgh");
+    // The part keeps its number in the whole room, and the stage it stands in is still named.
+    expect(screen.getByText("6 · Slips to avoid")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Do" })).toBeInTheDocument();
+    await click("Show all 9 parts");
+    expect(open()).toBe("abcdefghi");
+  });
+
   describe("writing", () => {
     const recall = { id: "recall", title: "Say it", kind: "recall", items: [{ a: '<p>Why a <button type="button" data-term="curve">curve</button>?</p>', b: "<p>It bends.</p>" }] };
     const wrote = (extra: Partial<WritingItem> = {}): WritingItem => ({ ref: "algebra/quadratics#recall/0", topic: "algebra/quadratics", title: "Quadratics", section: "recall", part: "Say it", ask: "<p>Why a curve?</p>", text: "It goes round", said: null, at: "2026-12-20T10:00:00.000Z", ...extra });

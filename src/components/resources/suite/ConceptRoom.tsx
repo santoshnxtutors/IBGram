@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowRight, Check, ChevronDown, Eye, Loader2, PanelRightClose, PanelRightOpen, PenLine, Route, X } from "lucide-react";
+import { ArrowRight, Calculator, Check, ChevronDown, Eye, Lightbulb, Link2, Loader2, PanelRightClose, PanelRightOpen, PenLine, Route, X } from "lucide-react";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { masterySetAction, roomAction, typeQuestionsAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import type { ViewConcept } from "@/lib/resources/concept-map";
 import type { ViewQuestion } from "@/lib/resources/questions";
-import type { ViewRoom, ViewSection } from "@/lib/resources/room";
+import type { ThreeWays, ViewRoom, ViewSection } from "@/lib/resources/room";
 import type { TopicView } from "@/lib/resources/suite-dashboard";
 import type { CourseLabels } from "@/lib/resources/programme";
 
@@ -304,12 +304,75 @@ function DepthSwitch({ value, onPick, has, label }: { value: Depth; onPick: (d: 
   return (
     <div role="group" aria-label={label} className="inline-flex shrink-0 rounded-xl border border-[#d5deeb] bg-[#f4f7fc] p-0.5 text-sm font-semibold">
       {DEPTHS.filter((d) => has.includes(d)).map((d) => (
-        <button key={d} type="button" aria-pressed={value === d} onClick={() => onPick(d)} className={`rounded-[10px] px-3 py-1 whitespace-nowrap ${value === d ? "bg-[#1b3a6b] text-white" : "text-[#41506b] hover:bg-white"}`}>
+        <button key={d} type="button" aria-pressed={value === d} onClick={() => onPick(d)} className={`rounded-[10px] border px-3 py-1 whitespace-nowrap ${value === d ? CHOSEN : "border-transparent text-[#41506b] hover:bg-white"}`}>
           {DEPTH_WORDS[d]}
         </button>
       ))}
     </div>
   );
+}
+
+/** The light, see-through blue of a choice that is on. */
+const CHOSEN = "border-[#2f7bff]/60 bg-[#2f7bff]/15 font-bold text-[#14397f]";
+
+const WAYS = [
+  { key: "see", name: "See it", Icon: Eye },
+  { key: "why", name: "Say why", Icon: Lightbulb },
+  { key: "numbers", name: "Try numbers", Icon: Calculator },
+] as const;
+
+/** One idea three ways. Side by side where there is room, so that they can be compared; one at a time on a phone. */
+function Ways({ t, title }: { t: ThreeWays; title: string }) {
+  const [one, setOne] = useState<(typeof WAYS)[number]["key"]>("see");
+  return (
+    <section aria-label={`Three ways to understand: ${title}`} className="@container mt-4">
+      <div role="group" aria-label="Choose a way" className="mb-2 grid grid-cols-3 gap-1.5 @3xl:hidden">
+        {WAYS.map(({ key, name }) => (
+          <button key={key} type="button" aria-pressed={one === key} onClick={() => setOne(key)} className={`rounded-lg border px-1 py-1.5 text-sm ${one === key ? CHOSEN : "border-[#d5deeb] font-semibold text-[#41506b] hover:bg-[#f4f8fe]"}`}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className="grid gap-3 @3xl:grid-cols-3">
+        {WAYS.map(({ key, name, Icon }) => (
+          <div key={key} className={`min-w-0 rounded-xl border border-[#2f7bff]/20 bg-gradient-to-b from-[#2f7bff]/10 to-[#2f7bff]/[.03] p-4 ${one === key ? "" : "@max-3xl:hidden"}`}>
+            <h4 className="flex items-center gap-2 font-bold text-[#1c47a8]">
+              <Icon aria-hidden className="size-4 shrink-0" /> {name}
+            </h4>
+            <Rich html={t[key]} className="mt-2 [&_.rs-diagram]:text-[#14397f] [&_.rs-diagram_svg]:max-w-full!" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex items-start gap-2 px-1 text-[#41506b]">
+        <Link2 aria-hidden className="mt-1 size-4 shrink-0 text-[#1c47a8]" />
+        <Rich html={t.same} className="min-w-0" />
+      </div>
+    </section>
+  );
+}
+
+/** Why the student opened these notes today. Each aim keeps the kinds of part that serve it. */
+const AIMS: { key: string; name: string; kinds: readonly ViewSection["kind"][] | null }[] = [
+  { key: "all", name: "Everything", kinds: null },
+  { key: "learn", name: "Understand it", kinds: ["start", "try", "ready", "idea", "formulas", "example", "compare", "limits"] },
+  { key: "stuck", name: "Fix my mistakes", kinds: ["ready", "example", "spot", "finish", "limits", "mistakes"] },
+  { key: "exam", name: "Get ready for the exam", kinds: ["formulas", "types", "type", "exam", "mistakes", "recall"] },
+];
+const serves = (aim: string, s: ViewSection) => AIMS.find((a) => a.key === aim)?.kinds?.includes(s.kind) ?? true;
+
+/** A part as it stands in the list now: its number in the whole room, and the stage it belongs to when that is new here. */
+type Shown = ViewSection & { n: number };
+function shownFor(aim: string, sections: readonly ViewSection[]): Shown[] {
+  const out: Shown[] = [];
+  let stage: string | undefined;
+  let said: string | undefined;
+  sections.forEach((s, i) => {
+    stage = s.stage ?? stage;
+    if (!serves(aim, s)) return;
+    out.push({ ...s, n: i + 1, stage: stage === said ? undefined : stage });
+    said = stage;
+  });
+  return out;
 }
 
 /** What an exam question type needs of the room around it: the other parts, and our questions of its type. */
@@ -323,6 +386,8 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
   const wanted = own?.under === all ? own.depth : all;
   const depth = has.includes(wanted) ? wanted : "full";
   const text = depth === "simple" ? s.easy : s.html;
+  const reads = s.kind === "idea" || s.kind === "deeper" || s.kind === "ready";
+  const checks = s.check?.map((c, i) => <QuickCheck key={i} c={c} onRight={(firstTime) => onCheck(`${s.id}/${i}`, firstTime)} />);
   return (
     <Panel as="article" className="scroll-mt-24 p-5 sm:p-7">
       <div id={`room-${s.id}`} className="scroll-mt-24">
@@ -339,7 +404,14 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
       </div>
       {s.type && <TypeHead t={s.type} />}
       {s.type && <h4 className="mt-5 text-lg font-bold text-[#0b1530]">{`Model question (${s.type.marks} ${s.type.marks === 1 ? "mark" : "marks"})`}</h4>}
-      {text && <Rich html={text} className="mt-3 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />}
+      {s.three && <Ways t={s.three} title={s.title} />}
+      {/* A line of text cannot use a wide screen, so its quick checks stand beside it. */}
+      <div className="@container">
+        <div className={reads && checks ? (s.kind === "ready" ? "" : "@4xl:grid @4xl:grid-cols-[minmax(0,66ch)_minmax(19rem,1fr)] @4xl:items-start @4xl:gap-x-7") : ""}>
+          {text && <Rich html={text} className="mt-3 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />}
+          {reads && checks && <div className={s.kind === "ready" ? "@3xl:grid @3xl:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] @3xl:gap-x-4" : "min-w-0"}>{checks}</div>}
+        </div>
+      </div>
       {s.play && !s.type && <RoomGraph play={s.play} />}
       {s.lab && <LabInNote lab={s.lab} />}
       {s.kind === "types" && <TypeList view={around.view} badge={badge} goTo={around.goTo} />}
@@ -393,9 +465,7 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
           <Rich html={s.deep} className="mt-2 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />
         </div>
       )}
-      {s.check?.map((c, i) => (
-        <QuickCheck key={i} c={c} onRight={(firstTime) => onCheck(`${s.id}/${i}`, firstTime)} />
-      ))}
+      {!reads && checks}
       <OwnNote>
         {s.drill && (
           <button type="button" className={button.navy} onClick={() => onDrill(s)} disabled={busy}>
@@ -449,7 +519,7 @@ function useReading(view: ViewRoom | null, hidden: boolean): string | null {
 type Marks = { written: ReadonlySet<string>; again: ReadonlySet<string> };
 
 /** Every part by name: where they are, where they wrote, and what they said is not there yet. */
-function Parts({ view, badge, at, marks, goTo, wide }: { view: ViewRoom; badge: string; at: string | null; marks: Marks; goTo: (id: string) => void; wide: boolean }) {
+function Parts({ parts, badge, at, marks, goTo, wide }: { parts: readonly Shown[]; badge: string; at: string | null; marks: Marks; goTo: (id: string) => void; wide: boolean }) {
   const list = useRef<HTMLOListElement>(null);
   // Only the list scrolls to the part being read, never the page.
   useEffect(() => {
@@ -460,7 +530,7 @@ function Parts({ view, badge, at, marks, goTo, wide }: { view: ViewRoom; badge: 
   return (
     <nav aria-label="In this room" className="min-h-0">
       <ol ref={list} className={wide ? "grid gap-x-6 md:grid-cols-2" : "relative max-h-[calc(100vh-16rem)] overflow-y-auto [scrollbar-width:thin]"}>
-        {view.sections.map((s, i) => (
+        {parts.map((s, i) => (
           <li key={s.id} className={wide && s.stage ? "md:col-span-2" : undefined}>
             {s.stage && <p className={`px-2 pb-1 text-sm font-bold text-[#0b1530] ${i > 0 ? "pt-3" : "pt-1"}`}>{s.stage}</p>}
             <button
@@ -469,7 +539,7 @@ function Parts({ view, badge, at, marks, goTo, wide }: { view: ViewRoom; badge: 
               onClick={() => goTo(s.id)}
               className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-sm leading-snug ${at === s.id ? "bg-[#e6edfb] font-bold text-[#0f2350]" : "text-[#0b1530] hover:bg-[#edf2fb]"}`}
             >
-              <span className="w-5 shrink-0 font-mono text-[#5d6b85]">{i + 1}</span>
+              <span className="w-5 shrink-0 font-mono text-[#5d6b85]">{s.n}</span>
               <span className="min-w-0 flex-1">{s.title}</span>
               {s.extended && <span className="rounded bg-[#fff3e6] px-1.5 font-mono text-[11px] font-bold text-[#b25a05]">{badge}</span>}
               {marks.again.has(s.id) ? (
@@ -525,6 +595,9 @@ export function ConceptRoom({
   const view = room?.of === topic.path ? room.view : null;
   // Which quick checks were right, and whether at the first pick. It belongs to this visit: marks come from real questions.
   const [checks, setChecks] = useState<Record<string, boolean>>({});
+  // The aim belongs to this visit: a new topic opens whole.
+  const [aim, setAim] = useState("all");
+  const parts = useMemo(() => shownFor(aim, view?.sections ?? []), [aim, view]);
 
   useEffect(() => {
     let latest = true;
@@ -533,6 +606,7 @@ export function ConceptRoom({
       setSet(null);
       setOurs(null);
       setChecks({});
+      setAim("all");
       const res = await roomAction(slug, topic.path);
       if (!latest) return;
       if (!res.ok) return setError(res.error);
@@ -548,10 +622,12 @@ export function ConceptRoom({
   const jumped = useRef<string | null>(null);
   useEffect(() => {
     if (!view || set || ours || !target || jumped.current === target) return;
+    const part = document.getElementById(`room-${target}`);
+    if (!part) return;
     jumped.current = target;
     // At once: a slow scroll would aim at where the part was before the pictures above it were drawn.
-    document.getElementById(`room-${target}`)?.scrollIntoView?.({ block: "start", behavior: "instant" });
-  }, [view, set, ours, target]);
+    part.scrollIntoView?.({ block: "start", behavior: "instant" });
+  }, [view, set, ours, target, aim]);
 
   const [depth, setDepth] = useDepth();
   const depths = DEPTHS.filter((d) => d === "full" || view?.sections.some((s) => (d === "simple" ? s.easy : s.deep)));
@@ -570,7 +646,9 @@ export function ConceptRoom({
     return () => onPath(false);
   }, [wide, onPath]);
   const ideasIn = (id: string) => concepts.filter((c) => c.open?.topic === topic.path && c.open.section === id);
+  /** A part outside today's aim brings the whole room back first. */
   const jump = (id: string) => {
+    if (!parts.some((s) => s.id === id)) setAim("all");
     jumped.current = null;
     setBack(id);
   };
@@ -647,7 +725,11 @@ export function ConceptRoom({
   const word = term ? all.get(term) : undefined;
   const asked = view?.sections.reduce((n, s) => n + (s.check?.length ?? 0), 0) ?? 0;
   const again = view?.sections.filter((s) => s.check?.some((_, i) => checks[`${s.id}/${i}`] === false)) ?? [];
-  const goTo = (id: string) => document.getElementById(`room-${id}`)?.scrollIntoView({ block: "start", behavior: "instant" });
+  const goTo = (id: string) => {
+    const part = document.getElementById(`room-${id}`);
+    if (part) part.scrollIntoView({ block: "start", behavior: "instant" });
+    else jump(id);
+  };
   const titles = new Map(view?.sections.map((s) => [s.id, s.title]));
   const first = view?.sections.map((s) => ideasIn(s.id)[0]).find(Boolean);
   return (
@@ -676,6 +758,19 @@ export function ConceptRoom({
       {view && (
         <>
           {writing === null && <ErrorNote error="Your saved writing could not be opened just now, so the writing boxes are closed. Refresh the page to try again." slug={slug} tone="note" />}
+          {view.more === 0 && view.sections.length > 8 && (
+            <div role="group" aria-label="What do you need today?" className="flex flex-wrap items-center gap-2">
+              <p className="mr-1 font-bold text-[#0b1530]">What do you need today?</p>
+              {AIMS.map((a) => {
+                const size = view.sections.filter((s) => serves(a.key, s)).length;
+                return (
+                  <button key={a.key} type="button" aria-pressed={aim === a.key} onClick={() => setAim(a.key)} className={`rounded-full border px-3.5 py-1.5 text-sm ${aim === a.key ? CHOSEN : "border-[#cbd5e3] bg-white font-semibold text-[#41506b] hover:bg-[#f4f8fe]"}`}>
+                    {a.name} <span className="font-normal">{`${size} parts`}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {/* The reading, and beside it the way around: the width a line of text cannot use. */}
           <div className="@container">
             <div className={`grid items-start gap-5 ${folded ? "@5xl:grid-cols-[minmax(0,1fr)_3rem]" : "@5xl:grid-cols-[minmax(0,1fr)_17.5rem]"}`}>
@@ -683,21 +778,21 @@ export function ConceptRoom({
                 {/* No room beside the reading: the same list, closed until asked for. */}
                 <details className="group rounded-xl border border-[#d5deeb] bg-white @5xl:hidden">
                   <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-semibold text-[#1c47a8] [&::-webkit-details-marker]:hidden">
-                    <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" /> {`In this room: ${view.sections.length} short parts`}
+                    <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" /> {`In this room: ${parts.length} short parts`}
                     {marks.written.size > 0 && <span className="ml-auto text-sm text-[#0f7a6e]">{`You wrote in ${marks.written.size}`}</span>}
                   </summary>
                   <div className="border-t border-[#e3eaf3] p-3">
-                    <Parts view={view} badge={labels.tiers.badge} at={null} marks={marks} goTo={goTo} wide />
+                    <Parts parts={parts} badge={labels.tiers.badge} at={null} marks={marks} goTo={goTo} wide />
                   </div>
                 </details>
-                {view.sections.map((s, i) => (
+                {parts.map((s) => (
                   <Fragment key={s.id}>
                     {s.stage && (
                       <h3 className="mt-4 flex items-center gap-3 font-['Plus_Jakarta_Sans',sans-serif] text-lg font-extrabold text-[#1b3a6b] after:h-px after:flex-1 after:bg-[#cbd5e3]">{s.stage}</h3>
                     )}
                     <PartContext.Provider value={{ topic: topic.path, title: topic.title, section: s.id, part: s.title, back: section === s.id && marks.written.has(s.id) }}>
                       <div data-part={s.id}>
-                        <Section s={s} depth={depth} n={i + 1} badge={labels.tiers.badge} onDrill={(x) => drill(x, x.id)} busy={busy} ideas={ideasIn(s.id)} onIdea={openPath} onCheck={(key, firstTime) => setChecks((all) => ({ ...all, [key]: firstTime }))} around={{ view, titles, goTo, onOurs: openOurs }} />
+                        <Section s={s} depth={depth} n={s.n} badge={labels.tiers.badge} onDrill={(x) => drill(x, x.id)} busy={busy} ideas={ideasIn(s.id)} onIdea={openPath} onCheck={(key, firstTime) => setChecks((all) => ({ ...all, [key]: firstTime }))} around={{ view, titles, goTo, onOurs: openOurs }} />
                       </div>
                     </PartContext.Provider>
                   </Fragment>
@@ -720,6 +815,14 @@ export function ConceptRoom({
                         </ul>
                       </>
                     )}
+                  </Panel>
+                )}
+                {aim !== "all" && (
+                  <Panel as="div" className="flex flex-wrap items-center gap-3 p-5">
+                    <p className="text-[#41506b]">{`These were the ${parts.length} parts for: ${AIMS.find((a) => a.key === aim)?.name}.`}</p>
+                    <button type="button" className={button.quiet} onClick={() => setAim("all")}>
+                      {`Show all ${view.sections.length} parts`}
+                    </button>
                   </Panel>
                 )}
                 {view.more > 0 ? (
@@ -748,21 +851,21 @@ export function ConceptRoom({
                   type="button"
                   onClick={() => setFolded(false)}
                   title="Show the parts"
-                  aria-label={`Show the ${view.sections.length} parts`}
+                  aria-label={`Show the ${parts.length} parts`}
                   className="sticky top-[4.5rem] hidden flex-col items-center gap-3 rounded-2xl border border-[#e3eaf3] bg-white py-3 text-[#41506b] shadow-[0_1px_3px_rgba(11,21,48,.06)] hover:bg-[#f4f8fe] @5xl:flex"
                 >
                   <PanelRightOpen aria-hidden className="size-5" />
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] [writing-mode:vertical-rl]">{`Parts · ${view.sections.length}`}</span>
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] [writing-mode:vertical-rl]">{`Parts · ${parts.length}`}</span>
                 </button>
               ) : (
               <Panel as="div" className="sticky top-[4.5rem] hidden p-3 @5xl:block">
                 <div className="flex items-center justify-between gap-2 pb-2 pl-2">
-                  <p className="text-sm font-semibold text-[#41506b]">{`${view.sections.length} short parts`}</p>
+                  <p className="text-sm font-semibold text-[#41506b]">{`${parts.length} short parts`}</p>
                   <button type="button" onClick={() => setFolded(true)} title="Hide the parts" aria-label="Hide the parts, for more reading space" className="grid size-8 place-items-center rounded-lg text-[#5d6b85] hover:bg-[#f0f4fa]">
                     <PanelRightClose aria-hidden className="size-4" />
                   </button>
                 </div>
-                <Parts view={view} badge={labels.tiers.badge} at={at} marks={marks} goTo={goTo} wide={false} />
+                <Parts parts={parts} badge={labels.tiers.badge} at={at} marks={marks} goTo={goTo} wide={false} />
                 {writing && (
                   <div className="mt-3 border-t border-[#e3eaf3] px-2 pt-3 text-sm">
                     <p className="text-[#41506b]">{marks.written.size === 0 ? "Write as you read. It is saved here and in My list." : `You wrote in ${marks.written.size} of ${view.sections.length} parts.`}</p>
