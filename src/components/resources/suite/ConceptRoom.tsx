@@ -490,6 +490,8 @@ export function ConceptRoom({
   slug,
   topic,
   section,
+  resume,
+  onPart,
   labels,
   go,
   concepts,
@@ -501,6 +503,10 @@ export function ConceptRoom({
   topic: TopicView;
   /** Open at this section: "Read this idea" under a wrong answer. */
   section: string | null;
+  /** The part that was being read before a refresh or a visit to another tab. */
+  resume: string | null;
+  /** Says which part is being read; null at the top of the room. */
+  onPart: (id: string | null) => void;
   labels: CourseLabels;
   go: (tab: "practice" | "bank" | "list", topic?: string) => void;
   /** The course's concept map; empty while it loads, or when there is none. */
@@ -544,7 +550,7 @@ export function ConceptRoom({
   }, [slug, topic.path]);
 
   // Arriving from a question, or coming back from a practice set: the section, not the top of the page.
-  const target = back ?? section;
+  const target = back ?? section ?? resume;
   const jumped = useRef<string | null>(null);
   useEffect(() => {
     if (!view || set || ours || !target || jumped.current === target) return;
@@ -561,6 +567,12 @@ export function ConceptRoom({
     return { written: new Set(here.map((w) => w.section)), again: new Set(here.filter((w) => w.said === "not").map((w) => w.section)) };
   }, [writing, topic.path]);
   const at = useReading(view, !!path || !!set || !!ours);
+  // Once the page has come to rest, not at every part that runs past.
+  useEffect(() => {
+    if (!view || !at) return;
+    const rest = setTimeout(() => onPart(at === view.sections[0]?.id ? null : at), 400);
+    return () => clearTimeout(rest);
+  }, [view, at, onPart]);
   const [folded, setFolded] = useStoredFlag("ibg_parts_small");
 
   const all = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
