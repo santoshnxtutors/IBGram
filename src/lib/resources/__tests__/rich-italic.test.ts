@@ -33,3 +33,22 @@ describe("*italic* in question text", () => {
     expect(plainText("The species *Homo sapiens* walks.")).toBe("The species Homo sapiens walks.");
   });
 });
+
+describe("a short formula and the marks that touch it", () => {
+  it("stay on one line", () => {
+    expect(renderInline("The wave is at $-1$. Between them")).toMatch(/^The wave is at <span class="rs-keep"><span class="katex">.*<\/span>\.<\/span> Between them$/);
+    expect(renderInline('It asks "$x = 3$", or ($y$).')).toMatch(/^It asks <span class="rs-keep">&quot;<span class="katex">.*<\/span>&quot;,<\/span> or <span class="rs-keep">\(<span class="katex">.*<\/span>\)\.<\/span>$/);
+  });
+
+  it("leaves a formula without marks, a long one and a display one alone", () => {
+    expect(renderInline("Take $x$ and go")).not.toContain("rs-keep");
+    expect(renderInline("So $a + b + c + d + e + f + g + h = 0$.")).not.toContain("rs-keep");
+    expect(renderInline("So $$x = 1$$.")).not.toContain("rs-keep");
+  });
+
+  it("keeps bold, money and escaping as they were", () => {
+    expect(renderInline("**Case $a = 0$.** Then")).toMatch(/^<strong>Case <span class="rs-keep">.*\.<\/span><\/strong> Then$/);
+    expect(renderInline("It costs \\$5, and $x$ < 3.")).toContain("It costs $5, and ");
+    expect(renderInline("It costs \\$5, and $x$ < 3.")).toContain(" &lt; 3.");
+  });
+});

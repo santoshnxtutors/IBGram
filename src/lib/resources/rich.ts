@@ -75,15 +75,31 @@ function markEmphasis(source: string): string {
   return chars.join("");
 }
 
+/**
+ * A line may break between a formula and the full stop, comma or quotation mark that touches it. A short formula
+ * keeps its marks; a long one (in characters of TeX) has to stay free to break.
+ */
+const KEEP_MAX = 24;
+const OPENS = /["(]+$/;
+const CLOSES = /^[.,;:?!)"]+/;
+
 /** One line: maths, bold and italics, no block structure. */
 export function renderInline(text: string): string {
   const source = markEmphasis(text.replace(/\\\$/g, DOLLAR));
   let out = "";
   let at = 0;
   for (const match of source.matchAll(MATH)) {
-    out += prose(source.slice(at, match.index));
-    out += match[1] !== undefined ? tex(match[1], true) : tex(match[2], false);
+    const before = source.slice(at, match.index);
     at = (match.index ?? 0) + match[0].length;
+    if (match[1] !== undefined || match[2].length > KEEP_MAX) {
+      out += prose(before) + tex(match[1] ?? match[2], match[1] !== undefined);
+      continue;
+    }
+    const open = before.match(OPENS)?.[0] ?? "";
+    const close = source.slice(at).match(CLOSES)?.[0] ?? "";
+    const kept = escapeHtml(open) + tex(match[2], false) + escapeHtml(close);
+    out += prose(before.slice(0, before.length - open.length)) + (open || close ? `<span class="rs-keep">${kept}</span>` : kept);
+    at += close.length;
   }
   return out + prose(source.slice(at));
 }
