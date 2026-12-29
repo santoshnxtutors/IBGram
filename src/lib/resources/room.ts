@@ -49,10 +49,17 @@ export type ExamType = {
 export type Check = { q: string; options: { t: string; say: string; right?: boolean }[] };
 
 /**
+ * One idea understood three ways, on the same example: a picture, the reason, the numbers.
+ * `same` joins them: it says where one thing appears in all three.
+ */
+export type ThreeWays = { see: string; why: string; numbers: string; same: string };
+const WAYS = ["see", "why", "numbers", "same"] as const;
+
+/**
  * `stage` opens a new part of the room ("Understand", "Do") and holds until the next one.
  * `easy`: an idea's text again in fewer, simpler words. `deep`: read after the text, by those who want the reasons and more examples.
  */
-type Base = { id: string; title: string; extended?: boolean; skills?: string[]; drill?: string; stage?: string; check?: Check[]; easy?: string; deep?: string };
+type Base = { id: string; title: string; extended?: boolean; skills?: string[]; drill?: string; stage?: string; check?: Check[]; three?: ThreeWays; easy?: string; deep?: string };
 export type RoomSection = Base &
   (
     /** The whole idea before any detail: what it is, how it goes (`flow`, a few short steps) and the one point to keep. */
@@ -110,7 +117,7 @@ function playErrors(play: Play): string[] {
 
 /** Every rich text of a section, for checking. */
 export function textsOf(s: RoomSection): string[] {
-  return [...ownTexts(s), ...[s.easy, s.deep].filter((t) => t !== undefined), ...(s.check ?? []).flatMap((c) => [c.q, ...c.options.flatMap((o) => [o.t, o.say])])];
+  return [...ownTexts(s), ...(s.three ? WAYS.map((k) => s.three?.[k] ?? "") : []), ...[s.easy, s.deep].filter((t) => t !== undefined), ...(s.check ?? []).flatMap((c) => [c.q, ...c.options.flatMap((o) => [o.t, o.say])])];
 }
 
 function ownTexts(s: RoomSection): string[] {
@@ -164,6 +171,7 @@ export function roomErrors(room: Room): string[] {
     if (textsOf(s).some((t) => !isText(t))) say("has an empty text");
     for (const t of textsOf(s)) for (const e of [...texErrors(t ?? ""), ...diagramErrors(t ?? "")]) say(e);
     if (s.easy !== undefined && s.kind !== "idea" && s.kind !== "deeper") say("only an idea has a simpler text");
+    if (s.three !== undefined && s.kind !== "idea" && s.kind !== "deeper") say("only an idea is explained three ways");
     if (s.kind === "finish" && !s.steps.some((x) => x.blank)) say("leaves nothing to finish");
     if (s.kind === "compare" && s.ways.length !== 2) say("compares two ways");
     if (s.kind === "spot" && !s.lines[s.wrong]) say("names no wrong line");
@@ -209,6 +217,7 @@ export type ViewSection = Pick<Base, "id" | "title" | "extended" | "drill" | "sk
   /** The same idea in simpler words, and what to read after it to go further. */
   easy?: string;
   deep?: string;
+  three?: ThreeWays;
 };
 export type ViewRoom = { title: string; minutes: number; big: string; sections: ViewSection[]; more: number };
 
@@ -223,8 +232,10 @@ function viewSection(s: RoomSection, write: Write): ViewSection {
   // An option is a button, so no word inside it may be one too.
   const checked = (view: ViewSection): ViewSection => (s.check ? { ...view, check: s.check.map((c) => ({ q: w(c.q), options: c.options.map((o) => ({ a: renderRich(o.t), b: w(o.say), right: !!o.right })) })) } : view);
   // The simple text is read instead of the full one, so it explains its words afresh; the deep one is read after it.
+  // The three ways stand above the text, so they explain a word first.
+  const three = s.three && { see: w(s.three.see), why: w(s.three.why), numbers: w(s.three.numbers), same: w(s.three.same) };
   const view = ownView(s, base, w);
-  return checked({ ...view, ...(s.easy && { easy: write(s.easy, new Set()) }), ...(s.deep && { deep: w(s.deep) }) });
+  return checked({ ...view, ...(three && { three }), ...(s.easy && { easy: write(s.easy, new Set()) }), ...(s.deep && { deep: w(s.deep) }) });
 }
 
 function ownView(s: RoomSection, base: ViewSection, w: (text: string) => string): ViewSection {

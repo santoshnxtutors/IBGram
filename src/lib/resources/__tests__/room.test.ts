@@ -34,6 +34,25 @@ describe("the same idea, simpler or in depth", () => {
   });
 });
 
+describe("one idea, three ways", () => {
+  const three = { see: "A strip, cut in half.", why: "One factor less: divide by $2$.", numbers: "$2^0 = 1$", same: "One cut is one division." };
+  const idea = { id: "i", title: "I", kind: "idea" as const, text: "Full $x$", three };
+  const room = (s: object): Room => ({ title: "R", minutes: 5, big: "B", sections: [s as RoomSection] });
+
+  it("sends the three and what joins them", () => {
+    const [s] = toViewRoom(room(idea), { extended: true, trial: false }).sections;
+    expect(s.three).toEqual({ see: "<p>A strip, cut in half.</p>", why: expect.stringContaining("katex"), numbers: expect.stringContaining("katex"), same: "<p>One cut is one division.</p>" });
+    expect(Object.keys(toViewRoom(room({ ...idea, three: undefined }), { extended: true, trial: false }).sections[0])).not.toContain("three");
+  });
+
+  it("wants all of them, with sound maths, and only under an idea", () => {
+    expect(roomErrors(room(idea))).toEqual([]);
+    expect(roomErrors(room({ ...idea, three: { ...three, same: undefined } })).join()).toContain("empty text");
+    expect(roomErrors(room({ ...idea, three: { ...three, why: "Cost $5" } })).join()).toContain("Unbalanced");
+    expect(roomErrors(room({ id: "r", title: "R", kind: "ready", text: "T", three })).join()).toContain("three ways");
+  });
+});
+
 describe("exam question types", () => {
   const type = {
     id: "best", title: "Best value", kind: "type" as const, pattern: ["m-optimise"], clue: "Greatest", for: "Criterion D", marks: 2, spot: "S", plan: ["One", "Two"], stem: "Find $x$.",
