@@ -121,6 +121,45 @@ const FullScreen = createContext<{ on: boolean; topics: boolean; setTopics: (ope
 /** The tabs with a topic rail. */
 const WITH_TOPICS: Tab[] = ["learn", "bank", "practice", "p3"];
 
+/** Where a student is in a tab: the topic, and in the Concept Room the part being read (null at the top). */
+type Place = { topic: string; part: string | null };
+/** Tells the page where the student is now. Without `part` the part already kept for that topic stays. */
+const KeepPlace = createContext<(topic: string, part?: string | null) => void>(() => undefined);
+function useKeepPlace(topic: string | null) {
+  const keep = useContext(KeepPlace);
+  useEffect(() => {
+    if (topic) keep(topic);
+  }, [keep, topic]);
+}
+/** The last place in each tab of a course, kept on this device: a student comes back to it tomorrow too. */
+type Places = Partial<Record<Tab, Place>>;
+function savedPlaces(slug: string): Places {
+  try {
+    const all = JSON.parse(window.localStorage.getItem(`ibg_places_${slug}`) ?? "{}") as Record<string, Partial<Place> | null>;
+    return Object.fromEntries(Object.entries(all).flatMap(([tab, p]) => (typeof p?.topic === "string" ? [[tab, { topic: p.topic, part: typeof p.part === "string" ? p.part : null }]] : [])));
+  } catch {
+    return {}; // private mode, or not ours: start at the first topic
+  }
+}
+function savePlaces(slug: string, places: Places) {
+  try {
+    window.localStorage.setItem(`ibg_places_${slug}`, JSON.stringify(places));
+  } catch {
+    /* private mode: the address still has it */
+  }
+}
+/** The address carries the place, so a refresh or a saved link opens there. */
+function addressOf(tab: Tab, place: Place | null | undefined): URL {
+  const url = new URL(window.location.href);
+  url.searchParams.set("tab", tab);
+  for (const key of ["topic", "part"] as const) {
+    const value = place?.[key];
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  return url;
+}
+
 function Hub({ slug, title, dash, examPath }: HubProps) {
   const due = useDueCount();
   const [tab, setTabState] = useState<Tab>("home");
@@ -146,6 +185,9 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
   }, [studio, taught]);
   // "Read this idea" under a wrong answer opens the room at that section.
   const [focusSection, setFocusSection] = useState<string | null>(null);
+  // The last place in each tab, and the part to go back to in the one that opens.
+  const places = useRef<Places>({});
+  const [focusPart, setFocusPart] = useState<string | null>(null);
   // On a narrow screen the tab bar scrolls sideways: keep the open tab in view.
   const tabBar = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -183,25 +225,42 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
       if (t && tabs.some((x) => x.key === t)) setTabState(t);
       // The old Solving tools tab: its calculator now floats over every tab.
       if ((t as string) === "tools") setCalc(true);
-      setFocusTopic(p.get("topic"));
+      const topic = p.get("topic");
+      const part = p.get("part");
+      // What this visit knows is newer than what was saved, and the address is newest of all.
+      places.current = { ...savedPlaces(slug), ...places.current, ...(t && topic && { [t]: { topic, part } }) };
+      const place = t ? places.current[t] : undefined;
+      setFocusTopic(place?.topic ?? null);
+      setFocusPart(place?.part ?? null);
     };
     read();
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
-  }, [tabs]);
+  }, [tabs, slug]);
 
   const setTab = useCallback((next: Tab, topic?: string | null, section?: string | null) => {
     setTabState(next);
     setFocusSection(section ?? null);
     setTopicsOpen(false);
-    setFocusTopic(topic ?? null);
-    const url = new URL(window.location.href);
-    url.searchParams.set("tab", next);
-    if (topic) url.searchParams.set("topic", topic);
-    else url.searchParams.delete("topic");
-    window.history.pushState(null, "", url);
+    // No topic asked for: back to where the student was in that tab.
+    if (topic) places.current[next] = { topic, part: section ?? null };
+    const place = places.current[next];
+    setFocusTopic(place?.topic ?? null);
+    setFocusPart(topic ? null : (place?.part ?? null));
+    window.history.pushState(null, "", addressOf(next, place));
     window.scrollTo({ top: 0 });
   }, []);
+  const keepPlace = useCallback(
+    (topic: string, part?: string | null) => {
+      const was = places.current[tab];
+      const place = { topic, part: part === undefined ? (was?.topic === topic ? was.part : null) : part };
+      places.current[tab] = place;
+      savePlaces(slug, places.current);
+      const url = addressOf(tab, place);
+      if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+    },
+    [tab, slug],
+  );
 
   const counts: Partial<Record<Tab, string>> = {
     bank: dash.totals.bank.toLocaleString("en"),
@@ -216,6 +275,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
   return (
     <SubjectProvider value={dash.subject}>
     <FullScreen.Provider value={full}>
+    <KeepPlace.Provider value={keepPlace}>
     <div className="flex flex-col gap-5">
       <div className="sticky top-0 z-20 -mx-1 flex items-center gap-1 min-[2100px]:gap-2 rounded-2xl border border-[#e3eaf3] bg-white/95 p-1.5 shadow-[0_6px_20px_-16px_rgba(11,21,48,.45)] backdrop-blur">
         {focus && WITH_TOPICS.includes(tab) && (
@@ -343,7 +403,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
         )}
         {tab === "list" && <MyListTab openTopic={(path) => setTab("bank", path)} openNotes={(path, section) => setTab("learn", path, section)} />}
         {tab === "home" && <HomeTab dash={dash} setTab={setTab} labels={labels} />}
-        {tab === "learn" && taught > 0 && <LearnTab slug={slug} dash={dash} initialTopic={focusTopic} section={focusSection} labels={labels} setTab={setTab} />}
+        {tab === "learn" && taught > 0 && <LearnTab slug={slug} dash={dash} initialTopic={focusTopic} section={focusSection} part={focusPart} labels={labels} setTab={setTab} />}
         {tab === "bank" && <BankTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} readIdea={(path, section) => setTab("learn", path, section)} />}
         {tab === "practice" && <PracticeTab slug={slug} dash={dash} initialTopic={focusTopic} labels={labels} />}
         {tab === "mastery" && <MasteryTab slug={slug} dash={dash} labels={labels} />}
@@ -356,6 +416,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
       {!profileFor(dash.subject).science && <FormulaBooklet open={formulae} onClose={() => setFormulae(false)} onToggle={toggleFormulae} course={labels.dp ? (dash.course ?? "AA") : null} />}
       {science && <PeriodicTable open={table} onClose={() => setTable(false)} onToggle={toggleTable} />}
     </div>
+    </KeepPlace.Provider>
     </FullScreen.Provider>
     </SubjectProvider>
   );
@@ -762,10 +823,15 @@ function TopicList({
 
 /* ── Concept room ──────────────────────────────────────────────────── */
 
-function LearnTab({ slug, dash, initialTopic, section, labels, setTab }: { slug: string; dash: Dashboard; initialTopic: string | null; section: string | null; labels: CourseLabels; setTab: (t: Tab, topic?: string | null) => void }) {
+function LearnTab({ slug, dash, initialTopic, section, part, labels, setTab }: { slug: string; dash: Dashboard; initialTopic: string | null; section: string | null; part: string | null; labels: CourseLabels; setTab: (t: Tab, topic?: string | null) => void }) {
   const rooms = dash.topics.filter((t) => t.room);
   const [topic, setTopic] = useState<string>(rooms.some((t) => t.path === initialTopic) ? (initialTopic as string) : rooms[0].path);
   const [at, setAt] = useState(topic === initialTopic ? section : null);
+  // Read once: later the student moves by themselves.
+  const [resume, setResume] = useState(topic === initialTopic ? part : null);
+  useKeepPlace(topic);
+  const keep = useContext(KeepPlace);
+  const onPart = useCallback((id: string | null) => keep(topic, id), [keep, topic]);
   const current = rooms.find((t) => t.path === topic) ?? rooms[0];
   // The map joins every topic of the course, so it is read once for all the rooms. Without it a room still opens.
   const [concepts, setConcepts] = useState<ViewConcept[]>([]);
@@ -780,10 +846,11 @@ function LearnTab({ slug, dash, initialTopic, section, labels, setTab }: { slug:
   const open = (path: string, part: string | null) => {
     setTopic(path);
     setAt(part);
+    setResume(null);
   };
   return (
     <TopicLayout topics={rooms} current={current.path} onPick={(path) => open(path, null)} meta={() => ""} badge={labels.tiers.badge} bare={onPath}>
-      <ConceptRoom key={current.path} slug={slug} topic={current} section={at} labels={labels} go={setTab} concepts={concepts} topics={dash.topics} read={open} onPath={setOnPath} />
+      <ConceptRoom key={current.path} slug={slug} topic={current} section={at} resume={resume} onPart={onPart} labels={labels} go={setTab} concepts={concepts} topics={dash.topics} read={open} onPath={setOnPath} />
     </TopicLayout>
   );
 }
@@ -830,6 +897,7 @@ function BankTab({
   const [picked, setTopic] = useState<string | null>(initialTopic && withBank.some((t) => t.path === initialTopic) ? initialTopic : (withBank[0]?.path ?? null));
   // When a switch hides the open topic, the first topic still shown opens instead.
   const topic = picked && withBank.some((t) => t.path === picked) ? picked : (withBank[0]?.path ?? null);
+  useKeepPlace(topic);
   // Kept with the topic they belong to: while another topic loads, the old one's questions never stand under its name.
   const [bank, setBank] = useState<{ of: string; questions: ViewQuestion[]; marks: Record<string, { best: number; max: number; at: string }> } | null>(null);
   const wanted = `${paper ?? ""}|${topic}`;
@@ -1316,6 +1384,7 @@ function LevelChip({ level }: { level: BankLevel }) {
 function PracticeTab({ slug, dash, initialTopic, labels }: { slug: string; dash: Dashboard; initialTopic: string | null; labels: CourseLabels }) {
   const withLadder = dash.topics.filter((t) => t.ladder.total > 0);
   const [topic, setTopic] = useState<string | null>(initialTopic && withLadder.some((t) => t.path === initialTopic) ? initialTopic : (withLadder[0]?.path ?? null));
+  useKeepPlace(topic);
   const [rungs, setRungs] = useState<Record<string, RungState[]>>(() => Object.fromEntries(dash.topics.map((t) => [t.path, t.ladder.rungs])));
   const [sitting, setSitting] = useState<{ rung: number; questions: ViewQuestion[]; notice: string | null; reveal: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);

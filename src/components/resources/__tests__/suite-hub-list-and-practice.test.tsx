@@ -59,6 +59,7 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => undefined;
 });
 beforeEach(() => {
+  window.localStorage.clear();
   window.history.replaceState(null, "", "/");
   Object.values(actions).forEach((a) => a.mockReset());
   const questions = [bankQuestion("b1", { parts: [part("Show that x = 2.")] }), bankQuestion("b2", { parts: [part("Find x.")] })];
@@ -351,6 +352,82 @@ describe("Concept room", () => {
     expect(actions.typeQuestionsAction).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getAllByRole("button", { name: "Back to how to solve it" })[0]);
     expect(screen.getByText("A boat tour")).toBeInTheDocument();
+  });
+
+  describe("the place a student was at", () => {
+    const two = () => {
+      const dash = taught();
+      dash.topics[1] = { ...dash.topics[1], room: {} };
+      return dash;
+    };
+    const course = () => render(<SuiteHub slug="m" title="MYP" dash={two()} examPath="/exam/m" />);
+    const now = () => Object.fromEntries(new URLSearchParams(window.location.search));
+    const pick = async (title: string) => click(new RegExp(`^${title}`));
+    beforeEach(() => window.history.replaceState(null, "", "/course?utm=x"));
+    afterEach(() => {
+      window.localStorage.clear();
+      window.history.replaceState(null, "", "/");
+      // The browser has it; the test page does not.
+      Reflect.deleteProperty(window.HTMLElement.prototype, "scrollIntoView");
+    });
+
+    it("is the same topic and part after a refresh", async () => {
+      const { topics } = two();
+      const jump = vi.fn();
+      window.HTMLElement.prototype.scrollIntoView = jump;
+      actions.roomAction.mockResolvedValue({ ok: true, room: view });
+      course();
+      await tab(/Concept room/);
+      await pick(topics[1].title);
+      expect(now()).toMatchObject({ utm: "x", tab: "learn", topic: topics[1].path });
+      cleanup();
+
+      const part = view.sections[1].id;
+      window.history.replaceState(null, "", `/course?tab=learn&topic=${encodeURIComponent(topics[1].path)}&part=${part}`);
+      jump.mockClear();
+      await act(async () => void course());
+      expect(screen.getByRole("heading", { level: 2, name: topics[1].title })).toBeInTheDocument();
+      expect(jump.mock.contexts.some((el) => (el as HTMLElement).id === `room-${part}`)).toBe(true);
+      expect(actions.roomAction).toHaveBeenLastCalledWith("m", topics[1].path);
+    });
+
+    it("is kept for each tab, and a topic asked for wins", async () => {
+      const { topics } = two();
+      actions.roomAction.mockResolvedValue({ ok: true, room: view });
+      course();
+      await tab(/Concept room/);
+      await pick(topics[1].title);
+      await tab(/^Home/);
+      expect(now().topic).toBeUndefined();
+      await tab(/Concept room/);
+      expect(screen.getByRole("heading", { level: 2, name: topics[1].title })).toBeInTheDocument();
+      expect(now().topic).toBe(topics[1].path);
+      cleanup();
+      // Another day, from a plain link: this device still knows. Another course starts at its first topic.
+      window.history.replaceState(null, "", "/course?tab=learn");
+      await act(async () => void course());
+      expect(screen.getByRole("heading", { level: 2, name: topics[1].title })).toBeInTheDocument();
+      cleanup();
+      window.history.replaceState(null, "", "/course?tab=learn");
+      await act(async () => void render(<SuiteHub slug="other" title="MYP" dash={two()} examPath="/exam/m" />));
+      expect(screen.getByRole("heading", { level: 2, name: topics[0].title })).toBeInTheDocument();
+    });
+
+    it("starts at the first topic when what was saved cannot be read", async () => {
+      window.localStorage.setItem("ibg_places_m", '{"learn":{"topic":5},"bank":null');
+      window.history.replaceState(null, "", "/course?tab=learn");
+      actions.roomAction.mockResolvedValue({ ok: true, room: view });
+      await act(async () => void course());
+      expect(screen.getByRole("heading", { level: 2, name: two().topics[0].title })).toBeInTheDocument();
+    });
+
+    it("opens the first topic when the one in the address is not in this course", async () => {
+      window.history.replaceState(null, "", "/course?tab=learn&topic=no/such&part=nowhere");
+      actions.roomAction.mockResolvedValue({ ok: true, room: view });
+      await act(async () => void course());
+      expect(screen.getByRole("heading", { level: 2, name: two().topics[0].title })).toBeInTheDocument();
+      expect(now().topic).toBe(two().topics[0].path);
+    });
   });
 
   it("folds the parts list away for more reading space, and remembers it", async () => {
