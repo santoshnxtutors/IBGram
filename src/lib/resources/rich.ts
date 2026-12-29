@@ -99,7 +99,8 @@ const staysWhole = (source: string) => {
   return columns > 0 ? seen <= 18 : seen <= 12 && JOINED.test(source);
 };
 const OPENS = /["(]+$/;
-const CLOSES = /^[.,;:?!)"]+/;
+/** What belongs to the formula before it: the "th" of 25th, a short unit (10.7 m), and the punctuation after them. */
+const CLOSES = /^(?:(?:(?:st|nd|rd|th)| (?:[mck]?m[²³]?|m?s|min|h|k?g|k?N|[mc]?l|L|MB|km\/h|m\/s))(?![\p{L}\p{N}/'’-])[.,;:?!)"]*|[.,;:?!)"]+)/u;
 
 /** An arrow or a word such as "so" between two formulas: it goes with the formula after it. */
 const JOINER = /^(?:\\(?:Rightarrow|Leftrightarrow|Longrightarrow|Longleftrightarrow|implies|iff|therefore|text\{[^{}]*\})[\s,]*)+$/;
