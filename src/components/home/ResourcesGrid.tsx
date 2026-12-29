@@ -12,15 +12,12 @@ import { SubjectMark } from "@/components/resources/SubjectMark";
  * it too) and no prices: those live in the shop, in the buyer's currency.
  */
 
-/** Rounded down from the live counts of 27 Dec 2026, so each stays true as questions are added. */
-const TOTAL = "26,000+";
-
 const DP = [
-  { href: "/resources/dp-maths-aa-hl/", code: "AA", name: "IB Maths AA (SL + HL)", line: "Analysis and Approaches · 6,800+ questions" },
-  { href: "/resources/dp-maths-ai-hl/", code: "AI", name: "IB Maths AI (SL + HL)", line: "Applications and Interpretation · 7,100+ questions" },
+  { href: "/resources/dp-maths-aa-hl/", code: "AA", name: "IB Maths AA (SL + HL)", line: "Analysis and Approaches · every topic, plus timed mocks" },
+  { href: "/resources/dp-maths-ai-hl/", code: "AI", name: "IB Maths AI (SL + HL)", line: "Applications and Interpretation · every topic, plus timed mocks" },
 ];
 
-const MYP_PACK = { href: "/resources/myp-complete-4-5/", name: "All four subjects in one pack", line: "Extended Maths, Biology, Chemistry and Physics · 12,000+ questions" };
+const MYP_PACK = { href: "/resources/myp-complete-4-5/", name: "All four subjects in one pack", line: "Extended Maths, Biology, Chemistry and Physics" };
 
 const MYP = [
   { href: "/resources/myp-extended-maths-4-5/", name: "Extended Maths", subject: "Mathematics" },
@@ -130,7 +127,7 @@ export function ResourcesGrid({ topic = "" }: { topic?: string }) {
               IB DP Maths and MYP practice that marks itself
             </h2>
             <p className="mt-4 max-w-xl text-[16px] leading-relaxed text-white/85 text-pretty sm:text-[17px]">
-              {TOTAL} original questions and timed mock exams, written by the IBGram team, in courses reviewed by IBGram tutors. Your child types an answer, sees each mark won or lost, and gets a worked
+              Original questions and timed mock exams, written by the IBGram team, in courses reviewed by IBGram tutors. Your child types an answer, sees each mark won or lost, and gets a worked
               solution for every part.
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">

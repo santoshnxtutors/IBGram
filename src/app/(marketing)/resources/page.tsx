@@ -14,7 +14,7 @@ import { Trust } from "@/components/resources/Trust";
 import { courseCounts, listCatalogue } from "@/lib/resources/catalogue";
 import type { PriceView } from "@/lib/resources/money";
 import { accessLine, onSale, shelfOf } from "@/lib/resources/offer";
-import { offeredPricesFor, payableCurrencies } from "@/lib/resources/pricing";
+import { offeredPricesFor } from "@/lib/resources/pricing";
 import { renderRich } from "@/lib/resources/rich";
 import { dpCourses, mypOffers } from "@/lib/resources/storefront";
 import { resolveMetaDescription } from "@/lib/seo/meta-description";
@@ -140,23 +140,20 @@ export default async function ResourcesHubPage() {
   const { main, other } = shelfOf(items);
   const shelf = [...main, ...other];
   const pass = items.find((item) => item.details.family && onSale(item)) ?? null;
-  const [prices, payable] = await Promise.all([
-    offeredPricesFor(items).catch((): Record<string, Record<string, PriceView>> => ({})),
-    payableCurrencies().catch(() => ["INR", "USD"]),
-  ]);
-  const questions = shelf.reduce((sum, item) => sum + item.questionCount, 0);
+  const prices = await offeredPricesFor(items).catch((): Record<string, Record<string, PriceView>> => ({}));
 
   const dp = dpCourses(items, counts);
   const myp = mypOffers(items, counts);
   // Anything the two programmes do not cover (a new kind of product) still gets its link.
   const placed = new Set([...dp.flatMap((course) => course.offers), ...myp].map((offer) => offer.slug));
   const extra = shelf.filter((item) => !placed.has(item.slug) && item !== pass && onSale(item));
+  // What the child gets, not how many rows we hold. Each course page says how much is inside it.
   const facts = [
-    questions > 0 ? [questions.toLocaleString("en"), "original questions"] : null,
     ["Instant", "marking on your answers"],
+    ["Every part", "has a worked solution"],
+    ["Weakest first", "so you know what to practise"],
     ["One", "payment, no renewal"],
-    [String(payable.length), "currencies to pay in"],
-  ].filter((fact) => fact !== null);
+  ];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -289,7 +286,7 @@ export default async function ResourcesHubPage() {
       {/* ── Who stands behind it, and what we can show ───────── */}
       <section aria-labelledby="trust-heading" className="border-t border-border bg-card py-14 md:py-20">
         <div className="no-accent-cycle mk-container">
-          <Trust id="trust-heading" questions={questions} />
+          <Trust id="trust-heading" />
         </div>
       </section>
 

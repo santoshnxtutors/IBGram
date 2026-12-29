@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
  * what we do not claim. Keep it to things that can be shown to be true: no
  * reviews, results, authorship or endorsement we cannot back.
  */
-export function Trust({ id, questions = 0, programme = "both" }: { id: string; /** Live questions, when the page speaks for the whole range. */ questions?: number; programme?: "dp" | "myp" | "both" }) {
+export function Trust({ id, programme = "both" }: { id: string; programme?: "dp" | "myp" | "both" }) {
   const placed = {
     dp: "Each question sits under its syllabus topic, so practice follows the course taught at school.",
     myp: "Each question sits under its syllabus topic, and each part is tagged to a criterion, A to D.",
@@ -15,10 +15,7 @@ export function Trust({ id, questions = 0, programme = "both" }: { id: string; /
   }[programme];
   const facts = [
     { t: "Original questions", d: "Written new by our team in the style of the real exam, never copied from past papers. You have not seen them before, so your score tells you something." },
-    {
-      t: "A worked solution for every part",
-      d: questions > 0 ? `All ${questions.toLocaleString("en")} questions have one, so a wrong answer always ends with how to do it.` : "Not only the final answer: every part of every question shows how to do it.",
-    },
+    { t: "A worked solution for every part", d: "Not only the final answer: every part of every question shows how to do it." },
     { t: "Reviewed by IBGram tutors", d: "Our tutors have gone through the courses on the site, and we have made changes on their advice. Every question also gets a separate check before it goes live." },
     { t: "Built on the syllabus", d: placed },
     { t: "Something looks wrong? Tell us", d: "Under every marked question there is a button to report it. It goes straight to our team." },
