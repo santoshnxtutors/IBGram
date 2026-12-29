@@ -63,14 +63,14 @@ export function FloatingCalculator({ open, onClose, onToggle, exam = false }: { 
           <ScientificCalculator compact className="!rounded-none !pt-0 !shadow-none" onResult={onResult} insert={insert} exam={exam} />
           {recent.length > 0 && (
             <div className="flex flex-wrap items-center gap-1 px-3 pb-3 pr-8">
-              <span className="mr-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#c7dcf5]/80">Recent</span>
+              <span className="mr-0.5 text-xs font-semibold text-[#41506b]">Recent</span>
               {recent.map((r) => (
                 <button
                   key={r.shown}
                   type="button"
                   onClick={() => setInsert({ text: asInput(r.value) })}
                   title={`${r.expr} = ${r.shown} · tap to use`}
-                  className="max-w-[9rem] truncate rounded-md bg-white/10 px-2 py-0.5 font-mono text-xs hover:bg-white/20"
+                  className="max-w-[9rem] truncate rounded-md bg-white/70 px-2 py-0.5 font-mono text-xs hover:bg-white"
                 >
                   {r.shown}
                 </button>

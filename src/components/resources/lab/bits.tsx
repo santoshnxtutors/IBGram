@@ -2,10 +2,22 @@
 
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
+import "../glass.css";
+
 /** Shared pieces of the maths lab. */
 export const INK = "#0b1530";
 export const COLOURS = ["#1c47a8", "#c2410c", "#0f7a6e", "#7a3fb8", "#b42318", "#5d6b85"];
-export const chip = (on: boolean) => `rounded-lg px-2.5 py-1.5 text-sm font-semibold ${on ? "bg-[#1b3a6b] text-white" : "border border-[#d5deeb] bg-white text-[#41506b] hover:bg-[#f0f4fa]"}`;
+export const chip = (on: boolean) => `rounded-lg px-2.5 py-1.5 text-sm font-semibold ${on ? "rs-glass-on" : "border border-[#d5deeb] bg-white text-[#41506b] hover:bg-[#f0f4fa]"}`;
+/** The picture above what goes with it, or beside it. BESIDE is what the second column and the gaps take. */
+export const BESIDE = 376;
+export function Board({ beside, picture, children }: { beside?: boolean; picture: ReactNode; children: ReactNode }) {
+  return (
+    <div className={beside ? "grid grid-cols-[minmax(0,1fr)_20.5rem] items-start gap-4 p-4" : "flex flex-col gap-2 p-2.5"}>
+      <div className="flex min-w-0 flex-col gap-2">{picture}</div>
+      <div className="flex min-w-0 flex-col gap-2.5">{children}</div>
+    </div>
+  );
+}
 export const say = (n: number, dp = 2) => {
   if (!Number.isFinite(n)) return "none";
   const r = Math.round(n * 10 ** dp) / 10 ** dp;

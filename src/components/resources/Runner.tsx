@@ -480,8 +480,8 @@ export function Runner({
                 className="relative grid size-8 place-items-center rounded-md border font-mono text-[13px] font-bold tabular-nums transition-colors"
                 style={{
                   borderColor: flagged ? "var(--ac-warn)" : done ? "var(--ac-navy-500)" : "var(--ac-line-strong)",
-                  background: done ? "var(--ac-navy-500)" : "var(--ac-surface)",
-                  color: done ? "var(--ac-ink-on-fill)" : "var(--ac-ink-2)",
+                  background: done ? "#dbe7ff" : "var(--ac-surface)",
+                  color: done ? "#14397f" : "var(--ac-ink-2)",
                 }}
               >
                 {i + 1}

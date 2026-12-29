@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Calculator, Check, ChevronDown, Eye, Lightbulb, Link2, Loader2, PanelRightClose, PanelRightOpen, PenLine, Route, X } from "lucide-react";
+import { ArrowRight, Calculator, Check, ChevronDown, CircleHelp, Eye, Lightbulb, Link2, Loader2, PanelRightClose, PanelRightOpen, PenLine, Route, X } from "lucide-react";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { masterySetAction, roomAction, typeQuestionsAction } from "@/app/(dashboard)/student/resources/suite-actions";
@@ -15,7 +15,7 @@ import { Rich } from "../Rich";
 import { ConceptPath, pickTerm, TermCard } from "./ConceptPath";
 import { TypeBody, TypeHead, TypeList, TypeRun } from "./ExamType";
 import { ListContext } from "./list-context";
-import { button, ErrorNote, Eyebrow, Panel } from "./parts";
+import { button, ErrorNote, Num, Panel } from "./parts";
 import { RoomGraph } from "./RoomGraph";
 import { SetRunner } from "./SetRunner";
 import { useStoredFlag } from "./use-stored-flag";
@@ -52,9 +52,9 @@ function Steps({ items, finish, stem }: { items: NonNullable<ViewSection["items"
           <li key={i} className="flex flex-col gap-3">
             {s.blank && <Write place={`step-${i}`} ask={`${stem}<p><strong>Step ${i + 1}</strong></p>`} label={`Your step ${i + 1}`} placeholder="Write this step here, or on paper." />}
             {i < shown && (
-              <div className={`grid gap-x-6 gap-y-1 rounded-xl px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] ${s.blank ? "bg-[#eef8f6]" : "bg-[#f8fafd]"}`}>
+              <div className={`grid gap-x-6 gap-y-1 rounded-xl px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] ${s.blank ? "bg-[#eef8f6]" : s.b ? "rs-tone-two" : "rs-tone-sky"}`}>
                 <Rich html={s.a} />
-                {s.b && <Rich html={s.b} className="text-[#41506b] md:border-l md:border-[#dbe4f0] md:pl-6" />}
+                {s.b && <Rich html={s.b} className="text-[#41506b] @2xl:pl-2" />}
               </div>
             )}
           </li>
@@ -82,11 +82,11 @@ function Start({ s }: { s: ViewSection }) {
     <>
       <h4 className="mt-5 font-bold text-[#0b1530]">How it goes</h4>
       <Rich html={s.how ?? ""} className="mt-1 max-w-[72ch] text-[17px] leading-relaxed" />
-      <ol className="mt-4 flex flex-col gap-2 md:flex-row md:items-stretch">
+      <ol className="mt-4 flex flex-col gap-2 @2xl:flex-row @2xl:items-stretch">
         {(s.items ?? []).map((f, i, all) => (
-          <li key={i} className="flex flex-1 items-center gap-2 max-md:flex-col max-md:items-stretch">
-            <Rich html={f.a} className="grid flex-1 content-center self-stretch rounded-xl border border-[#c9d8f0] bg-[#f3f7fe] px-3 py-2.5 text-center font-semibold" />
-            {i < all.length - 1 && <ArrowRight aria-hidden className="size-4 shrink-0 text-[#1c47a8] max-md:mx-auto max-md:rotate-90" />}
+          <li key={i} className="flex flex-1 items-center gap-2 @max-2xl:flex-col @max-2xl:items-stretch">
+            <Rich html={f.a} className="grid flex-1 content-center self-stretch rs-glass-box rounded-xl px-3 py-2.5 text-center font-semibold text-[#0b1530]" />
+            {i < all.length - 1 && <ArrowRight aria-hidden className="size-4 shrink-0 text-[#1c47a8] @max-2xl:mx-auto @max-2xl:rotate-90" />}
           </li>
         ))}
       </ol>
@@ -107,10 +107,10 @@ function QuickCheck({ c, onRight }: { c: NonNullable<ViewSection["check"]>[numbe
   const last = picked.at(-1);
   const solved = picked.some((i) => c.options[i].right);
   return (
-    <div className="mt-4 rounded-xl border border-[#c9d8f0] bg-[#f7faff] p-4">
-      <p className="text-sm font-bold text-[#1c47a8]">Quick check</p>
-      <Rich html={c.q} className="mt-1 text-[17px] font-semibold" />
-      <ul className={`mt-3 grid gap-2 ${c.options.length === 3 ? "lg:grid-cols-3" : "md:grid-cols-2"}`}>
+    <div className="@container min-w-0">
+      <Rich html={c.q} className="text-[17px] font-semibold text-[#0b1530]" />
+      {/* Beside each other only where this box itself has the room for whole words. */}
+      <ul className={`mt-3.5 grid gap-2 ${c.options.length === 3 ? "@2xl:grid-cols-3" : "@lg:grid-cols-2"}`}>
         {c.options.map((o, i) => (
           <li key={i} className="min-w-0">
             <button
@@ -120,10 +120,10 @@ function QuickCheck({ c, onRight }: { c: NonNullable<ViewSection["check"]>[numbe
                 setPicked([...picked, i]);
                 if (o.right) onRight(picked.length === 0);
               }}
-              className={`flex h-full w-full items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-[#0b1530] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] ${picked.includes(i) ? (o.right ? good : bad) : "border-[#cbd5e3] bg-white enabled:hover:bg-[#edf2fb]"}`}
+              className={`flex h-full min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] ${picked.includes(i) ? (o.right ? good : bad) : "border-[#2f7bff]/18 bg-white enabled:hover:border-[#2f7bff]/50 enabled:hover:bg-[#f4f8ff]"}`}
             >
-              {picked.includes(i) && (o.right ? <Check aria-label="Right" className="size-4 shrink-0 text-[#0f7a6e]" /> : <X aria-label="Not this one" className="size-4 shrink-0 text-[#b42318]" />)}
-              <Rich html={o.a} className="min-w-0" />
+              {!picked.includes(i) ? <Num>{"ABCDEF"[i]}</Num> : o.right ? <Check aria-label="Right" className="mx-1 size-4 shrink-0 text-[#0f7a6e]" /> : <X aria-label="Not this one" className="mx-1 size-4 shrink-0 text-[#b42318]" />}
+              <Rich html={o.a} className="min-w-0 flex-1 text-[#0b1530]" />
             </button>
           </li>
         ))}
@@ -140,6 +140,24 @@ function QuickCheck({ c, onRight }: { c: NonNullable<ViewSection["check"]>[numbe
   );
 }
 
+/** The quick checks of one part in one box, with a thin line between them. `across`: beside each other where the page is wide. */
+function Checks({ checks, across, onRight }: { checks: NonNullable<ViewSection["check"]>; across: boolean; onRight: (i: number, firstTime: boolean) => void }) {
+  return (
+    <section aria-label={checks.length > 1 ? "Quick checks" : "Quick check"} className="rs-tone-lilac mt-5 rounded-2xl p-4 @lg:p-5">
+      <p className="rs-tone-head flex items-center gap-1.5 text-sm font-bold">
+        <CircleHelp aria-hidden className="size-4" /> {checks.length > 1 ? "Quick checks" : "Quick check"}
+      </p>
+      <div className={`mt-2 grid gap-5 ${across && checks.length > 1 ? "@4xl:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] @4xl:gap-x-8" : ""}`}>
+        {checks.map((c, i) => (
+          <div key={i} className={`min-w-0 ${i > 0 ? `border-t border-[#8e5fd0]/20 pt-5 ${across ? "@4xl:border-t-0 @4xl:pt-0" : ""}` : ""}`}>
+            <QuickCheck c={c} onRight={(firstTime) => onRight(i, firstTime)} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** A problem before the lesson. What others try, and what each try shows, stays closed until the student has had a go. */
 function TryFirst({ s }: { s: ViewSection }) {
   const [open, setOpen] = useState(!!useContext(PartContext)?.back);
@@ -153,7 +171,7 @@ function TryFirst({ s }: { s: ViewSection }) {
       <>
         {mine}
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" className={button.navy} onClick={() => setOpen(true)}>
+          <button type="button" className={button.glass} onClick={() => setOpen(true)}>
             <Eye aria-hidden className="size-4" /> I have tried: compare
           </button>
           <p className="text-[#41506b]">Give it three minutes, here or on paper. A half answer is fine: it makes the next part easier to understand.</p>
@@ -166,9 +184,9 @@ function TryFirst({ s }: { s: ViewSection }) {
       <h4 className="mt-5 font-bold text-[#0b1530]">What students often try</h4>
       <ul className="mt-2 flex flex-col gap-2">
         {(s.items ?? []).map((t, i) => (
-          <li key={i} className="grid gap-x-6 gap-y-1 rounded-xl bg-[#f8fafd] px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <li key={i} className="rs-tone-two grid gap-x-6 gap-y-1 rounded-xl px-4 py-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <Rich html={t.a} className="font-semibold" />
-            <Rich html={t.b ?? ""} className="text-[#41506b] md:border-l md:border-[#dbe4f0] md:pl-6" />
+            <Rich html={t.b ?? ""} className="text-[#41506b] @2xl:pl-2" />
           </li>
         ))}
       </ul>
@@ -180,14 +198,14 @@ function TryFirst({ s }: { s: ViewSection }) {
 function Compare({ s }: { s: ViewSection }) {
   return (
     <>
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+      <div className="mt-4 grid gap-3 @2xl:grid-cols-2">
         {(s.ways ?? []).map((w, i) => (
-          <div key={i} className={`min-w-0 rounded-xl border-t-4 bg-[#f8fafd] p-4 ${i ? "border-[#e8780c]" : "border-[#1c47a8]"}`}>
+          <div key={i} className={`min-w-0 rounded-xl p-4 @lg:p-5 ${i ? "rs-tone-lilac" : "rs-tone-sky"}`}>
             <h4 className="font-bold text-[#0b1530]">{w.name}</h4>
             <ol className="mt-2 flex flex-col gap-2.5">
               {w.steps.map((x, k) => (
-                <li key={k} className="flex gap-3">
-                  <span aria-hidden className="font-mono text-[#5d6b85]">{k + 1}</span>
+                <li key={k} className="flex items-baseline gap-3">
+                  <Num>{k + 1}</Num>
                   <Rich html={x} className="min-w-0 flex-1" />
                 </li>
               ))}
@@ -216,9 +234,9 @@ function Spot({ s }: { s: ViewSection }) {
               type="button"
               disabled={found || picked.includes(i)}
               onClick={() => setPicked([...picked, i])}
-              className={`flex w-full items-center gap-3 rounded-lg border px-4 py-2.5 text-left text-[#0b1530] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] ${picked.includes(i) ? (i === wrong ? bad : good) : "border-[#cbd5e3] bg-white enabled:hover:bg-[#edf2fb]"}`}
+              className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-[#0b1530] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] ${picked.includes(i) ? (i === wrong ? bad : good) : "border-[#2f7bff]/18 bg-white enabled:hover:border-[#2f7bff]/50 enabled:hover:bg-[#f4f8ff]"}`}
             >
-              <span aria-hidden className="font-mono text-[#5d6b85]">{i + 1}</span>
+              <Num>{i + 1}</Num>
               <Rich html={l.a} className="min-w-0 flex-1" />
               {picked.includes(i) && <span className="shrink-0 text-sm font-bold">{i === wrong ? "Here" : i < wrong ? "This is right" : "Look earlier"}</span>}
             </button>
@@ -241,7 +259,7 @@ function Spot({ s }: { s: ViewSection }) {
 /** Where the maths holds, beside where it breaks and why. */
 function Limits({ items }: { items: NonNullable<ViewSection["items"]> }) {
   return (
-    <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="mt-4 grid gap-3 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className="rounded-xl bg-[#eef8f6] p-4">
         <p className="flex items-center gap-2 font-bold text-[#0f7a6e]">
           <Check aria-hidden className="size-4" /> Defined: this works
@@ -313,12 +331,12 @@ function DepthSwitch({ value, onPick, has, label }: { value: Depth; onPick: (d: 
 }
 
 /** The light, see-through blue of a choice that is on. */
-const CHOSEN = "border-[#2f7bff]/60 bg-[#2f7bff]/15 font-bold text-[#14397f]";
+const CHOSEN = "rs-glass-on border-transparent font-bold";
 
 const WAYS = [
-  { key: "see", name: "See it", Icon: Eye },
-  { key: "why", name: "Say why", Icon: Lightbulb },
-  { key: "numbers", name: "Numbers", Icon: Calculator },
+  { key: "see", name: "See it", Icon: Eye, tone: "rs-tone-sky" },
+  { key: "why", name: "Say why", Icon: Lightbulb, tone: "rs-tone-lilac" },
+  { key: "numbers", name: "Numbers", Icon: Calculator, tone: "rs-tone-mix" },
 ] as const;
 
 /** One idea three ways. Side by side where there is room, so that they can be compared; one at a time on a phone. */
@@ -326,17 +344,17 @@ function Ways({ t, title }: { t: ThreeWays; title: string }) {
   const [one, setOne] = useState<(typeof WAYS)[number]["key"]>("see");
   return (
     <section aria-label={`Three ways to understand: ${title}`} className="@container mt-4">
-      <div role="group" aria-label="Choose a way" className="mb-2 grid grid-cols-3 gap-1.5 @3xl:hidden">
+      <div role="group" aria-label="Choose a way" className="mb-2 grid grid-cols-3 gap-1.5 @5xl:hidden">
         {WAYS.map(({ key, name }) => (
           <button key={key} type="button" aria-pressed={one === key} onClick={() => setOne(key)} className={`rounded-lg border px-1 py-1.5 text-sm ${one === key ? CHOSEN : "border-[#d5deeb] font-semibold text-[#41506b] hover:bg-[#f4f8fe]"}`}>
             {name}
           </button>
         ))}
       </div>
-      <div className="grid gap-3 @3xl:grid-cols-3">
-        {WAYS.map(({ key, name, Icon }) => (
-          <div key={key} className={`min-w-0 rounded-xl border border-[#2f7bff]/20 bg-gradient-to-b from-[#2f7bff]/10 to-[#2f7bff]/[.03] p-4 ${one === key ? "" : "@max-3xl:hidden"}`}>
-            <h4 className="flex items-center gap-2 font-bold text-[#1c47a8] @max-3xl:sr-only">
+      <div className="rs-tight grid gap-3 @5xl:grid-cols-3">
+        {WAYS.map(({ key, name, Icon, tone }) => (
+          <div key={key} className={`min-w-0 ${tone} rounded-2xl p-4 ${one === key ? "" : "@max-5xl:hidden"}`}>
+            <h4 className="rs-tone-head flex items-center gap-2 font-bold text-[#14397f] @max-5xl:sr-only">
               <Icon aria-hidden className="size-4 shrink-0" /> {name}
             </h4>
             <Rich html={t[key]} className="mt-2 [&_.rs-diagram]:text-[#14397f] [&_.rs-diagram_svg]:max-h-60 [&_.rs-diagram_svg]:max-w-full!" />
@@ -387,12 +405,15 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
   const depth = has.includes(wanted) ? wanted : "full";
   const text = depth === "simple" ? s.easy : s.html;
   const reads = s.kind === "idea" || s.kind === "deeper" || s.kind === "ready";
-  const checks = s.check?.map((c, i) => <QuickCheck key={i} c={c} onRight={(firstTime) => onCheck(`${s.id}/${i}`, firstTime)} />);
+  const checks = s.check?.length ? <Checks checks={s.check} across={!reads || s.kind === "ready"} onRight={(i, firstTime) => onCheck(`${s.id}/${i}`, firstTime)} /> : null;
   return (
-    <Panel as="article" className="scroll-mt-24 p-5 sm:p-7">
+    <Panel as="article" className="rs-read @container scroll-mt-24 p-5 sm:p-7">
       <div id={`room-${s.id}`} className="scroll-mt-24">
         <div className="flex flex-wrap items-center gap-2">
-          <Eyebrow>{`${n} · ${KIND[s.kind]}`}</Eyebrow>
+          <Num>{n}</Num>
+          <p className="text-sm font-semibold text-[#5d6b85]">
+            <span className="sr-only">{`Part ${n}:`}</span> {KIND[s.kind]}
+          </p>
           {s.extended && <span className="rounded bg-[#fff3e6] px-1.5 font-mono text-[11px] font-bold text-[#b25a05]">{badge}</span>}
           {has.length > 1 && (
             <span className="ml-auto max-sm:ml-0 max-sm:basis-full">
@@ -400,16 +421,16 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
             </span>
           )}
         </div>
-        <h3 className="mt-1 font-['Plus_Jakarta_Sans',sans-serif] text-xl font-extrabold tracking-tight text-[#0b1530]">{s.title}</h3>
+        <h3 className="mt-2.5 font-['Plus_Jakarta_Sans',sans-serif] text-2xl leading-snug font-bold tracking-[-0.01em] text-[#0b1530]">{s.title}</h3>
       </div>
       {s.type && <TypeHead t={s.type} />}
-      {s.type && <h4 className="mt-5 text-lg font-bold text-[#0b1530]">{`Model question (${s.type.marks} ${s.type.marks === 1 ? "mark" : "marks"})`}</h4>}
+      {s.type && <h4 className="mt-7 text-lg font-bold text-[#0b1530]">{`Model question (${s.type.marks} ${s.type.marks === 1 ? "mark" : "marks"})`}</h4>}
       {s.three && <Ways t={s.three} title={s.title} />}
       {/* A line of text cannot use a wide screen, so its quick checks stand beside it. */}
       <div className="@container">
         <div className={reads && checks ? (s.kind === "ready" ? "" : "@4xl:grid @4xl:grid-cols-[minmax(0,66ch)_minmax(19rem,1fr)] @4xl:items-start @4xl:gap-x-7") : ""}>
-          {text && <Rich html={text} className="mt-3 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />}
-          {reads && checks && <div className={s.kind === "ready" ? "@3xl:grid @3xl:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] @3xl:gap-x-4" : "min-w-0"}>{checks}</div>}
+          {text && <Rich html={text} className={`mt-3 text-[17px] [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal] ${s.kind === "types" ? "rs-beside" : "max-w-[72ch]"}`} />}
+          {reads && checks && <div className="min-w-0">{checks}</div>}
         </div>
       </div>
       {s.play && !s.type && <RoomGraph play={s.play} />}
@@ -422,9 +443,9 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
       {s.kind === "spot" && <Spot s={s} />}
       {s.kind === "limits" && <Limits items={items} />}
       {s.kind === "formulas" && (
-        <ul className="mt-4 grid gap-3 lg:grid-cols-2">
+        <ul className="mt-4 grid gap-3 @2xl:grid-cols-2">
           {items.map((i, k) => (
-            <li key={k} className="rounded-xl border border-[#e3eaf3] p-4">
+            <li key={k} className="rs-glass-box rounded-xl p-4">
               <Rich html={i.a} />
               <Rich html={i.b ?? ""} className="mt-1 text-[#41506b]" />
               {i.tag && <p className="mt-2 text-sm font-semibold text-[#1c47a8]">{i.tag}</p>}
@@ -436,7 +457,7 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
       {s.kind === "exam" && (
         <ul className="mt-4 flex flex-col divide-y divide-[#e3eaf3]">
           {items.map((i, k) => (
-            <li key={k} className="grid gap-x-6 gap-y-1 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <li key={k} className="grid gap-x-6 gap-y-1 py-3.5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <Rich html={i.a} className="font-semibold" />
               <Rich html={i.b ?? ""} className="text-[#41506b]" />
             </li>
@@ -447,7 +468,7 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
         <div className="@container mt-4">
           <ul className="grid items-start gap-3 @3xl:grid-cols-2 @3xl:[&>li:last-child:nth-child(odd)]:col-span-2">
             {items.map((i, k) => (
-              <li key={k} className="min-w-0 rounded-xl border border-[#e3eaf3] p-4">
+              <li key={k} className="min-w-0 rounded-xl border border-[#2f7bff]/16 p-4">
                 <Rich html={i.a} className="font-semibold text-[#0b1530]" />
                 {s.kind === "mistakes" ? (
                   <WriteThenSee place={String(k)} ask={i.a} label="What went wrong?" placeholder="Say it in your own words." ours={i.b ?? ""} show="Show what went wrong" />
@@ -460,15 +481,15 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
         </div>
       )}
       {depth === "deep" && s.deep && (
-        <div className="mt-6 rounded-xl border border-[#d9cdf0] bg-[#faf8fe] p-4 sm:p-6">
-          <p className="text-sm font-bold text-[#6b34a3]">In depth</p>
+        <div className="rs-tone-sky mt-6 rounded-xl p-4 sm:p-6">
+          <p className="text-sm font-bold text-[#14397f]">In depth</p>
           <Rich html={s.deep} className="mt-2 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />
         </div>
       )}
       {!reads && checks}
       <OwnNote>
         {s.drill && (
-          <button type="button" className={button.navy} onClick={() => onDrill(s)} disabled={busy}>
+          <button type="button" className={button.glass} onClick={() => onDrill(s)} disabled={busy}>
             {busy && <Loader2 aria-hidden className="size-4 animate-spin" />} Practise this idea <ArrowRight aria-hidden className="size-4" />
           </button>
         )}
@@ -537,9 +558,9 @@ function Parts({ parts, badge, at, marks, goTo, wide }: { parts: readonly Shown[
               type="button"
               aria-current={at === s.id ? "true" : undefined}
               onClick={() => goTo(s.id)}
-              className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-sm leading-snug ${at === s.id ? "bg-[#e6edfb] font-bold text-[#0f2350]" : "text-[#0b1530] hover:bg-[#edf2fb]"}`}
+              className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm leading-snug ${at === s.id ? "rs-glass-on font-bold" : "text-[#26334f] hover:bg-[#2f7bff]/8"}`}
             >
-              <span className="w-5 shrink-0 font-mono text-[#5d6b85]">{s.n}</span>
+              <span className="w-5 shrink-0 text-right text-[#5d6b85]">{s.n}</span>
               <span className="min-w-0 flex-1">{s.title}</span>
               {s.extended && <span className="rounded bg-[#fff3e6] px-1.5 font-mono text-[11px] font-bold text-[#b25a05]">{badge}</span>}
               {marks.again.has(s.id) ? (
@@ -745,11 +766,11 @@ export function ConceptRoom({
   const titles = new Map(view?.sections.map((s) => [s.id, s.title]));
   const first = view?.sections.map((s) => ideasIn(s.id)[0]).find(Boolean);
   return (
-    <div className="flex flex-col gap-4" onClick={(e) => pickTerm(e, setTerm)} onKeyDown={(e) => pickTerm(e, setTerm)}>
+    <div className="rs-air flex flex-col gap-4" onClick={(e) => pickTerm(e, setTerm)} onKeyDown={(e) => pickTerm(e, setTerm)}>
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <Eyebrow>{view ? `Concept room · about ${view.minutes} minutes` : "Concept room"}</Eyebrow>
-          <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{topic.title}</h2>
+          <p className="text-sm font-semibold text-[#5d6b85]">{view ? `Concept room · about ${view.minutes} minutes` : "Concept room"}</p>
+          <h2 className="font-['Plus_Jakarta_Sans',sans-serif] mt-1 text-[1.75rem] leading-tight font-extrabold tracking-[-0.015em] text-[#0b1530]">{topic.title}</h2>
           {view && <p className="mt-1 max-w-[72ch] text-[17px] text-[#41506b]">{view.big}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -800,7 +821,7 @@ export function ConceptRoom({
                 {parts.map((s) => (
                   <Fragment key={s.id}>
                     {s.stage && (
-                      <h3 className="mt-4 flex items-center gap-3 font-['Plus_Jakarta_Sans',sans-serif] text-lg font-extrabold text-[#1b3a6b] after:h-px after:flex-1 after:bg-[#cbd5e3]">{s.stage}</h3>
+                      <h3 className="mt-4 flex items-center gap-3 font-['Plus_Jakarta_Sans',sans-serif] text-lg font-extrabold text-[#14397f] after:h-px after:flex-1 after:bg-gradient-to-r after:from-[#2f7bff]/35 after:to-transparent">{s.stage}</h3>
                     )}
                     <PartContext.Provider value={{ topic: topic.path, title: topic.title, section: s.id, part: s.title, back: section === s.id && marks.written.has(s.id) }}>
                       <div data-part={s.id}>

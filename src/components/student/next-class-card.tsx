@@ -236,7 +236,7 @@ function BookMotif({ className, style }: { className?: string; style?: CSSProper
 }
 
 /**
- * The navy ticket the class sits in. `data-state` carries the class's state
+ * The blue ticket the class sits in. `data-state` carries the class's state
  * for styling and tests.
  */
 function Ticket({
@@ -253,14 +253,14 @@ function Ticket({
       aria-label="Your next class"
       data-state={state}
       className={cn(
-        // No entrance fade: it replaces a navy skeleton of the same size, and
+        // No entrance fade: it replaces a skeleton of the same size, and
         // fading in from transparent flashed the canvas between the two.
-        "st-on-dark relative isolate overflow-hidden rounded-[var(--ac-radius)] p-5 sm:p-6",
+        "st-on-hero relative isolate overflow-hidden rounded-[var(--ac-radius)] p-5 sm:p-6",
         className,
       )}
       style={{ background: "var(--st-hero)", color: "var(--st-hero-ink)", boxShadow: "var(--st-shadow-hero)" }}
     >
-      {/* A soft light in one corner, so the navy reads as a surface rather than a hole. */}
+      {/* A soft light in one corner, so the blue reads as glass. */}
       <span
         aria-hidden
         className="pointer-events-none absolute -right-20 -top-24 -z-10 size-72 rounded-full"
@@ -359,7 +359,7 @@ export function NextClassCard({
         {showCountdown && at && (
           <span
             className="ac-num shrink-0 rounded-full px-3 py-1 text-[length:var(--ac-text-sm)] font-bold tabular-nums"
-            style={{ background: "rgba(255, 255, 255, 0.12)", color: "var(--st-hero-ink)" }}
+            style={{ background: "rgba(255, 255, 255, 0.7)", color: "var(--st-hero-ink)" }}
           >
             {formatRelative(at, new Date(now))}
           </span>
@@ -422,7 +422,7 @@ export function NextClassCard({
                 disabled
                 {...studentButton(
                   "onDark",
-                  "min-h-13 w-full px-6 bg-[rgba(255,255,255,0.12)] text-[var(--st-hero-ink-2)] disabled:opacity-100 sm:w-auto",
+                  "min-h-13 w-full px-6 bg-[rgba(255,255,255,0.5)] text-[var(--st-hero-ink-2)] disabled:opacity-100 sm:w-auto",
                 )}
               >
                 Join class

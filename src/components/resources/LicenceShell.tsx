@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import "@/components/student/theme.css";
+import "./glass.css";
 
 /**
  * The frame for team licence pages. They sit outside the student and tutor
@@ -14,7 +15,7 @@ export function LicenceShell({ children, wide = false }: { children: ReactNode; 
       <header className="border-b border-[#e3eaf3] bg-white">
         <div className={`mx-auto flex h-14 items-center justify-between gap-4 px-5 ${wide ? "max-w-7xl" : "max-w-5xl"}`}>
           <Link href="/licences/" className="flex items-center gap-2 font-extrabold tracking-[-0.02em]">
-            <span className="grid size-7 place-items-center rounded-lg bg-[#1b3a6b] text-[13px] text-white">IB</span>
+            <span className="grid size-7 place-items-center rounded-lg rs-glass-on text-[13px]">IB</span>
             IBGram <span className="font-semibold text-[#5b6b86]">· Team licences</span>
           </Link>
           <Link href="/dashboard/" className="text-sm font-semibold text-[#1c47a8] hover:underline">

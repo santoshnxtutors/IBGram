@@ -55,9 +55,9 @@ export function RoomGraph({ play }: { play: Play }) {
   const said = play.readouts.map((r) => ({ label: r.label, value: readout(r.value, values) }));
 
   return (
-    <div className="mt-4 overflow-hidden rounded-xl border border-[#d5deeb] bg-white">
-      <p className="border-b border-[#e3eaf3] bg-[#f4f8fe] px-4 py-2.5 font-semibold text-[#0f2350]">{`Try it: ${play.task}`}</p>
-      <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,44rem)_minmax(17rem,1fr)]">
+    <div className="@container mt-5 overflow-hidden rounded-2xl border border-[#2f7bff]/20 bg-white">
+      <p className="border-b border-[#2f7bff]/12 bg-[#2f7bff]/[.06] px-4 py-3 font-semibold text-[#14397f]">{`Try it: ${play.task}`}</p>
+      <div className="grid gap-4 p-4 @2xl:grid-cols-[minmax(0,1fr)_16rem] @5xl:grid-cols-[minmax(0,1fr)_20rem]">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Graph. ${said.map((r) => `${r.label}: ${r.value}`).join(". ")}`} className="w-full rounded-lg bg-[#fbfcfe]">
           {!play.plain && ticks(x0, x1).map((t) => (
             <g key={`x${t}`}>

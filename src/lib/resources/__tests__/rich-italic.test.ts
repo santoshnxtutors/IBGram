@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { plainText, renderInline } from "../rich";
+import { plainText, renderInline, renderRich } from "../rich";
 
 describe("*italic* in question text", () => {
   it("renders single-asterisk italics", () => {
@@ -50,5 +50,38 @@ describe("a short formula and the marks that touch it", () => {
     expect(renderInline("**Case $a = 0$.** Then")).toMatch(/^<strong>Case <span class="rs-keep">.*\.<\/span><\/strong> Then$/);
     expect(renderInline("It costs \\$5, and $x$ < 3.")).toContain("It costs $5, and ");
     expect(renderInline("It costs \\$5, and $x$ < 3.")).toContain(" &lt; 3.");
+  });
+
+  it("never splits a formula that is short to look at, however long it is to type", () => {
+    const line = "$\\mathbf r = \\begin{pmatrix} 1 \\\\ 0 \\\\ 2 \\end{pmatrix} + \\lambda\\begin{pmatrix} 2 \\\\ 1 \\\\ -1 \\end{pmatrix}$";
+    expect(renderInline(`On ${line} now`)).toMatch(/^On <span class="rs-keep"><span class="katex">/);
+    expect(renderInline("So $y = 1 + t$ here")).toContain("rs-keep");
+    // A matrix with several columns, and a chain of columns, are wide: a phone has to be able to break them.
+    expect(renderInline("So $\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}$ here")).not.toContain("rs-keep");
+    expect(renderInline("So $x_1 + x_2 + x_3 + x_4 = 10$ here")).not.toContain("rs-keep");
+    expect(renderInline("So $\\log(x + y) = \\log x + \\log y$ here")).not.toContain("rs-keep");
+  });
+
+  it("keeps each formula of a display line whole, with its arrow, and never cuts inside brackets", () => {
+    const parts = (tex: string) => (renderRich(`$$${tex}$$`).match(/class="rs-link"/g) ?? []).length;
+    expect(parts("5 + 2\\lambda = 9 \\quad\\Rightarrow\\quad \\lambda = 2")).toBe(2);
+    expect(parts("\\sin 2A = 2\\sin A\\cos A \\qquad \\cos 2A = 1 - 2\\sin^2 A")).toBe(2);
+    expect(parts("A = 5 \\quad\\text{and}\\quad B = 7 \\quad\\text{litres.}")).toBe(2);
+    expect(parts("x = 2")).toBe(0);
+    expect(parts("\\left(a \\quad b\\right) = \\begin{cases} 1 \\quad x > 0 \\\\ 2 \\quad x < 0 \\end{cases}")).toBe(0);
+    expect(renderRich("$$a = 1 \\quad\\Rightarrow\\quad b = 2$$")).not.toContain("katex-error");
+  });
+
+  it("marks a column of a table that holds sentences, and leaves columns of numbers", () => {
+    const html = renderRich("| Case | $n$ |\n|---|---|\n| the line lies in it | $3$ |");
+    expect(html).toContain('<th class="rs-words">Case</th><th>');
+    expect(html).toContain('<td class="rs-words">the line lies in it</td><td>');
+  });
+
+  it("keeps the bars of a size inside their cell, and money as money", () => {
+    const html = renderRich("| Say | Do |\n|---|---|\n| Find $|AB|$ | $\\sqrt{a^2 + b^2}$ |\n| Pay \\$5 | \\$7 |");
+    expect(html.match(/<td/g)).toHaveLength(4);
+    expect(html).not.toContain("\\sqrt{a^2 + b^2}</td>");
+    expect(html).toContain("<td>Pay $5</td><td>$7</td>");
   });
 });

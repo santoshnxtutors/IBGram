@@ -119,7 +119,7 @@ function Doors({ c, read, practise, busy, here }: Openers & { c: ViewConcept; he
   return (
     <div className="flex flex-wrap gap-2">
       {open.section && open.section !== here && (
-        <button type="button" className={button.navy} onClick={() => read(open.topic, open.section!)}>
+        <button type="button" className={button.glass} onClick={() => read(open.topic, open.section!)}>
           <BookOpen aria-hidden className="size-4" /> Read the concept
         </button>
       )}
@@ -245,7 +245,7 @@ export function ConceptPath({ concepts: whole, book, topics: list, focus, onFocu
               <div role="group" aria-label="Which DP course to show" className="flex items-center overflow-hidden rounded-xl border border-[#cbd5e3] bg-white text-sm font-bold">
                 <span className="hidden px-3 text-[#41506b] sm:block">DP route</span>
                 {([null, "AA", "AI"] as const).map((b) => (
-                  <button key={b ?? "both"} type="button" aria-pressed={route === b} title={b === "AA" ? "Analysis and approaches" : b === "AI" ? "Applications and interpretation" : "Both DP courses"} onClick={() => setRoute(b)} className={`h-10 border-l border-[#e3eaf3] px-3 first:border-l-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1c47a8] ${route === b ? "bg-[#1b3a6b] text-white" : "text-[#0b1530] hover:bg-[#f4f8fe]"}`}>
+                  <button key={b ?? "both"} type="button" aria-pressed={route === b} title={b === "AA" ? "Analysis and approaches" : b === "AI" ? "Applications and interpretation" : "Both DP courses"} onClick={() => setRoute(b)} className={`h-10 border-l border-[#e3eaf3] px-3 first:border-l-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1c47a8] ${route === b ? "rs-glass-on" : "text-[#0b1530] hover:bg-[#f4f8fe]"}`}>
                     {b ?? "Both"}
                   </button>
                 ))}
@@ -558,7 +558,7 @@ function Stage({ concepts, all, standing, now, go, route, turn, setTurn }: { con
       })}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-9 text-xs font-bold text-[#41506b]">
         {columns[0].step < 0 && <span className="absolute top-3 left-4">{small ? "← First" : "← What comes first"}</span>}
-        <span className="absolute top-2 -translate-x-1/2 rounded-full bg-[#0b1530] px-3 py-1 text-white" style={{ left: here }}>
+        <span className="absolute top-2 -translate-x-1/2 rounded-full border border-[#2f7bff]/30 bg-white/90 px-3 py-1 font-semibold text-[#14397f] shadow-[0_6px_18px_-10px_rgba(28,71,168,.7)] backdrop-blur" style={{ left: here }}>
           You are here
         </span>
         {columns[columns.length - 1].step > 0 && <span className="absolute top-3 right-4">{small ? "Next →" : "What comes next →"}</span>}

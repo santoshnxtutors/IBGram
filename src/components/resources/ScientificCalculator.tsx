@@ -56,10 +56,10 @@ const KEYS: Key[] = [
 ];
 
 const LOOK: Record<Key["kind"], string> = {
-  fn: "bg-[#1d3566] text-white hover:bg-[#24407a]",
-  num: "bg-[#eef4fc] text-[#0b1530] hover:bg-[#e1ebf8]",
-  op: "bg-[#c7dcf5] text-[#0b1530] hover:bg-[#b6d0ef]",
-  ctl: "bg-[#3a4f7a] text-white hover:bg-[#46608f]",
+  fn: "bg-[#2f7bff]/14 text-[#14397f] hover:bg-[#2f7bff]/22",
+  num: "bg-white/85 text-[#0b1530] ring-1 ring-[#2f7bff]/12 hover:bg-white",
+  op: "bg-[#2f7bff]/25 text-[#0b1530] hover:bg-[#2f7bff]/35",
+  ctl: "bg-[#0b1530]/10 text-[#26334f] hover:bg-[#0b1530]/16",
   eq: "bg-[#f6871f] text-[#0b1530] hover:bg-[#ff9638] col-span-2",
 };
 
@@ -165,20 +165,20 @@ export function ScientificCalculator({
       data-ibg-calc=""
       tabIndex={-1}
       aria-label="Scientific calculator"
-      className={`rounded-2xl bg-[#14213d] p-3 text-white shadow-[0_18px_40px_-20px_rgba(11,21,48,.6)] outline-none ${className}`}
+      className={`rounded-2xl border border-white/70 bg-[#dfeaff]/80 p-3 text-[#0b1530] shadow-[0_18px_40px_-22px_rgba(28,71,168,.6)] outline-none backdrop-blur-xl backdrop-saturate-150 ${className}`}
     >
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#c7dcf5]">Scientific</span>
+        <span className="text-sm font-semibold text-[#41506b]">Scientific</span>
         <button
           type="button"
           onClick={() => setAngle((a) => (a === "deg" ? "rad" : "deg"))}
           aria-label={`Angle unit ${angle === "deg" ? "degrees" : "radians"}; switch`}
-          className="rounded-md border border-white/25 px-2 py-0.5 font-mono text-xs font-semibold hover:bg-white/10"
+          className="rounded-md border border-[#2f7bff]/30 px-2 py-0.5 font-mono text-xs font-semibold hover:bg-white/60"
         >
           {angle === "deg" ? "DEG" : "RAD"}
         </button>
       </div>
-      <div className="mb-3 rounded-xl bg-[#e8f0e4] px-3 py-2 text-right font-mono text-[#0b1530]" aria-live="polite">
+      <div className="mb-3 rounded-xl bg-white/80 px-3 py-2 text-right font-mono text-[#0b1530]" aria-live="polite">
         <div className="min-h-5 truncate text-sm text-[#41506b]">{expr || " "}</div>
         <div className={`truncate font-semibold ${compact ? "text-xl" : "text-2xl"}`}>{shown}</div>
         {error && <div className="mt-0.5 text-left font-sans text-xs font-semibold text-[#b42318]">{error}</div>}

@@ -12,6 +12,7 @@ import { MathKeys } from "./MathKeys";
 import { afterPress } from "./press";
 import { ReportMistake } from "./ReportMistake";
 import { Rich } from "./Rich";
+import "./glass.css";
 
 /**
  * One question, laid out like a printed paper: the number in the gutter, the
@@ -566,8 +567,7 @@ export function QuestionCard({
               type="button"
               onClick={onCheck}
               disabled={checking || (reveal || staged ? ready === 0 : answered === 0)}
-              className="inline-flex h-11 items-center gap-2 rounded-[var(--ac-radius-sm)] px-5 text-sm font-bold transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-55"
-              style={{ background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }}
+              className="rs-glass-go inline-flex h-11 items-center gap-2 rounded-[var(--ac-radius-sm)] px-5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-55"
             >
               {checking ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Check aria-hidden className="size-4" />}
               Check

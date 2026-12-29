@@ -79,8 +79,7 @@ export function ReportMistake({ slug, questionId, parts }: { slug: string; quest
           type="button"
           onClick={send}
           disabled={pending || message.trim().length < 10}
-          className="inline-flex h-10 items-center rounded-[var(--ac-radius-sm)] px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-55"
-          style={{ background: "var(--ac-navy-500)", color: "var(--ac-ink-on-fill)" }}
+          className="rs-glass-go inline-flex h-10 items-center rounded-[var(--ac-radius-sm)] px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-55"
         >
           {pending ? "Sending…" : "Send report"}
         </button>

@@ -126,6 +126,122 @@
   overflow-y: hidden;
   padding: 0.15em 0;
 }
+/* Several formulas on one line: each stays whole, and goes under the one before where there is no room. */
+.rs-rich .rs-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35em 1.5em;
+}
+.rs-rich .rs-link {
+  min-width: 0;
+  text-align: center;
+}
+/* A long formula breaks after a sign and goes on underneath, so a phone does not hide the end of it. */
+.rs-rich .katex-display > .katex {
+  white-space: normal;
+}
+.rs-rich .katex-display .katex-base {
+  margin-block: 0.12em;
+}
+
+/*
+ * Reading in the Concept Room: softer ink, room between words and lines, tables without a cage.
+ * The ink is in a layer, so a part that says its own colour or weight keeps it.
+ */
+@layer components {
+  .rs-read .rs-rich {
+    color: #26334f;
+    font-weight: 450;
+  }
+}
+/* This typeface has narrow spaces; a button does not take the spacing of the text around it. */
+.rs-air,
+.rs-air :is(button, textarea) {
+  word-spacing: 0.06em;
+}
+.rs-air {
+  --st-line-input: #6c8fcf; /* the edge of a box to write in: blue, and still 3.2:1 */
+}
+.rs-read .rs-rich {
+  line-height: 1.75;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+.rs-read .rs-rich p {
+  margin-bottom: 0.9em;
+}
+.rs-read .rs-rich > :last-child {
+  margin-bottom: 0;
+}
+.rs-read .rs-rich li + li {
+  margin-top: 0.45em;
+}
+.rs-read .rs-rich strong {
+  color: #0b1530;
+}
+/* A column of numbers in a line never touches the line above or below. */
+.rs-read .rs-rich .katex-base:has(.mtable) {
+  margin-block: 0.3em;
+}
+.rs-read .rs-rich table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid rgb(47 123 255 / 0.2);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.rs-read .rs-rich :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid rgb(47 123 255 / 0.12);
+  padding: 0.5em 1em;
+}
+.rs-read .rs-rich :is(th, td) + :is(th, td) {
+  border-left: 1px solid rgb(47 123 255 / 0.1);
+}
+.rs-read .rs-rich tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.rs-read .rs-rich th {
+  background: rgb(47 123 255 / 0.08);
+  color: #14397f;
+}
+/* The list of exam words stands beside the text that explains it, where the page is wide. */
+@container (min-width: 64rem) {
+  .rs-read .rs-beside:has(> .rs-table) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(40rem);
+    grid-template-rows: repeat(8, auto) 1fr;
+    column-gap: 2.5rem;
+  }
+  .rs-read .rs-beside > * {
+    grid-column: 1;
+  }
+  .rs-read .rs-beside > .rs-table {
+    grid-column: 2;
+    grid-row: 1 / span 9;
+    align-self: start;
+    margin: 0;
+  }
+}
+/* Words start at the same place; only numbers stand in the middle. */
+.rs-read .rs-rich .rs-words {
+  text-align: left;
+}
+/* In one of three columns, or on a phone, a table needs its width for the numbers. */
+.rs-read .rs-tight .rs-rich :is(th, td) {
+  padding: 0.42em 0.5em;
+  min-width: 2em;
+}
+@media (max-width: 30rem) {
+  .rs-read .rs-rich table {
+    font-size: 0.94em;
+  }
+  .rs-read .rs-rich :is(th, td) {
+    padding-inline: 0.42em;
+  }
+}
 
 /* Ruled answer space, as on a printed paper. Decorative. */
 .rs-ruled {

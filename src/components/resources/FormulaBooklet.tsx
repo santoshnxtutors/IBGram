@@ -53,7 +53,7 @@ export function FormulaBooklet({
       storageKey="ibg_formulae_v1"
       title={course ? `Formulae: Maths ${course}` : "Formulae"}
       shortcut="b"
-      dark={false}
+      tint={false}
       tips={
         course
           ? "The formulae for your course, in topic order, like the booklet you have on every DP maths paper. HL marks the HL-only ones. Search by name, for example cosine, binomial or Euler. Alt+B opens or closes it."

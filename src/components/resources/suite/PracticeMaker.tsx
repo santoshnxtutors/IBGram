@@ -11,7 +11,7 @@ import type { PaperKey } from "@/lib/resources/types";
 
 import { button, Eyebrow, Panel } from "./parts";
 
-const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`;
+const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "rs-glass-on" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`;
 
 /**
  * "Make a practice paper": one criterion (MYP) or one paper (DP), 30 or 60 minutes, the whole course
@@ -43,7 +43,7 @@ export function PracticeMaker({ dash, examPath, labels }: { dash: Dashboard; exa
       {running && (
         <p className="flex flex-wrap items-center gap-3 rounded-xl bg-[#fff4e5] px-4 py-3 text-[#8a4b00]">
           <span className="min-w-0 flex-1 font-semibold">{running.title} is still running. The clock has not stopped.</span>
-          <Link href={`${examPath}/${running.key}/`} className={button.navy}>
+          <Link href={`${examPath}/${running.key}/`} className={button.glass}>
             Return to it
           </Link>
         </p>

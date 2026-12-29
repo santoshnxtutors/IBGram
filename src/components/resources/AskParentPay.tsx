@@ -182,7 +182,7 @@ export function AskParentPay({ slug, course, initial }: { slug: string; course: 
                 <button
                   type="submit"
                   disabled={busy !== null}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--ac-radius-sm)] border border-[var(--ac-navy-500)] bg-[var(--ac-navy-500)] px-5 text-[15px] font-bold text-[var(--ac-ink-on-fill)] transition-colors hover:bg-[var(--ac-navy-700)] disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--ac-radius-sm)] rs-glass-go px-5 text-[15px] font-bold disabled:opacity-60"
                 >
                   {busy === "make" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : email.trim() ? <Mail aria-hidden className="size-4" /> : <Send aria-hidden className="size-4" />}
                   {email.trim() ? "Make link and email it" : "Make my pay link"}

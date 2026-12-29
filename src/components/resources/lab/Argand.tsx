@@ -4,14 +4,14 @@ import { useRef, useState } from "react";
 
 import { arg, type C, cAdd, cMul, mod, powers, roots, sayC } from "@/lib/resources/argand";
 
-import { Arrow, arrows, chip, INK, Label, say, Slider, useDrag } from "./bits";
+import { Arrow, arrows, Board, chip, INK, Label, say, Slider, useDrag } from "./bits";
 
 type Op = "add" | "multiply" | "powers" | "roots";
 const NAMES: Record<Op, string> = { add: "Add", multiply: "Multiply", powers: "Powers", roots: "Roots" };
 const [Z, W, R] = ["#1c47a8", "#c2410c", "#0f7a6e"];
 
 /** Complex numbers as places and arrows: drag z and w, and watch what the operation does to them. */
-export function Argand({ width, op: first = "multiply" }: { width: number; op?: Op }) {
+export function Argand({ width, op: first = "multiply", beside }: { width: number; op?: Op; beside?: boolean }) {
   const [z, setZ] = useState<C>([2, 1]);
   const [w, setW] = useState<C>([1, 1.5]);
   const [n, setN] = useState(3);
@@ -70,7 +70,10 @@ export function Argand({ width, op: first = "multiply" }: { width: number; op?: 
     : op === "powers" ? `Each power turns ${say(arg(z), 1)}° more and is ${say(mod(z))} times as long.`
     : `The ${n} roots all have length ${say(mod(z) ** (1 / n))}. They are ${say(360 / n, 1)}° apart, so they make a regular shape.`;
   return (
-    <div className="flex flex-col gap-2 p-2.5">
+    <Board
+      beside={beside}
+      picture={
+        <>
       <div className="flex flex-wrap items-center gap-1.5">
         {(Object.keys(NAMES) as Op[]).map((x) => (
           <button key={x} type="button" aria-pressed={op === x} className={chip(op === x)} onClick={() => setOp(x)}>{NAMES[x]}</button>
@@ -126,6 +129,9 @@ export function Argand({ width, op: first = "multiply" }: { width: number; op?: 
           </g>
         ))}
       </svg>
+        </>
+      }
+    >
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {field("z", z, Z)}
         {two && field("w", w, W)}
@@ -136,6 +142,6 @@ export function Argand({ width, op: first = "multiply" }: { width: number; op?: 
         <p className="font-mono font-bold" style={{ color: R }}>{out.map((c, i) => (op === "powers" ? `z${"⁰¹²³⁴⁵⁶⁷⁸"[i + 1]} = ${sayC(c)}` : op === "roots" ? sayC(c) : `${op === "add" ? "z + w" : "zw"} = ${sayC(c)}`)).join(op === "roots" ? ",  " : "  ·  ")}</p>
         <p className="mt-1">{rule}</p>
       </div>
-    </div>
+    </Board>
   );
 }

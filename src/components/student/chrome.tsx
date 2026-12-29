@@ -16,6 +16,8 @@ export { SplitColumns } from "@/components/tutor";
 
 import { cn } from "@/lib/utils";
 
+import "@/components/resources/glass.css";
+
 /**
  * The page header: an optional eyebrow, the h1 in the display face, one line
  * of lede, and the page's actions on the right (wrapping under it on a phone).
@@ -111,7 +113,7 @@ export function Panel({ children, className }: { children: ReactNode; className?
  * - `primary` navy fill — the ordinary main action (Save, Send, Book).
  * - `ghost`   white with an edge — secondary actions.
  * - `quiet`   a text link in a row of actions.
- * - `onDark`  a secondary action sitting on the navy hero.
+ * - `onDark`  a secondary action sitting on the hero.
  *
  * 44px tall at least: this is used on a phone, often by a parent.
  */
@@ -125,12 +127,12 @@ export function studentButton(
   const tones = {
     go: "border border-[var(--st-go)] bg-[var(--st-go)] text-[var(--st-go-ink)] shadow-[0_1px_2px_rgba(15,35,80,0.12)] hover:bg-[var(--st-go-hover)] hover:border-[var(--st-go-hover)]",
     primary:
-      "border border-[var(--ac-navy-500)] bg-[var(--ac-navy-500)] text-[var(--ac-ink-on-fill)] shadow-[0_1px_2px_rgba(15,35,80,0.12)] hover:bg-[var(--ac-navy-700)] hover:border-[var(--ac-navy-700)]",
+      "rs-glass-go",
     ghost:
       "border border-[var(--ac-line-strong)] bg-[var(--ac-surface)] text-[var(--ac-ink)] hover:border-[var(--ac-navy-500)] hover:bg-[var(--ac-surface-2)]",
     quiet: "px-0 text-[var(--ac-navy-500)] underline decoration-[1.5px] underline-offset-[4px] hover:text-[var(--ac-navy-700)]",
     onDark:
-      "border border-[var(--st-hero-line)] bg-transparent text-[var(--st-hero-ink)] hover:bg-[rgba(255,255,255,0.08)]",
+      "border border-[var(--st-hero-line)] bg-transparent text-[var(--st-hero-ink)] hover:bg-[rgba(255,255,255,0.5)]",
   } as const;
 
   // `style` stays in the shape (always empty now — the colours are classes, so

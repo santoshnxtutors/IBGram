@@ -158,12 +158,12 @@ export function SetRunner({
 
       {score && (
         <Panel className="overflow-hidden">
-          <div className="flex flex-wrap items-center gap-6 bg-[#1b3a6b] px-6 py-5 text-white">
+          <div className="flex flex-wrap items-center gap-6 rs-glass-band px-6 py-5">
             <div>
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#c7dcf5]">Your score</p>
+              <p className="text-sm font-bold text-[#41506b]">Your score</p>
               <p className="text-4xl font-extrabold">
                 {score.score}
-                <span className="text-xl text-[#c7dcf5]"> / {score.max}</span>
+                <span className="text-xl text-[#41506b]"> / {score.max}</span>
               </p>
             </div>
             <div className="min-w-0 flex-1">
@@ -258,7 +258,7 @@ export function SetRunner({
                 {pending && <Loader2 aria-hidden className="size-4 animate-spin" />} Save my ticks
               </button>
             )}
-            <button type="button" className={button.navy} onClick={onExit}>
+            <button type="button" className={button.glass} onClick={onExit}>
               Done
             </button>
           </>

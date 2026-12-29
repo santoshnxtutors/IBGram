@@ -134,7 +134,7 @@ export function RenewBox({
             className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#cbd5e3] bg-white px-3.5 text-left text-sm font-semibold"
           />
         </div>
-        <button type="button" onClick={renew} disabled={busy || !price} className={button.navy}>
+        <button type="button" onClick={renew} disabled={busy || !price} className={button.glass}>
           {busy || !price ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
           {price ? `Renew ${count} logins for ${price.label}` : "Pricing…"}
         </button>

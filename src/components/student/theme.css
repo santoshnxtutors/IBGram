@@ -29,11 +29,11 @@
   --ac-radius-sm: 12px;          /* buttons, inputs, chips with text */
 
   /* The Up Next ticket */
-  --st-hero: #1b3a6b;            /* the site footer's blue where its glow falls */
-  --st-hero-ink: #ffffff;        /* 11.3:1 on the hero */
-  --st-hero-ink-2: #c7dcf5;      /* 8.0:1 on the hero */
-  --st-hero-line: rgba(255, 255, 255, 0.16);
-  --st-hero-glow: rgba(43, 155, 224, 0.32);
+  --st-hero: #dbe7ff;            /* light glass blue, never a solid navy block */
+  --st-hero-ink: #12285c;        /* 11.5:1 on the hero */
+  --st-hero-ink-2: #3d5279;      /* 6.4:1 on the hero */
+  --st-hero-line: rgba(47, 123, 255, 0.28);
+  --st-hero-glow: rgba(160, 118, 214, 0.34);
 
   /* The wordmark's "IB": the site's #e8780c, a shade darker so the 24px bold
      logo clears 3:1 (large text) on white — 3.28:1. */
@@ -47,11 +47,11 @@
   --st-progress-track: #e4eef9;  /* fill vs track 5.2:1 */
   --st-done: #17a64a;            /* done fills, never text */
   --st-line-input: #7a88a3;      /* inputs and checkboxes, 3.6:1 (WCAG 1.4.11) */
-  --st-badge: #1b3a6b;           /* unread badges; white on it 11.3:1 */
+  --st-badge: #2563eb;           /* unread badges; white on it 5.2:1 */
 
   --st-shadow-1: 0 1px 2px rgba(15, 35, 80, 0.05), 0 6px 16px -8px rgba(15, 35, 80, 0.1);
   --st-shadow-2: 0 2px 4px rgba(15, 35, 80, 0.06), 0 14px 30px -10px rgba(15, 35, 80, 0.18);
-  --st-shadow-hero: 0 22px 44px -22px rgba(15, 35, 80, 0.6);
+  --st-shadow-hero: inset 0 0 0 1px rgba(47, 123, 255, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.6), 0 22px 44px -26px rgba(28, 71, 168, 0.5);
   --st-shadow-sheet: 0 -12px 40px -12px rgba(15, 35, 80, 0.28);
 
   --st-font-display: var(--font-student-display), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
@@ -176,8 +176,8 @@
 }
 
 /* Focus on navy surfaces: a navy ring would vanish, so it is white there. */
-.student-ui .st-on-dark :is(a, button, summary):focus-visible {
-  box-shadow: 0 0 0 2px var(--st-hero), 0 0 0 4px #ffffff;
+.student-ui .st-on-hero :is(a, button, summary):focus-visible {
+  box-shadow: 0 0 0 2px var(--st-hero), 0 0 0 4px #1c47a8;
 }
 
 /*

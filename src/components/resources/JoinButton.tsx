@@ -25,7 +25,7 @@ export function JoinButton({ token }: { token: string }) {
 
   return (
     <>
-      <button type="button" onClick={join} disabled={busy} className={`${button.navy} mt-6 w-full py-3`}>
+      <button type="button" onClick={join} disabled={busy} className={`${button.glass} mt-6 w-full py-3`}>
         {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
         {busy ? "Joining…" : "Join and open the course"}
         {!busy && <ArrowRight aria-hidden className="size-4" />}

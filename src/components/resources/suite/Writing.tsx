@@ -208,7 +208,7 @@ function HowClose({ pen }: { pen: Pen }) {
   );
 }
 
-export const SAID_LOOK: Record<Said, string> = { had: "bg-[#0f7a6e] text-white", partly: "bg-[#1c47a8] text-white", not: "bg-[#b45309] text-white" };
+export const SAID_LOOK: Record<Said, string> = { had: "bg-[#0f7a6e]/14 text-[#0a5a51] ring-1 ring-[#0f7a6e]/45", partly: "rs-glass-on", not: "bg-[#f6871f]/16 text-[#8a4504] ring-1 ring-[#b45309]/45" };
 
 /** Their words, then ours: beside each other where there is room, one under the other where there is not. */
 export function WriteThenSee({ place, ask, label, placeholder, ours, show, hide = "Hide ours" }: { place: string; ask: string | null; label: string; placeholder: string; ours: string; show: string; hide?: string }) {
