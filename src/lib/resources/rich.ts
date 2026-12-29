@@ -80,6 +80,24 @@ function markEmphasis(source: string): string {
  * keeps its marks; a long one (in characters of TeX) has to stay free to break.
  */
 const KEEP_MAX = 24;
+/**
+ * What must never be split, by how long it looks, not by how long it is to type: y = 1 + t, and
+ * r = (column) + t(column), up to three columns of numbers.
+ */
+const MATRIX = /\\begin\{([a-z]*matrix)\}([\s\S]*?)\\end\{\1\}/g;
+const JOINED = /[=<>+]|\\(?:neq?|leq?|geq?|approx|times|cdot|div|pm|to|perp|parallel|in)(?![a-zA-Z])/;
+const staysWhole = (source: string) => {
+  let columns = 0;
+  const seen = source
+    .replace(MATRIX, (_, __, inside: string) => {
+      columns += 1;
+      return inside.includes("&") ? "#".repeat(KEEP_MAX) : "####";
+    })
+    .replace(/\\((?:arc)?(?:log|ln|sin|cos|tan|sec|cot|max|min|lim))(?![a-zA-Z])/g, "$1")
+    .replace(/\\[a-zA-Z]+/g, "x")
+    .replace(/[\s{}\\]/g, "").length;
+  return columns > 0 ? seen <= 18 : seen <= 12 && JOINED.test(source);
+};
 const OPENS = /["(]+$/;
 const CLOSES = /^[.,;:?!)"]+/;
 
@@ -91,25 +109,34 @@ export function renderInline(text: string): string {
   for (const match of source.matchAll(MATH)) {
     const before = source.slice(at, match.index);
     at = (match.index ?? 0) + match[0].length;
-    if (match[1] !== undefined || match[2].length > KEEP_MAX) {
+    const whole = match[1] === undefined && staysWhole(match[2]);
+    if (match[1] !== undefined || (match[2].length > KEEP_MAX && !whole)) {
       out += prose(before) + tex(match[1] ?? match[2], match[1] !== undefined);
       continue;
     }
     const open = before.match(OPENS)?.[0] ?? "";
     const close = source.slice(at).match(CLOSES)?.[0] ?? "";
     const kept = escapeHtml(open) + tex(match[2], false) + escapeHtml(close);
-    out += prose(before.slice(0, before.length - open.length)) + (open || close ? `<span class="rs-keep">${kept}</span>` : kept);
+    out += prose(before.slice(0, before.length - open.length)) + (open || close || whole ? `<span class="rs-keep">${kept}</span>` : kept);
     at += close.length;
   }
   return out + prose(source.slice(at));
 }
 
+/** The cells of one line. The bars of a size, as in $|AB|$, belong to the formula and not to the table. */
+function cellsOf(line: string): string[] {
+  const kept = line.replace(/(?<!\\)\$(?:\\.|[^$\\])*\$/g, (maths) => maths.replaceAll("|", "\u0004"));
+  return kept.split("|").map((cell) => cell.replaceAll("\u0004", "|").trim());
+}
+
 function table(lines: string[]): string {
   const rows = lines
     .filter((line) => !/^\|[\s:|-]+\|$/.test(line.trim()))
-    .map((line) => line.trim().slice(1, -1).split("|").map((cell) => cell.trim()));
+    .map((line) => cellsOf(line.trim().slice(1, -1)));
   const [head, ...body] = rows;
-  const cells = (row: string[], tag: "th" | "td") => row.map((cell) => `<${tag}>${renderInline(cell)}</${tag}>`).join("");
+  // A column that holds sentences, not numbers or names: the notes start its lines at the same place.
+  const words = head.map((_, i) => body.some((row) => ((row[i] ?? "").replace(/\$[^$]*\$/g, " ").match(/\p{L}{2,}/gu)?.length ?? 0) > 2));
+  const cells = (row: string[], tag: "th" | "td") => row.map((cell, i) => `<${tag}${words[i] ? ' class="rs-words"' : ""}>${renderInline(cell)}</${tag}>`).join("");
   return `<div class="rs-table"><table><thead><tr>${cells(head, "th")}</tr></thead><tbody>${body
     .map((row) => `<tr>${cells(row, "td")}</tr>`)
     .join("")}</tbody></table></div>`;

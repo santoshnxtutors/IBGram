@@ -279,7 +279,7 @@ export function MyListTab({ openTopic, openNotes }: { openTopic: (path: string) 
 type RunItem = ListItem & { loose?: true };
 
 const ROWS = 20;
-const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#cbd5e3] hover:bg-[#f4f8fe]"}`;
+const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "rs-glass-on" : "bg-white text-[#41506b] ring-1 ring-[#cbd5e3] hover:bg-[#f4f8fe]"}`;
 
 /** Everything the student said about questions: by how it felt, by reason, and topic by topic. */
 function MyRemarks({ items, practise, many }: { items: RemarkItem[]; practise: (title: string, items: RunItem[]) => void; many: (n: number) => string }) {
@@ -440,7 +440,7 @@ function Section({ title, count, action, children }: { title: string; count: num
           {title} <span className="ml-1 font-mono text-sm font-medium text-[#5d6b85]">{count}</span>
         </h3>
         {action && (
-          <button type="button" className={button.navy} onClick={action.run}>
+          <button type="button" className={button.glass} onClick={action.run}>
             {action.label}
           </button>
         )}
@@ -500,7 +500,7 @@ function Verdict({ item, onSaid }: { item: ListItem; onSaid?: (got: boolean) => 
       <button type="button" disabled={busy} className={button.quiet} onClick={() => say(false)}>
         Still tricky
       </button>
-      <button type="button" disabled={busy} className={button.navy} onClick={() => say(true)}>
+      <button type="button" disabled={busy} className={button.glass} onClick={() => say(true)}>
         Got it
       </button>
       {error && (

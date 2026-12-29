@@ -44,7 +44,7 @@ export function PeriodicTable({ open, onClose, onToggle }: { open: boolean; onCl
       storageKey="ibg_periodic_v1"
       title="Periodic table"
       shortcut="p"
-      dark={false}
+      tint={false}
       tips="Tap an element for its details, or search by name, symbol or atomic number. Relative atomic masses are to one decimal place; a number in brackets is the mass number of the longest-lived isotope. Alt+P opens or closes it."
       defaultW={560}
       minW={420}

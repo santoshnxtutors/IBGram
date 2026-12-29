@@ -6,7 +6,7 @@ import type { Lab } from "@/lib/resources/lab";
 
 import { FloatingWindow } from "../FloatingWindow";
 import { Argand } from "./Argand";
-import { chip, useWidth } from "./bits";
+import { BESIDE, chip, useWidth } from "./bits";
 import { Space } from "./Space";
 import { UnitCircle } from "./UnitCircle";
 
@@ -23,7 +23,7 @@ export function MathsLab({ open, onClose, onToggle }: { open: boolean; onClose: 
       storageKey="ibg_lab_v1"
       title="Maths lab"
       shortcut="l"
-      dark={false}
+      tint={false}
       tips="3D space: type a point, vector, line, plane or surface, then drag to turn it. Any other letter gets a slider. Unit circle: drag the point. Complex numbers: drag z and w. Alt+L opens or closes the lab."
       defaultW={560}
       minW={300}
@@ -47,11 +47,12 @@ export function MathsLab({ open, onClose, onToggle }: { open: boolean; onClose: 
 /** The same tools inside a note, starting from the picture the note is about. */
 export function LabInNote({ lab }: { lab: Lab }) {
   const [ref, full] = useWidth(780);
-  const w = Math.min(760, full - 20);
+  const beside = full >= 940;
+  const w = beside ? full - BESIDE : full - 20;
   return (
-    <div ref={ref} className="mt-4 max-w-[780px] overflow-hidden rounded-xl border border-[#cbd9f0] bg-white">
-      <p className="border-b border-[#e3eaf3] bg-[#f3f7fe] px-4 py-3 font-semibold text-[#0b1530]">{`Try it: ${lab.task}`}</p>
-      {lab.tool === "space" ? <Space width={w} rows={lab.rows} view={lab.view} values={lab.values} bare /> : lab.tool === "circle" ? <UnitCircle width={w} start={lab.angle} /> : <Argand width={w} op={lab.op} />}
+    <div ref={ref} className="mt-5 overflow-hidden rounded-2xl border border-[#2f7bff]/20 bg-white">
+      <p className="border-b border-[#2f7bff]/12 bg-[#2f7bff]/[.06] px-4 py-3 font-semibold text-[#14397f]">{`Try it: ${lab.task}`}</p>
+      {lab.tool === "space" ? <Space width={w} rows={lab.rows} view={lab.view} values={lab.values} bare beside={beside} /> : lab.tool === "circle" ? <UnitCircle width={w} start={lab.angle} beside={beside} /> : <Argand width={w} op={lab.op} beside={beside} />}
     </div>
   );
 }

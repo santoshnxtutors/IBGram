@@ -105,7 +105,7 @@ export function LicenceManager({ licenseId, seats, learners, ended, ownSeat }: {
           className="mt-2 w-full rounded-xl border border-[#cbd5e3] bg-white px-3.5 py-2.5 font-mono text-[13px] outline-none focus:border-[#1c47a8] disabled:bg-[#f4f7fb]"
         />
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={invite} disabled={pending || !raw.trim() || ended || free <= 0} className={button.navy}>
+          <button type="button" onClick={invite} disabled={pending || !raw.trim() || ended || free <= 0} className={button.glass}>
             {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <UserPlus aria-hidden className="size-4" />}
             Add learners
           </button>

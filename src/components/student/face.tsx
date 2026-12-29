@@ -51,7 +51,7 @@ export function Face({
       style={{
         ...box,
         fontSize: size >= 44 ? 16 : 13,
-        background: onDark ? "rgba(255, 255, 255, 0.14)" : "var(--ac-surface-2)",
+        background: onDark ? "rgba(255, 255, 255, 0.7)" : "var(--ac-surface-2)",
         color: onDark ? "var(--st-hero-ink)" : "var(--ac-navy-700)",
       }}
     >

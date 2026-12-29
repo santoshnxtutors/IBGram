@@ -379,18 +379,18 @@ function Room({
     });
   };
   const topBtn = (on: boolean) =>
-    `inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold ${on ? "border-white bg-white text-[#14213d]" : "border-white/30 text-white hover:bg-white/10"}`;
+    `inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold ${on ? "rs-glass-on border-transparent" : "border-[#2f7bff]/25 bg-white/60 text-[#26334f] hover:bg-white"}`;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#eef3f9]">
-      <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 bg-[#14213d] px-4 py-2.5 text-white sm:px-6">
+      <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b border-[#2f7bff]/25 bg-[#dfeaff]/80 px-4 py-2.5 text-[#0b1530] backdrop-blur-xl backdrop-saturate-150 sm:px-6">
         <div className="mr-auto min-w-0 text-sm leading-tight">
           <p className="truncate font-semibold">{title}</p>
-          <p className="text-[#c7dcf5]">
+          <p className="text-[#41506b]">
             Candidate {candidate} · {code}
           </p>
         </div>
-        <span className="hidden text-xs text-[#c7dcf5] sm:inline" aria-live="polite">
+        <span className="hidden text-xs text-[#41506b] sm:inline" aria-live="polite">
           {saved ? `Saved ${saved}` : "Autosave on"}
         </span>
         {calculator && (
@@ -419,7 +419,7 @@ function Room({
         <span
           role="timer"
           aria-label={`Time left ${clock}`}
-          className={`rounded-lg px-3 py-1 font-mono text-xl font-medium tabular-nums ${low ? "bg-[#f6871f] text-[#0b1530]" : "bg-white/10"}`}
+          className={`rounded-lg px-3 py-1 font-mono text-xl font-medium tabular-nums ${low ? "bg-[#f6871f] text-[#0b1530]" : "bg-white/80 ring-1 ring-[#2f7bff]/25"}`}
         >
           {clock}
         </span>
@@ -451,7 +451,7 @@ function Room({
                     onClick={() => go(i)}
                     aria-current={current ? "step" : undefined}
                     aria-label={`Question ${i + 1}${done ? ", answered" : ", not answered"}${flags.has(x.id) ? ", flagged" : ""}`}
-                    className={`relative h-9 rounded-lg font-mono text-sm font-semibold ${current ? "ring-2 ring-[#f6871f]" : ""} ${done ? "bg-[#1b3a6b] text-white" : "bg-[#eef3f9] text-[#0b1530]"}`}
+                    className={`relative h-9 rounded-lg font-mono text-sm font-semibold ${current ? "outline-2 outline-offset-1 outline-[#f6871f]" : ""} ${done ? "rs-glass-on" : "bg-white text-[#41506b] ring-1 ring-[#cbd5e3]"}`}
                   >
                     {i + 1}
                     {flags.has(x.id) && <span aria-hidden className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-[#f6871f] ring-2 ring-white" />}
@@ -463,10 +463,10 @@ function Room({
             ))}
             <ul className="mt-3 flex flex-col gap-1 text-xs text-[#41506b]">
               <li className="flex items-center gap-2">
-                <span className="size-3 rounded bg-[#1b3a6b]" /> Answered
+                <span className="rs-glass-on size-3 rounded" /> Answered
               </li>
               <li className="flex items-center gap-2">
-                <span className="size-3 rounded bg-[#eef3f9] ring-1 ring-[#cbd5e3]" /> Not answered
+                <span className="size-3 rounded bg-white ring-1 ring-[#cbd5e3]" /> Not answered
               </li>
               <li className="flex items-center gap-2">
                 <span className="size-2.5 rounded-full bg-[#f6871f]" /> Flagged
@@ -512,11 +512,11 @@ function Room({
                   {answeredIds.size} of {questions.length} answered · {flags.size} flagged
                 </span>
                 {index < questions.length - 1 ? (
-                  <button type="button" className={button.navy} onClick={() => go(index + 1)}>
+                  <button type="button" className={button.glass} onClick={() => go(index + 1)}>
                     Next <ChevronRight aria-hidden className="size-4" />
                   </button>
                 ) : (
-                  <button type="button" className={button.navy} onClick={() => setView("review")}>
+                  <button type="button" className={button.glass} onClick={() => setView("review")}>
                     Review
                   </button>
                 )}
@@ -649,13 +649,13 @@ function Results({
     <div className="min-h-screen bg-[#eef3f9] px-4 py-8 sm:px-6">
       <div className="mx-auto flex max-w-4xl flex-col gap-5">
         <div className="overflow-hidden rounded-2xl bg-white shadow-[0_20px_50px_-30px_rgba(11,21,48,.5)]">
-          <div className="bg-[#1b3a6b] px-6 py-6 text-white">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#f6b26b]">Paper handed in</p>
+          <div className="rs-glass-band px-6 py-6">
+            <p className="text-sm font-bold text-[#7a3c03]">Paper handed in</p>
             <h1 className="mt-1 text-2xl font-extrabold">{title}</h1>
             <p className="mt-3 text-5xl font-extrabold">
               {marked.score}
-              <span className="text-2xl text-[#c7dcf5]"> / {marked.max}</span>
-              <span className="ml-3 text-xl text-[#c7dcf5]">{pct}%</span>
+              <span className="text-2xl text-[#41506b]"> / {marked.max}</span>
+              <span className="ml-3 text-xl text-[#41506b]">{pct}%</span>
             </p>
           </div>
           <div className={`grid gap-4 px-6 py-5 ${dp ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
@@ -758,7 +758,7 @@ function Results({
               {saving && <Loader2 aria-hidden className="size-4 animate-spin" />} Save my ticks
             </button>
           )}
-          <Link href={backHref} className={button.navy}>
+          <Link href={backHref} className={button.glass}>
             Back to Mock exams
           </Link>
         </div>

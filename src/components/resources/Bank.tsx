@@ -353,7 +353,7 @@ function Ladder({
                   style={
                     r.passed
                       ? { background: "var(--st-done)", color: "var(--ac-ink-on-fill)" }
-                      : { background: r.open ? "var(--ac-navy-500)" : "var(--ac-line-strong)", color: "var(--ac-ink-on-fill)" }
+                      : r.open ? { background: "#dbe7ff", color: "#14397f" } : { background: "var(--ac-line-strong)", color: "var(--ac-ink-on-fill)" }
                   }
                   aria-hidden
                 >

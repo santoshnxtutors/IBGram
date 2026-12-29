@@ -43,7 +43,7 @@ export type FloatingWindowProps = {
   defaultTop?: number;
   /** What the collapsed bar says. */
   barText?: string;
-  dark?: boolean;
+  tint?: boolean;
   /** The window's body, given its current width. */
   children: (width: number) => ReactNode;
 };
@@ -62,7 +62,7 @@ export function FloatingWindow({
   defaultRight = 24,
   defaultTop = 190,
   barText,
-  dark = true,
+  tint = true,
   children,
 }: FloatingWindowProps) {
   const box = useRef<HTMLDivElement>(null);
@@ -192,7 +192,7 @@ export function FloatingWindow({
   const min = state?.min ?? false;
   const bodyW = state?.w ?? defaultW;
   const width = min ? BAR_W : bodyW;
-  const iconBtn = `grid size-7 shrink-0 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-[#f6871f] ${dark ? "hover:bg-white/10" : "hover:bg-[#eef2f8]"}`;
+  const iconBtn = `grid size-7 shrink-0 place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-[#f6871f] ${tint ? "hover:bg-white/60" : "hover:bg-[#eef2f8]"}`;
   const hotkey = shortcut ? ` (Alt+${shortcut.toUpperCase()})` : "";
 
   return (
@@ -200,13 +200,13 @@ export function FloatingWindow({
       ref={box}
       role="dialog"
       aria-label={title}
-      className={`fixed z-[60] overflow-hidden rounded-2xl shadow-[0_24px_60px_-20px_rgba(11,21,48,.75)] ring-1 ${dark ? "bg-[#14213d] text-white ring-white/10" : "bg-white text-[#0b1530] ring-[#d6deea]"}`}
+      className={`fixed z-[60] overflow-hidden rounded-2xl shadow-[0_24px_60px_-20px_rgba(28,71,168,.6)] ring-1 ${tint ? "bg-[#dfeaff]/85 text-[#0b1530] ring-[#2f7bff]/30 backdrop-blur-xl backdrop-saturate-150" : "bg-white text-[#0b1530] ring-[#d6deea]"}`}
       style={{ width, left: state?.x ?? -9999, top: state?.y ?? -9999, visibility: state ? "visible" : "hidden" }}
     >
       <div
         onPointerDown={onMoveStart}
         onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && update({ min: !min })}
-        className={`flex cursor-grab touch-none select-none items-center gap-1.5 px-2.5 py-1.5 active:cursor-grabbing ${dark ? "text-[#c7dcf5]" : "border-b border-[#e3eaf3] text-[#41506b]"}`}
+        className={`flex cursor-grab touch-none select-none items-center gap-1.5 px-2.5 py-1.5 active:cursor-grabbing ${tint ? "text-[#26334f]" : "border-b border-[#e3eaf3] text-[#41506b]"}`}
         title="Drag to move · double-click to collapse"
       >
         <GripHorizontal aria-hidden className="size-4 shrink-0 opacity-70" />
@@ -236,7 +236,7 @@ export function FloatingWindow({
           onPointerDown={onResizeStart}
           title="Drag to resize"
           aria-hidden
-          className={`absolute bottom-0 right-0 grid size-7 cursor-nwse-resize touch-none place-items-center rounded-tl-lg ${dark ? "bg-white/5 text-[#c7dcf5]/80 hover:bg-white/15 hover:text-white" : "bg-[#eef2f8] text-[#5d6b85] hover:bg-[#dfe7f2]"}`}
+          className={`absolute bottom-0 right-0 grid size-7 cursor-nwse-resize touch-none place-items-center rounded-tl-lg ${tint ? "bg-white/40 text-[#41506b] hover:bg-white/80" : "bg-[#eef2f8] text-[#5d6b85] hover:bg-[#dfe7f2]"}`}
         >
           <MoveDiagonal2 className="size-4" />
         </div>

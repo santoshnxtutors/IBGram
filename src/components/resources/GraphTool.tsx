@@ -231,7 +231,7 @@ export function GraphTool({ open, onClose, onToggle }: { open: boolean; onClose:
       storageKey="ibg_graph_v1"
       title="Graph"
       shortcut="g"
-      dark={false}
+      tint={false}
       tips="Type a function of x, like x^2 - 3, 2sin(x) or y = (x+1)/(x-2). Any other letter, as in ax^2 + b, gets a slider. Drag the graph to move it; scroll or pinch to zoom. Key points marks where curves cross the x-axis and where two curves meet. Alt+G opens or closes the graph."
       defaultW={340}
       minW={280}

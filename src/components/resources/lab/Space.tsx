@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { add, behind, type Eye, facts, lineInBox, look, meets, minus, planeInBox, readThing, surfaceInBox, type Thing, times, type V3, type ViewName, VIEWS } from "@/lib/resources/space";
 
-import { Arrow, arrows, chip, COLOURS, INK, Label, say, useDrag, useLetters } from "./bits";
+import { Arrow, arrows, Board, chip, COLOURS, INK, Label, say, useDrag, useLetters } from "./bits";
 
 const MAX = 6;
 const STARTS: [string, string[]][] = [
@@ -137,7 +137,7 @@ function Picture({ things, eye, s, w, h, marks }: { things: { n: number; thing: 
 }
 
 /** Three-dimensional space: type into it, turn it all the way round, look from any side. */
-export function Space({ width, rows: first = STARTS[0][1], view = "3D", values: fixed, bare }: { width: number; rows?: string[]; view?: ViewName; values?: Record<string, number>; bare?: boolean }) {
+export function Space({ width, rows: first = STARTS[0][1], view = "3D", values: fixed, bare, beside }: { width: number; rows?: string[]; view?: ViewName; values?: Record<string, number>; bare?: boolean; beside?: boolean }) {
   const [rows, setRows] = useState(first.map((text, id) => ({ id, text })));
   const [eye, setEye] = useState<Eye>(VIEWS[view]);
   const [s, setS] = useState(5);
@@ -166,7 +166,10 @@ export function Space({ width, rows: first = STARTS[0][1], view = "3D", values: 
   const said = tell ? facts(things) : [];
   const now = (Object.keys(VIEWS) as ViewName[]).find((v) => VIEWS[v].turn === eye.turn && VIEWS[v].lift === eye.lift);
   return (
-    <div className="flex flex-col gap-2 p-2.5">
+    <Board
+      beside={beside}
+      picture={
+        <>
       <div className="flex flex-wrap items-center gap-1.5">
         {(Object.keys(VIEWS) as ViewName[]).map((v) => (
           <button key={v} type="button" aria-pressed={now === v} className={chip(now === v)} onClick={() => (setSpin(false), setEye(VIEWS[v]))}>
@@ -192,6 +195,9 @@ export function Space({ width, rows: first = STARTS[0][1], view = "3D", values: 
       >
         <Picture things={things} eye={eye} s={s} w={width} h={h} marks={tell} />
       </svg>
+        </>
+      }
+    >
       <button type="button" aria-expanded={tell} onClick={() => setTell(!tell)} className="self-start py-0.5 text-sm font-bold text-[#1c47a8] hover:underline">
         {tell ? "Hide how they meet" : "Show how they meet"}
       </button>
@@ -242,6 +248,6 @@ export function Space({ width, rows: first = STARTS[0][1], view = "3D", values: 
           ))}
         </div>
       )}
-    </div>
+    </Board>
   );
 }

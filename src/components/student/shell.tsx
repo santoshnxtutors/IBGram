@@ -234,7 +234,7 @@ function useNavHref(): (href: string) => string {
   return (href) => (child && CHILD_AWARE.has(href) ? `${href}?child=${encodeURIComponent(child)}` : href);
 }
 
-/** The student's initials on the hero navy: the avatar in the rail card and the page header. */
+/** The student's initials on the hero blue: the avatar in the rail card and the page header. */
 function Initials({ name }: { name: string }) {
   return (
     <span

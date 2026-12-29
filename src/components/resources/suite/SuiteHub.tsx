@@ -276,8 +276,8 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
     <SubjectProvider value={dash.subject}>
     <FullScreen.Provider value={full}>
     <KeepPlace.Provider value={keepPlace}>
-    <div className="flex flex-col gap-5">
-      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-1 min-[2100px]:gap-2 rounded-2xl border border-[#e3eaf3] bg-white/95 p-1.5 shadow-[0_6px_20px_-16px_rgba(11,21,48,.45)] backdrop-blur">
+    <div className="rs-glass-page flex flex-col gap-5">
+      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-1 min-[2100px]:gap-2 rounded-2xl border border-white/80 bg-white/70 p-1.5 shadow-[0_8px_24px_-18px_rgba(28,71,168,.6)] ring-1 ring-[#2f7bff]/12 backdrop-blur-xl backdrop-saturate-150">
         {focus && WITH_TOPICS.includes(tab) && (
           <button
             ref={topicsButton}
@@ -299,11 +299,11 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
                 type="button"
                 onClick={() => setTab(key)}
                 aria-current={on ? "page" : undefined}
-                className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${on ? "bg-[#1b3a6b] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${on ? "rs-glass-on" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
               >
-                <Icon aria-hidden className={`hidden size-4 min-[2100px]:block ${on ? "text-[#f6b26b]" : "text-[#7a88a3]"}`} />
+                <Icon aria-hidden className={`hidden size-4 min-[2100px]:block ${on ? "text-[#1c47a8]" : "text-[#7a88a3]"}`} />
                 <span className="whitespace-nowrap">{label}</span>
-                {counts[key] && <span className={`hidden rounded-md px-1.5 font-mono ${key === "list" ? "inline" : "min-[2100px]:inline"} text-[11px] ${on ? "bg-white/15 text-white" : "bg-[#eef2f8] text-[#5d6b85]"}`}>{counts[key]}</span>}
+                {counts[key] && <span className={`hidden rounded-md px-1.5 font-mono ${key === "list" ? "inline" : "min-[2100px]:inline"} text-[11px] ${on ? "bg-white/70 text-[#14397f]" : "bg-[#eef2f8] text-[#5d6b85]"}`}>{counts[key]}</span>}
               </button>
             );
           })}
@@ -316,7 +316,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
           }}
           aria-pressed={focus}
           title={focus ? "Exit full screen (Esc)" : "Full screen: hide the menus, keep only the course"}
-          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${focus ? "bg-[#1b3a6b] text-white" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
+          className={`flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold transition-colors min-[2100px]:px-3 ${focus ? "rs-glass-on" : "text-[#41506b] hover:bg-[#f0f4fa]"}`}
         >
           {focus ? <Minimize2 aria-hidden className="size-4" /> : <Maximize2 aria-hidden className="size-4 text-[#7a88a3]" />}
           {/* The way back is always in words, never only an icon. */}
@@ -396,7 +396,7 @@ function Hub({ slug, title, dash, examPath }: HubProps) {
           <Panel className="mb-6 flex flex-wrap items-center gap-4 p-5">
             <Bookmark aria-hidden className="size-5 text-[#dd7006]" />
             <p className="min-w-0 flex-1 font-semibold text-[#0b1530]">{due === 1 ? "1 thing on your list is ready to review." : `${due} things on your list are ready to review.`}</p>
-            <button type="button" className={button.navy} onClick={() => setTab("list")}>
+            <button type="button" className={button.glass} onClick={() => setTab("list")}>
               Review now
             </button>
           </Panel>
@@ -436,13 +436,12 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="relative overflow-hidden rounded-2xl bg-[#1b3a6b] text-white shadow-[0_18px_40px_-24px_rgba(11,21,48,.7)]">
-        <div aria-hidden className="absolute -right-24 -top-24 size-72 rounded-full bg-[#f6871f]/15 blur-2xl" />
+      <section className="rs-glass-band relative overflow-hidden rounded-2xl border border-[#2f7bff]/25 shadow-[0_18px_40px_-28px_rgba(28,71,168,.6)]">
         <div className="relative grid gap-6 p-6 sm:p-8 md:grid-cols-[minmax(0,1fr)_auto]">
           <div>
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#f6b26b]">{dash.next ? "Your next step" : "Welcome"}</p>
+            <p className="text-sm font-bold text-[#7a3c03]">{dash.next ? "Your next step" : "Welcome"}</p>
             <h2 className="mt-2 font-['Plus_Jakarta_Sans',sans-serif] text-3xl font-extrabold tracking-tight">{dash.next?.title ?? "Your course is being prepared"}</h2>
-            <p className="mt-2 max-w-xl text-[#c7dcf5]">{dash.next?.why ?? "Questions are being added topic by topic."}</p>
+            <p className="mt-2 max-w-xl text-[#41506b]">{dash.next?.why ?? "Questions are being added topic by topic."}</p>
             {dash.next && (
               <button
                 type="button"
@@ -456,11 +455,11 @@ function HomeTab({ dash, setTab, labels }: { dash: Dashboard; setTab: (t: Tab, t
           <div className="flex gap-6 self-end md:flex-col md:gap-3 md:text-right">
             <div>
               <p className="text-3xl font-extrabold">{weeks}</p>
-              <p className="text-sm text-[#c7dcf5]">{`weeks to ${labels.examWindow}`}</p>
+              <p className="text-sm text-[#41506b]">{`weeks to ${labels.examWindow}`}</p>
             </div>
             <div>
               <p className="text-3xl font-extrabold">{dash.totals.done}</p>
-              <p className="text-sm text-[#c7dcf5]">questions tried</p>
+              <p className="text-sm text-[#41506b]">questions tried</p>
             </div>
           </div>
         </div>
@@ -788,7 +787,7 @@ function TopicList({
           aria-pressed={lower.on}
           onClick={() => lower.set(!lower.on)}
           title={lower.on ? "Show the whole course again" : `Keep only the ${lower.label} part of the course`}
-          className={`self-start rounded-full px-3 py-1 text-xs font-semibold ${lower.on ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+          className={`self-start rounded-full px-3 py-1 text-xs font-semibold ${lower.on ? "rs-glass-on" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
         >
           {`${lower.label} topics only`}
         </button>
@@ -1023,7 +1022,7 @@ function BankTab({
   const marked = shown.filter((q) => results[q.id]);
   const got = marked.reduce((a, q) => a + results[q.id].got, 0);
   const max = marked.reduce((a, q) => a + results[q.id].max, 0);
-  const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`;
+  const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-semibold ${on ? "rs-glass-on" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`;
   const pickPaper = (k: "all" | PaperKey) => {
     setOnPaper(k);
     if (!(course === "AA" && (k === "P1" || k === "P2"))) setOnSection("all");
@@ -1046,7 +1045,7 @@ function BankTab({
             className={chip(onPaper === k)}
           >
             {k === "all" ? "All papers" : paperChipLabel(course, k)}
-            <span className={`ml-1.5 font-mono text-[11px] ${onPaper === k ? "text-white/75" : "text-[#7a88a3]"}`}>{paperTotal(k).toLocaleString("en")}</span>
+            <span className={`ml-1.5 font-mono text-[11px] ${onPaper === k ? "text-[#2a4a8f]" : "text-[#7a88a3]"}`}>{paperTotal(k).toLocaleString("en")}</span>
           </button>
         ))}
       </div>
@@ -1116,7 +1115,7 @@ function BankTab({
                 {[{ key: "all", name: "All criteria" }, ...labels.objectives].map((o) => (
                   <button key={o.key} type="button" aria-pressed={criterion === o.key} onClick={() => setCriterion(o.key)} className={chip(criterion === o.key)}>
                     {o.key === "all" ? o.name : `${o.key}: ${o.name}`}{" "}
-                    {questions && <span className={`ml-0.5 font-mono text-[11px] ${criterion === o.key ? "text-white/75" : "text-[#7a88a3]"}`}>{onCriterion(o.key)}</span>}
+                    {questions && <span className={`ml-0.5 font-mono text-[11px] ${criterion === o.key ? "text-[#2a4a8f]" : "text-[#7a88a3]"}`}>{onCriterion(o.key)}</span>}
                   </button>
                 ))}
               </div>
@@ -1144,7 +1143,7 @@ function BankTab({
                     className={chip(onSection === k)}
                   >
                     {k === "all" ? "Both sections" : k === "A" ? "Section A (short)" : "Section B (long)"}
-                    <span className={`ml-1.5 font-mono text-[11px] ${onSection === k ? "text-white/75" : "text-[#7a88a3]"}`}>{k === "all" ? onThisPaper.filter(passesFilters).length : bySection(k).filter(passesFilters).length}</span>
+                    <span className={`ml-1.5 font-mono text-[11px] ${onSection === k ? "text-[#2a4a8f]" : "text-[#7a88a3]"}`}>{k === "all" ? onThisPaper.filter(passesFilters).length : bySection(k).filter(passesFilters).length}</span>
                   </button>
                 ))}
               </div>
@@ -1222,8 +1221,8 @@ function BankTab({
                     className={`flex flex-col items-start rounded-xl px-3 py-2 text-left transition-colors disabled:opacity-40 ${
                       on
                         ? extra
-                          ? "bg-gradient-to-br from-[#0b1530] to-[#3a2a07] text-white ring-2 ring-[#d4a537]"
-                          : "bg-[#1b3a6b] text-white"
+                          ? "bg-gradient-to-b from-[#fdf3d3] to-[#f8e3a6] text-[#5c4300] ring-2 ring-[#d4a537]"
+                          : "rs-glass-on"
                         : extra
                           ? "bg-[#fff8e6] text-[#5c4300] ring-1 ring-[#e9cf86] hover:ring-[#d4a537]"
                           : "bg-white text-[#0b1530] ring-1 ring-[#e3eaf3] hover:ring-[#9fb3d9]"
@@ -1234,9 +1233,9 @@ function BankTab({
                         {extra && <Sparkles aria-hidden className="size-3.5" />}
                         {info ? info.name : "All levels"}
                       </span>
-                      <span className={`shrink-0 whitespace-nowrap font-mono text-xs ${on ? "text-white/80" : "text-[#5d6b85]"}`}>{count}</span>
+                      <span className={`shrink-0 whitespace-nowrap font-mono text-xs ${on && !extra ? "text-[#2a4a8f]" : "text-[#5d6b85]"}`}>{count}</span>
                     </span>
-                    <span className={`text-xs ${on ? "text-white/80" : extra ? "text-[#7a5a00]" : "text-[#5d6b85]"}`}>{info ? info.band : labels.levelRange}</span>
+                    <span className={`text-xs ${extra ? "text-[#7a5a00]" : on ? "text-[#2a4a8f]" : "text-[#5d6b85]"}`}>{info ? info.band : labels.levelRange}</span>
                   </button>
                 );
               })}
@@ -1549,7 +1548,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
                     return (
                       <li key={s.key}>
                         <label className={`flex items-center gap-3 rounded-lg px-2 py-1.5 ${s.total ? "cursor-pointer hover:bg-[#f4f8fe]" : "opacity-60"}`}>
-                          <input type="checkbox" disabled={!s.total} checked={!!picks[key]} onChange={() => togglePick(key, { topic: t.path, section: s.key })} className="size-4 accent-[#1b3a6b]" />
+                          <input type="checkbox" disabled={!s.total} checked={!!picks[key]} onChange={() => togglePick(key, { topic: t.path, section: s.key })} className="size-4 accent-[#2f7bff]" />
                           <span className="min-w-0 flex-1 text-sm font-semibold text-[#0b1530]">{s.title}</span>
                           <Dots angles={s.angles} />
                           <State total={s.total} tried={s.tried} share={s.share} mastered={s.mastered} />
@@ -1563,7 +1562,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
                                 return (
                                   <li key={u.key}>
                                     <label className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1 hover:bg-[#f4f8fe]">
-                                      <input type="checkbox" checked={!!picks[uk]} onChange={() => togglePick(uk, { topic: t.path, section: u.key })} className="size-3.5 accent-[#1b3a6b]" />
+                                      <input type="checkbox" checked={!!picks[uk]} onChange={() => togglePick(uk, { topic: t.path, section: u.key })} className="size-3.5 accent-[#2f7bff]" />
                                       <span className="min-w-0 flex-1 text-sm text-[#41506b]">{u.title}</span>
                                       <Dots angles={u.angles} />
                                       <State total={u.total} tried={u.tried} share={u.share} mastered={u.mastered} />
@@ -1593,7 +1592,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
                   <p className="px-2 text-xs font-semibold uppercase tracking-wide text-[#5d6b85]">{s.title}</p>
                   {s.leaves.filter((l) => l.total).map((l) => (
                     <label key={l.path} className={`flex items-center gap-3 rounded-lg px-2 py-1 ${l.total ? "cursor-pointer hover:bg-[#f4f8fe]" : "opacity-60"}`}>
-                      <input type="checkbox" disabled={!l.total} checked={skills.has(l.path)} onChange={() => toggleSkill(l.path)} className="size-3.5 accent-[#1b3a6b]" />
+                      <input type="checkbox" disabled={!l.total} checked={skills.has(l.path)} onChange={() => toggleSkill(l.path)} className="size-3.5 accent-[#2f7bff]" />
                       <span className="min-w-0 flex-1 text-sm text-[#0b1530]">{l.title}</span>
                       <span className="font-mono text-[11px] text-[#5d6b85]">{l.total || ""}</span>
                       <State total={l.total} tried={l.tried} share={l.share} mastered={l.mastered} />
@@ -1700,7 +1699,7 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
               type="button"
               aria-pressed={onPaper === k}
               onClick={() => setOnPaper(k)}
-              className={`rounded-full px-3 py-1 text-sm font-semibold ${onPaper === k ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+              className={`rounded-full px-3 py-1 text-sm font-semibold ${onPaper === k ? "rs-glass-on" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
             >
               {k === "all" ? "All papers" : `Paper ${k.slice(1)}`}
             </button>
@@ -1715,10 +1714,10 @@ function MocksTab({ dash, examPath, labels }: { dash: Dashboard; examPath: strin
               type="button"
               aria-pressed={mockKind === k.key}
               onClick={() => setMockKind(k.key)}
-              className={`rounded-full px-3 py-1 text-sm font-semibold ${mockKind === k.key ? "bg-[#1b3a6b] text-white" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
+              className={`rounded-full px-3 py-1 text-sm font-semibold ${mockKind === k.key ? "rs-glass-on" : "bg-white text-[#41506b] ring-1 ring-[#e3eaf3]"}`}
             >
               {k.name}
-              <span className={`ml-1.5 font-mono text-[11px] ${mockKind === k.key ? "text-white/75" : "text-[#7a88a3]"}`}>{k.count}</span>
+              <span className={`ml-1.5 font-mono text-[11px] ${mockKind === k.key ? "text-[#2a4a8f]" : "text-[#7a88a3]"}`}>{k.count}</span>
             </button>
           ))}
         </div>
@@ -1854,7 +1853,7 @@ function MockSetGrid({
                         aria-label={`${action}: ${set.title}, ${name}`}
                         className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
                           m.inProgress
-                            ? "bg-[#1b3a6b] text-white hover:bg-[#25497f] focus-visible:outline-[#f6871f]"
+                            ? "rs-glass-go focus-visible:outline-[#1c47a8]"
                             : m.attempts.length
                               ? "border border-[#cbd5e3] bg-white text-[#0b1530] hover:bg-[#f4f8fe] focus-visible:outline-[#1c47a8]"
                               : "bg-[#f6871f] text-[#0b1530] hover:bg-[#ff9638] focus-visible:outline-[#0f2350]"
@@ -1898,7 +1897,7 @@ function MockGrid({ mocks, examPath, elite = false, allYears = "MYP 4–5" }: { 
                 {m.questions === 0 ? (
                   <span className="inline-flex rounded-xl bg-[#edf2fb] px-4 py-2 text-sm font-semibold text-[#1c47a8]">Being prepared</span>
                 ) : (
-                  <Link href={`${examPath}/${m.key}/`} className={m.inProgress ? button.navy : button.primary}>
+                  <Link href={`${examPath}/${m.key}/`} className={m.inProgress ? button.glass : button.primary}>
                     <GraduationCap aria-hidden className="size-4" /> {m.inProgress ? "Return to the exam room" : m.attempts.length ? "Sit it again" : "Enter the exam room"}
                   </Link>
                 )}

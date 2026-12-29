@@ -318,6 +318,27 @@ describe("Concept room", () => {
     expect(screen.getByText("Divide, do not multiply.")).toBeInTheDocument();
   });
 
+  it("shows the question types as cards, says where each is asked, and picks them by paper", async () => {
+    const asked = (id: string, title: string, where: string) => ({
+      id, title, kind: "type", html: "<p>Q</p>",
+      type: { clue: `<p>Words of ${title}</p>`, for: where, marks: 7, spot: "<p>S</p>", plan: [`<p>First step of ${title}</p>`], steps: [], trap: "<p>T</p>", twists: [], yours: { q: "<p>Y</p>", a: "<p>A</p>" } },
+    });
+    const types = [asked("a", "Meet", "Paper 1 or 2, Section A"), asked("b", "Two planes", "Paper 1, Section B"), asked("c", "Letters", "Paper 1 or Paper 2"), asked("d", "Solid", "Paper 2, Section B"), asked("e", "Space", "Paper 3 (HL)")];
+    actions.roomAction.mockResolvedValue({ ok: true, room: { ...view, sections: [view.sections[0], { id: "types", title: "Which type?", kind: "types", html: "<p>Name it.</p>" }, ...types] } });
+    render(<SuiteHub slug="m" title="MYP" dash={taught()} examPath="/exam/m" />);
+    await tab(/Concept room/);
+    const cards = () => within(screen.getByRole("list", { name: "Question types" })).getAllByRole("listitem");
+    expect(cards()).toHaveLength(5);
+    expect(cards()[0]).toHaveTextContent("Words of MeetStart:First step of MeetPaper 1Paper 2Section A7 marks");
+    expect(cards()[4]).toHaveTextContent("Paper 3HL7 marks");
+    const paper = screen.getByRole("group", { name: "Show the types for" });
+    expect(within(paper).getAllByRole("button").map((b) => b.textContent)).toEqual(["All 5", "Paper 1 3", "Paper 2 3", "Paper 3 1"]);
+    await click("Paper 3 1", paper);
+    expect(cards()).toHaveLength(1);
+    await click("All 5", paper);
+    expect(cards()).toHaveLength(5);
+  });
+
   it("teaches a question type line by line, then opens our own questions of it and comes back", async () => {
     const type = {
       clue: "<p>Greatest</p>", for: "Criterion D", marks: 3, spot: "<p>Two things pull.</p>", plan: ["<p>Name it</p>", "<p>Go halfway</p>"],
@@ -487,10 +508,10 @@ describe("Concept room", () => {
     await tab(/Concept room/);
     const ways = screen.getByRole("region", { name: "Three ways to understand: Powers" });
     for (const t of ["A strip", "One factor less", "Eight, four, two", "One cut is one division"]) expect(within(ways).getByText(t)).toBeInTheDocument();
-    const behind = () => ["A strip", "One factor less", "Eight, four, two"].filter((t) => within(ways).getByText(t).closest("[class*='max-3xl:hidden']")).length;
+    const behind = () => ["A strip", "One factor less", "Eight, four, two"].filter((t) => within(ways).getByText(t).closest("[class*='max-5xl:hidden']")).length;
     expect(behind()).toBe(2);
     await click("Say why", ways);
-    expect(within(ways).getByText("One factor less").closest("[class*='max-3xl:hidden']")).toBeNull();
+    expect(within(ways).getByText("One factor less").closest("[class*='max-5xl:hidden']")).toBeNull();
     expect(behind()).toBe(2);
   });
 
@@ -506,7 +527,7 @@ describe("Concept room", () => {
     await click(/Get ready for the exam/, aims);
     expect(open()).toBe("fgh");
     // The part keeps its number in the whole room, and the stage it stands in is still named.
-    expect(screen.getByText("6 · Slips to avoid")).toBeInTheDocument();
+    expect(screen.getByText("Slips to avoid")).toHaveTextContent("Part 6: Slips to avoid");
     expect(screen.getByRole("heading", { name: "Do" })).toBeInTheDocument();
     await click("Show all 9 parts");
     expect(open()).toBe("abcdefghi");

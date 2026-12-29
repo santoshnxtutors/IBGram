@@ -42,7 +42,7 @@ export default async function ApplyPage() {
           <div>
             <h2 className="text-lg font-extrabold">{org.name} is approved</h2>
             <p className="mt-1 text-[#41506b]">You can buy School and Tutor plans on any resource page. To change these details, contact us.</p>
-            <Link href="/resources/" className={`${button.navy} mt-4`}>
+            <Link href="/resources/" className={`${button.glass} mt-4`}>
               Choose a resource
             </Link>
           </div>

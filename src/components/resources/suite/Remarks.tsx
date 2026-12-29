@@ -14,9 +14,9 @@ import { ListContext } from "./list-context";
 import { button, Eyebrow, Panel } from "./parts";
 
 export const FEEL_LOOK: Record<Feel, { Icon: LucideIcon; on: string }> = {
-  ok: { Icon: Check, on: "bg-[#0f7a6e] text-white" },
-  struggling: { Icon: TriangleAlert, on: "bg-[#b45309] text-white" },
-  later: { Icon: Clock, on: "bg-[#1c47a8] text-white" },
+  ok: { Icon: Check, on: "bg-[#0f7a6e]/14 text-[#0a5a51] ring-1 ring-[#0f7a6e]/45" },
+  struggling: { Icon: TriangleAlert, on: "bg-[#f6871f]/16 text-[#8a4504] ring-1 ring-[#b45309]/45" },
+  later: { Icon: Clock, on: "rs-glass-on" },
 };
 const OFF = "bg-white text-[#41506b] ring-1 ring-[#cbd5e3] hover:bg-[#f4f8fe]";
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -125,7 +125,7 @@ export function RemarkBar({ id, mark = null, result = null }: { id: string; mark
             A note to yourself
             <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={NOTE_MAX} rows={2} autoFocus placeholder="What should you remember next time?" className="mt-1 block w-full rounded-lg border border-[#cbd5e3] bg-white px-3 py-2 text-[#0b1530]" />
           </label>
-          <button type="submit" className={button.navy} disabled={busy}>
+          <button type="submit" className={button.glass} disabled={busy}>
             Save note
           </button>
           <button type="button" className={button.quiet} onClick={() => setDraft(null)}>

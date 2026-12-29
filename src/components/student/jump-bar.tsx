@@ -87,7 +87,7 @@ export function JumpBar({ links, className }: { links: JumpLink[]; className?: s
                     className="ac-num grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[length:var(--ac-text-xs)] font-bold"
                     style={
                       active
-                        ? { background: "rgba(255,255,255,0.18)", color: "var(--st-hero-ink)" }
+                        ? { background: "rgba(255,255,255,0.7)", color: "var(--st-hero-ink)" }
                         : { background: "var(--ac-surface-2)", color: "var(--ac-navy-700)" }
                     }
                   >

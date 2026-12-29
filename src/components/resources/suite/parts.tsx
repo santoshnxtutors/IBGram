@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { isTrialFull, trialChoicesHref } from "@/lib/resources/trial";
 
+import "../glass.css";
+
 /** Shared look for the suite hub: criterion colours, chips, progress, panels. */
 
 /** MYP criteria A–D, and DP assessment objectives AO1–AO6. */
@@ -76,11 +78,20 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
+/** The number or letter that leads a line. In a row with `items-baseline` it stands level with the first line, however tall that line is. */
+export function Num({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <span aria-hidden className={`inline-grid size-6 shrink-0 place-items-center rounded-full bg-[#2f7bff]/12 text-[13px] leading-none font-bold text-[#14397f] ${className}`}>
+      {children}
+    </span>
+  );
+}
+
 export const button = {
   primary:
     "inline-flex items-center justify-center gap-2 rounded-xl bg-[#f6871f] px-5 py-2.5 font-bold text-[#0b1530] transition-colors hover:bg-[#ff9638] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f2350] disabled:opacity-60",
-  navy:
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-[#1b3a6b] px-5 py-2.5 font-bold text-white transition-colors hover:bg-[#25497f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f6871f] disabled:opacity-60",
+  glass:
+    "rs-glass-go inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] disabled:opacity-60",
   quiet:
     "inline-flex items-center justify-center gap-2 rounded-xl border border-[#cbd5e3] bg-white px-4 py-2 font-semibold text-[#0b1530] transition-colors hover:bg-[#f4f8fe] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] disabled:opacity-60",
 };

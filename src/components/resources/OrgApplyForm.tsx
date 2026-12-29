@@ -96,7 +96,7 @@ export function OrgApplyForm({ initial, verifying, rejected }: { initial: OrgVie
               className={`${field} w-40 text-center font-mono text-[20px] tracking-[0.3em]`}
             />
           </label>
-          <button type="submit" disabled={busy || code.length !== 6} className={button.navy}>
+          <button type="submit" disabled={busy || code.length !== 6} className={button.glass}>
             {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null} Confirm
           </button>
           <button type="button" onClick={resend} disabled={busy} className={button.quiet}>
@@ -176,7 +176,7 @@ export function OrgApplyForm({ initial, verifying, rejected }: { initial: OrgVie
           </label>
         </div>
         <div className="sm:col-span-2">
-          <button type="submit" disabled={busy} className={button.navy}>
+          <button type="submit" disabled={busy} className={button.glass}>
             {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Send aria-hidden className="size-4" />}
             Send and get the email code
           </button>

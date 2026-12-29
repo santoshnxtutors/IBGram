@@ -46,7 +46,7 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
           <p className="mx-auto mt-1 max-w-md text-[#41506b]">
             On any resource page, choose <b>Several logins, one payment</b> to buy for a study group, your students or a class.
           </p>
-          <Link href="/resources/" className={`${button.navy} mt-5`}>
+          <Link href="/resources/" className={`${button.glass} mt-5`}>
             Browse resources <ArrowRight aria-hidden className="size-4" />
           </Link>
         </Panel>

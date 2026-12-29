@@ -260,7 +260,7 @@ export function MathKeys({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => setTab(t.name)}
                     aria-pressed={tab === t.name}
-                    className={`rounded-md px-2.5 py-1 text-xs font-bold ${tab === t.name ? "bg-[var(--ac-navy-500)] text-white" : "text-[var(--ac-ink-2)] hover:bg-white"}`}
+                    className={`rounded-md px-2.5 py-1 text-xs font-bold ${tab === t.name ? "rs-glass-on" : "text-[var(--ac-ink-2)] hover:bg-white"}`}
                   >
                     {t.name}
                   </button>

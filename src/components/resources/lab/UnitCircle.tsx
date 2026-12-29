@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Arrow, arrows, chip, INK, Label, say, Slider, useDrag } from "./bits";
+import { Arrow, arrows, Board, chip, INK, Label, say, Slider, useDrag } from "./bits";
 
 type F = "sin" | "cos" | "tan";
 const C: Record<F, string> = { sin: "#c2410c", cos: "#1c47a8", tan: "#0f7a6e" };
@@ -24,7 +24,7 @@ export function radians(d: number): string {
 }
 
 /** The unit circle and the wave it draws: drag the point round. */
-export function UnitCircle({ width, start = 50 }: { width: number; start?: number }) {
+export function UnitCircle({ width, start = 50, beside }: { width: number; start?: number; beside?: boolean }) {
   const [d, setD] = useState(start);
   const [f, setF] = useState<F>("sin");
   const wide = width >= 460;
@@ -61,7 +61,10 @@ export function UnitCircle({ width, start = 50 }: { width: number; start?: numbe
   const arc = (k: number) => Array.from({ length: 41 }, (_, i) => rad((d * i) / 40)).map((a) => `${(o[0] + k * r * Math.cos(a)).toFixed(1)},${(o[1] - k * r * Math.sin(a)).toFixed(1)}`).join(" ");
   const quarter = d % 90 === 0 ? "On an axis" : `Quadrant ${Math.floor((((d % 360) + 360) % 360) / 90) + 1}`;
   return (
-    <div className="flex flex-col gap-2 p-2.5">
+    <Board
+      beside={beside}
+      picture={
+        <>
       <div className="flex flex-wrap items-center gap-1.5">
         {(["sin", "cos", "tan"] as const).map((k) => (
           <button key={k} type="button" aria-pressed={f === k} className={chip(f === k)} onClick={() => setF(k)}>
@@ -115,18 +118,21 @@ export function UnitCircle({ width, start = 50 }: { width: number; start?: numbe
           </>
         )}
       </svg>
+        </>
+      }
+    >
       <Slider label="Angle" value={d} min={-360} max={360} step={1} onChange={move} show={`${say(d)}°`} />
       <div className="flex flex-wrap gap-1.5">
         {[0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 270, 330].map((k) => (
           <button key={k} type="button" aria-pressed={d === k} className={chip(d === k)} onClick={() => setD(k)}>{`${k}°`}</button>
         ))}
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg bg-[#f8fafd] px-3 py-2 text-sm sm:grid-cols-4" aria-live="polite">
+      <dl className={`grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg bg-[#f8fafd] px-3 py-2 text-sm ${beside ? "" : "sm:grid-cols-4"}`} aria-live="polite">
         <div><dt className="text-[#41506b]">Angle</dt><dd className="font-mono font-bold">{radians(d)}</dd></div>
         {(["cos", "sin", "tan"] as const).map((k) => (
           <div key={k}><dt style={{ color: C[k] }}>{k === "cos" ? "cos: across" : k === "sin" ? "sin: up" : "tan: up ÷ across"}</dt><dd className="font-mono font-bold">{exact(k, d)}</dd></div>
         ))}
       </dl>
-    </div>
+    </Board>
   );
 }
