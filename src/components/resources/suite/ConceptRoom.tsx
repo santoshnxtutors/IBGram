@@ -318,7 +318,7 @@ const CHOSEN = "border-[#2f7bff]/60 bg-[#2f7bff]/15 font-bold text-[#14397f]";
 const WAYS = [
   { key: "see", name: "See it", Icon: Eye },
   { key: "why", name: "Say why", Icon: Lightbulb },
-  { key: "numbers", name: "Try numbers", Icon: Calculator },
+  { key: "numbers", name: "Numbers", Icon: Calculator },
 ] as const;
 
 /** One idea three ways. Side by side where there is room, so that they can be compared; one at a time on a phone. */
@@ -336,10 +336,10 @@ function Ways({ t, title }: { t: ThreeWays; title: string }) {
       <div className="grid gap-3 @3xl:grid-cols-3">
         {WAYS.map(({ key, name, Icon }) => (
           <div key={key} className={`min-w-0 rounded-xl border border-[#2f7bff]/20 bg-gradient-to-b from-[#2f7bff]/10 to-[#2f7bff]/[.03] p-4 ${one === key ? "" : "@max-3xl:hidden"}`}>
-            <h4 className="flex items-center gap-2 font-bold text-[#1c47a8]">
+            <h4 className="flex items-center gap-2 font-bold text-[#1c47a8] @max-3xl:sr-only">
               <Icon aria-hidden className="size-4 shrink-0" /> {name}
             </h4>
-            <Rich html={t[key]} className="mt-2 [&_.rs-diagram]:text-[#14397f] [&_.rs-diagram_svg]:max-w-full!" />
+            <Rich html={t[key]} className="mt-2 [&_.rs-diagram]:text-[#14397f] [&_.rs-diagram_svg]:max-h-60 [&_.rs-diagram_svg]:max-w-full!" />
           </div>
         ))}
       </div>
