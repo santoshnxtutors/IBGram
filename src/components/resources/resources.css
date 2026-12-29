@@ -147,6 +147,24 @@
 }
 
 /*
+ * Every paid page (questions, practice, Paper 3, exam papers) reads like the Concept Room:
+ * soft ink, a lighter weight, room between words and lines. Text that says its own colour
+ * or weight keeps it.
+ */
+.rs-soft {
+  color: #26334f;
+  font-weight: 450;
+  word-spacing: 0.06em; /* this typeface has narrow spaces */
+}
+.rs-soft :is(button, input, select, textarea) {
+  word-spacing: inherit;
+}
+.rs-soft .rs-rich {
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+
+/*
  * Reading in the Concept Room: softer ink, room between words and lines, tables without a cage.
  * The ink is in a layer, so a part that says its own colour or weight keeps it.
  */

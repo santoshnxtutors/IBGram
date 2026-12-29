@@ -142,7 +142,7 @@ export function RoomGraph({ play }: { play: Play }) {
             {said.map((r) => (
               <div key={r.label} className="flex justify-between gap-3">
                 <dt className="text-[#41506b]">{r.label}</dt>
-                <dd className="text-right font-mono font-bold text-[#0f2350]">{r.value}</dd>
+                <dd className="shrink-0 whitespace-nowrap text-right font-mono font-bold text-[#0f2350]">{r.value}</dd>
               </div>
             ))}
           </dl>
