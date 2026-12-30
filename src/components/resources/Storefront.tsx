@@ -8,6 +8,7 @@ import { priceLabel, usdReference, type PriceView } from "@/lib/resources/money"
 import { mypPick, packSaving, stepUp, type DpCourse, type DpOffer, type MathsLevel, type MypOffer, type MypSpan } from "@/lib/resources/storefront";
 import type { ChoiceOption } from "@/lib/resources/types";
 
+import "./glass.css";
 import { useBuyerCurrency } from "./BuyCard";
 import { DpDrawing } from "./DpDrawing";
 import { Price } from "./PriceTag";
@@ -87,10 +88,10 @@ function DpCard({ course, price }: { course: DpCourse; price: (slug: string) => 
   const usd = usdReference(now);
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-[1.25rem] border border-border bg-card">
-      <div className="surface-navy flex items-start justify-between gap-4 overflow-hidden bg-[#1b3a6b] p-5 sm:p-6">
+      <div className="rs-glass-band flex items-start justify-between gap-4 overflow-hidden p-5 sm:p-6">
         <div className="min-w-0">
-          <h3 className="text-[1.35rem] font-extrabold leading-[1.15] tracking-[-0.02em] text-white text-balance sm:text-[1.6rem]">{course.name}</h3>
-          <p className="mt-2 max-w-[34ch] text-[14px] font-medium leading-relaxed text-white/80">{about ? `${about.name}. ${about.line}` : full.title}</p>
+          <h3 className="text-[1.35rem] font-extrabold leading-[1.15] tracking-[-0.02em] text-foreground text-balance sm:text-[1.6rem]">{course.name}</h3>
+          <p className="mt-2 max-w-[34ch] text-[14px] font-medium leading-relaxed text-[#33415f]">{about ? `${about.name}. ${about.line}` : full.title}</p>
         </div>
         <div className="hidden sm:block">
           <DpDrawing code={course.code} />
@@ -114,7 +115,7 @@ function DpCard({ course, price }: { course: DpCourse; price: (slug: string) => 
           <Link
             href={href(full.slug)}
             title={full.title}
-            className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-secondary px-6 text-[15px] font-extrabold text-secondary-foreground transition-[filter] hover:brightness-105 sm:w-auto ${focus}`}
+            className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl rs-glass-warm px-6 text-[15px] font-bold sm:w-auto ${focus}`}
           >
             See the {course.code ?? ""} course <ArrowRight aria-hidden className="size-4" />
           </Link>
@@ -177,34 +178,34 @@ function PackCard({ offer, price, saving, currency }: { offer: MypOffer; price: 
   const names = offer.subjects.map((s) => s.name);
   const count = NUMBER[offer.subjects.length] ?? String(offer.subjects.length);
   return (
-    <article className="surface-navy flex h-full min-w-0 flex-col gap-6 rounded-[1.25rem] bg-[#1b3a6b] p-5 text-white sm:p-7">
+    <article className="rs-glass-band flex h-full min-w-0 flex-col gap-6 rounded-[1.25rem] border border-[#c5dcf2] p-5 sm:p-7">
       <div>
-        <h4 className="text-[1.5rem] font-extrabold leading-[1.12] tracking-[-0.025em] text-white text-balance sm:text-[1.85rem]">{offer.subjects.length === 3 ? "All three sciences" : `All ${count} subjects`} in one pack</h4>
-        <p className="mt-2 text-[15px] font-medium text-white/80">
+        <h4 className="text-[1.5rem] font-extrabold leading-[1.12] tracking-[-0.025em] text-foreground text-balance sm:text-[1.85rem]">{offer.subjects.length === 3 ? "All three sciences" : `All ${count} subjects`} in one pack</h4>
+        <p className="mt-2 text-[15px] font-medium text-[#33415f]">
           {list(names)}. {offer.access.startsWith("until") ? `Open ${offer.access}.` : `${offer.access} of access.`}
         </p>
       </div>
       <ul className="no-accent-cycle grid gap-2.5 sm:grid-cols-2">
         {offer.subjects.map((s) => (
-          <li key={s.slug} className="flex min-w-0 items-center gap-3 rounded-xl bg-white/8 p-2.5">
+          <li key={s.slug} className="flex min-w-0 items-center gap-3 rounded-xl bg-white/65 p-2.5">
             <SubjectMark item={s} />
-            <span className="min-w-0 text-[15px] font-bold leading-snug text-white">{s.name}</span>
+            <span className="min-w-0 text-[15px] font-bold leading-snug text-foreground">{s.name}</span>
           </li>
         ))}
       </ul>
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-t border-white/15 pt-5">
+      <div className="mt-auto flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-t border-[#1c47a8]/15 pt-5">
         <div className="min-w-0">
-          <p className="text-[2.3rem] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-white">
+          <p className="text-[2.3rem] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-foreground">
             {price?.label ?? "See price"}
             {price?.was ? (
-              <s className="ml-2.5 text-[1.05rem] font-semibold tracking-normal text-white/70" aria-label={`Full price ${price.was.label}`}>
+              <s className="ml-2.5 text-[1.05rem] font-semibold tracking-normal text-[#41506b]" aria-label={`Full price ${price.was.label}`}>
                 {price.was.label}
               </s>
             ) : null}
           </p>
-          <p className="mt-2 text-[13px] font-semibold text-white/80">{[usd?.label, price?.was ? price.note : null].filter(Boolean).join(" · ") || "One payment"}</p>
+          <p className="mt-2 text-[13px] font-semibold text-[#33415f]">{[usd?.label, price?.was ? price.note : null].filter(Boolean).join(" · ") || "One payment"}</p>
           {saving ? (
-            <p className="mt-2 text-[14px] font-bold text-[#f7a035]">
+            <p className="mt-2 text-[14px] font-bold text-[#8a3b00]">
               {priceLabel(saving.amount, currency)} less than the {count} courses one by one ({priceLabel(saving.apart, currency)})
             </p>
           ) : null}
@@ -212,7 +213,7 @@ function PackCard({ offer, price, saving, currency }: { offer: MypOffer; price: 
         <Link
           href={href(offer.slug)}
           title={offer.title}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#e8780c] px-6 text-[15px] font-extrabold text-[#0b1530] transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl rs-glass-warm px-6 text-[15px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto"
         >
           See this pack <ArrowRight aria-hidden className="size-4" />
         </Link>
@@ -297,7 +298,7 @@ function Family({ family, price }: { family: FamilyOffer; price: PriceView | und
   const usd = usdReference(price);
   return (
     <Link href={href(family.slug)} className={`group flex flex-col gap-6 rounded-[1.5rem] border border-border bg-card p-5 transition-colors hover:border-primary/60 sm:p-7 lg:flex-row lg:items-center lg:gap-10 ${focus}`}>
-      <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#1b3a6b] text-white">
+      <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-2xl rs-glass-on">
         <Users className="size-7" />
       </span>
       <span className="min-w-0 flex-1">

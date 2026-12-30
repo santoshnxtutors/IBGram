@@ -45,7 +45,7 @@ export function Paper({
   );
 }
 
-/** A navy band heading, the small orange word above the title: "Overview / Coverage map and syllabus". */
+/** A light band heading, the small brown word above the title: "Overview / Coverage map and syllabus". */
 export function PaperBand({ eyebrow, title, id }: { eyebrow?: ReactNode; title: ReactNode; id?: string }) {
   return (
     <div className="rs-band" id={id}>
@@ -55,7 +55,7 @@ export function PaperBand({ eyebrow, title, id }: { eyebrow?: ReactNode; title: 
   );
 }
 
-/** The orange-edged note: "Syllabus alignment", "Exam tip". */
+/** The apricot-edged note: "Syllabus alignment", "Exam tip". */
 export function PaperNote({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <aside className="rs-note">
