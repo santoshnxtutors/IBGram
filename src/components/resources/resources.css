@@ -394,32 +394,32 @@
 
 .rs-band {
   border-radius: 12px;
-  background: var(--rs-navy, #17356e);
+  background: linear-gradient(105deg, rgb(79 178 232 / 0.24), rgb(79 178 232 / 0.16) 45%, rgb(160 118 214 / 0.2));
   padding: 0.85rem 1.1rem;
 }
 .rs-band-eyebrow {
   font-size: 0.8125rem;
   font-weight: 700;
-  color: #f6a04d; /* 6.1:1 on the navy band */
+  color: #8a3b00;
 }
 .rs-band-title {
   font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.25;
-  color: #ffffff;
+  color: #0b1530;
 }
 .rs-note {
   overflow: hidden;
-  border: 1.5px solid var(--rs-orange, #e8780c);
+  border: 1px solid #f3c79b;
   border-radius: 12px;
   background: #fff8f0;
 }
 .rs-note-title {
-  background: var(--rs-orange, #e8780c);
+  background: #ffe6cc;
   padding: 0.35rem 1rem;
   font-size: 0.8125rem;
   font-weight: 700;
-  color: #0b1530; /* navy on orange, 7:1; white would be 2.9:1 */
+  color: #6b2d00;
 }
 .rs-note-body {
   padding: 0.75rem 1rem;

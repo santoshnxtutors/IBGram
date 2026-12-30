@@ -139,10 +139,10 @@ export function Booklet({
   className?: string;
 }) {
   return (
-    <div aria-hidden className={cn("rs-booklet relative h-40 overflow-hidden bg-[#1b3a6b]", className)}>
+    <div aria-hidden className={cn("rs-booklet rs-glass-band relative h-40 overflow-hidden", className)}>
       <div className="flex items-center justify-between gap-3 px-5 pt-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em]">
-        <span className="truncate text-white">{code}</span>
-        <span className="shrink-0 text-white/55">{kindLabel}</span>
+        <span className="truncate text-[#14397f]">{code}</span>
+        <span className="shrink-0 text-[#41506b]">{kindLabel}</span>
       </div>
       {kind === "pass" || kind === "bundle" ? (
         // Everything in one: a small sheet for each kind of resource, laid out like a desk.

@@ -48,7 +48,7 @@ export function ResourceFaq({
                   {...(row.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                   className="group flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-background"
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-foreground text-background">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl rs-glass-on">
                     <row.icon aria-hidden className="size-4" />
                   </span>
                   <span className="min-w-0">

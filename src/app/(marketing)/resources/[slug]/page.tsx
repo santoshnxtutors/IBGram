@@ -317,7 +317,7 @@ export default async function ResourcePage({ params }: Props) {
               </span>
             </nav>
             <div className="mt-5 flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold">
-              {item.code && item.code !== item.programme && <span className="rounded-md bg-foreground px-2 py-1 text-background">{item.code}</span>}
+              {item.code && item.code !== item.programme && <span className="rounded-md rs-glass-on px-2 py-1">{item.code}</span>}
               <span className="rounded-md border border-primary/25 px-2 py-1 text-primary">{item.programme}</span>
               <span className="rounded-md border border-border px-2 py-1 uppercase tracking-[0.1em] text-muted-foreground">
                 {kindLabelOf(item)}

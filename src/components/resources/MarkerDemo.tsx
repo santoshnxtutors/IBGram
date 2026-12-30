@@ -80,7 +80,7 @@ export function MarkerDemo({ questionHtml }: { questionHtml: string }) {
           />
           <button
             type="submit"
-            className="h-11 shrink-0 cursor-pointer rounded-xl bg-foreground px-4 text-sm font-bold text-background transition-colors hover:bg-primary"
+            className="h-11 shrink-0 cursor-pointer rounded-xl rs-glass-go px-4 text-sm font-bold"
           >
             Mark it
           </button>

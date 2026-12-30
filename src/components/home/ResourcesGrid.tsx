@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Users, X } from "lucide-react";
 
+import "@/components/resources/glass.css";
 import { DpDrawing } from "@/components/resources/DpDrawing";
 import { SubjectMark } from "@/components/resources/SubjectMark";
 
@@ -121,12 +122,12 @@ export function ResourcesGrid({ topic = "" }: { topic?: string }) {
     // data-nosnippet: the same copy sits on thousands of pages, so keep it out of their search snippets.
     <section className="bg-background py-9 md:py-16" id="resources" aria-labelledby="resources-heading" data-nosnippet>
       <div className="no-accent-cycle mk-container flex flex-col gap-4 md:gap-5">
-        <div className="surface-navy flex flex-col gap-8 rounded-[1.5rem] bg-[#1b3a6b] p-5 sm:p-8 lg:flex-row lg:items-center lg:justify-between lg:gap-14 lg:p-12">
+        <div className="rs-glass-band flex flex-col gap-8 rounded-[1.5rem] p-5 sm:p-8 lg:flex-row lg:items-center lg:justify-between lg:gap-14 lg:p-12">
           <div className="min-w-0 max-w-2xl">
-            <h2 id="resources-heading" className="text-[clamp(1.9rem,1.1rem+2.6vw,3.2rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-white text-balance">
+            <h2 id="resources-heading" className="text-[clamp(1.9rem,1.1rem+2.6vw,3.2rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-foreground text-balance">
               IB DP Maths and MYP practice that marks itself
             </h2>
-            <p className="mt-4 max-w-xl text-[16px] leading-relaxed text-white/85 text-pretty sm:text-[17px]">
+            <p className="mt-4 max-w-xl text-[16px] leading-relaxed text-[#33415f] text-pretty sm:text-[17px]">
               Original questions and timed mock exams, written by the IBGram team, in courses reviewed by IBGram tutors. Your child types an answer, sees each mark won or lost, and gets a worked
               solution for every part.
             </p>
@@ -134,14 +135,14 @@ export function ResourcesGrid({ topic = "" }: { topic?: string }) {
               <Link
                 href="/resources/"
                 prefetch={false}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#e8780c] px-6 text-[15px] font-extrabold text-[#0b1530] transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl rs-glass-warm px-6 text-[15px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 See courses and prices <ArrowRight aria-hidden className="size-4" />
               </Link>
               <Link
                 href="/resources/#try"
                 prefetch={false}
-                className="inline-flex h-12 items-center justify-center rounded-xl border border-white/40 px-6 text-[15px] font-bold text-white transition-colors hover:border-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex h-12 items-center justify-center rounded-xl border border-[#1c47a8]/35 bg-white/50 px-6 text-[15px] font-bold text-[#123a8c] transition-colors hover:border-[#1c47a8] hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 Try a question free
               </Link>
@@ -160,7 +161,7 @@ export function ResourcesGrid({ topic = "" }: { topic?: string }) {
                   name={course.name}
                   line={course.line}
                   mark={
-                    <span aria-hidden className="surface-navy hidden shrink-0 place-items-center rounded-xl bg-[#1b3a6b] px-2.5 py-2 min-[420px]:grid">
+                    <span aria-hidden className="rs-glass-box hidden shrink-0 place-items-center rounded-xl px-2.5 py-2 min-[420px]:grid">
                       <DpDrawing code={course.code} className="h-11 w-24" />
                     </span>
                   }
