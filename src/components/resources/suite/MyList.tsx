@@ -18,6 +18,7 @@ import { inView, isEmpty, REMARK_VIEWS, type RemarkItem, type RemarkView, topRea
 import type { Dashboard, ListItem } from "@/lib/resources/suite-dashboard";
 import { type Said, SAID_WORDS, SAIDS, type WritingItem } from "@/lib/resources/writing";
 
+import { Powers } from "../Powers";
 import { Rich } from "../Rich";
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
 import { ListContext as Context, type Place, type Plan } from "./list-context";
@@ -343,7 +344,7 @@ function MyRemarks({ items, practise, many }: { items: RemarkItem[]; practise: (
                   <li key={r.ref} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
                     <span className="min-w-0 flex-1 basis-60">
                       <span className="block text-sm text-[#41506b]">
-                        {[r.detail, r.max ? `best ${r.best ?? 0} of ${r.max} marks` : "not tried yet", r.triedAt && `last tried ${day(r.triedAt)}`].filter(Boolean).join(" · ")}
+                        <Powers text={[r.detail, r.max ? `best ${r.best ?? 0} of ${r.max} marks` : "not tried yet", r.triedAt && `last tried ${day(r.triedAt)}`].filter(Boolean).join(" · ")} />
                       </span>
                       <RemarkTags r={r} />
                       {r.note && <span className="mt-1 block break-words text-sm text-[#0b1530]">{`“${r.note}”`}</span>}
@@ -459,7 +460,7 @@ function Items({ items, openTopic }: { items: ListItem[]; openTopic: (path: stri
         <li key={`${x.kind}:${x.ref}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
           <span className="min-w-0 flex-1 basis-60">
             <span className="block font-semibold text-[#0b1530]">{x.title}</span>
-            <span className="block text-sm text-[#5d6b85]">{x.max ? `${x.detail} · ${x.best} of ${x.max} marks` : x.detail}</span>
+            <span className="block text-sm text-[#5d6b85]"><Powers text={x.max ? `${x.detail} · ${x.best} of ${x.max} marks` : x.detail} /></span>
             {list.remarks.has(x.ref) && <RemarkTags r={list.remarks.get(x.ref)!} />}
           </span>
           {x.kind === "mistake" ? (
@@ -596,7 +597,7 @@ export function ReviewCard({ slug, q, number, item, reveal }: { slug: string; q:
         revealing={revealing}
         note={note}
         hints
-        aside={<span className="mb-2 block text-sm font-semibold text-[#5d6b85]">{`${item.title} · ${item.detail}`}</span>}
+        aside={<span className="mb-2 block text-sm font-semibold text-[#5d6b85]"><Powers text={`${item.title} · ${item.detail}`} /></span>}
         reportSlug={slug}
         foot={<RemarkBar id={q.id} result={result} />}
       />

@@ -5,7 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 import type { PartReveal } from "./reveal";
-import { renderInline, renderRich } from "./rich";
+import { renderAnswer, renderInline, renderRich } from "./rich";
 import {
   toPublicQuestion,
   type Part,
@@ -254,7 +254,7 @@ export function toViewResult(result: QuestionResult, question: Question): ViewRe
           ? null
           : source?.kind === "expr" && !source.display
             ? `<code>${part.expected.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c)}</code>`
-            : renderInline(part.expected);
+            : renderAnswer(part.expected);
       const { solution, scheme, expected: _drop, ...rest } = part;
       void _drop;
       return {

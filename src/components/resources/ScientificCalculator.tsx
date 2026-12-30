@@ -60,7 +60,7 @@ const LOOK: Record<Key["kind"], string> = {
   num: "bg-white/85 text-[#0b1530] ring-1 ring-[#2f7bff]/12 hover:bg-white",
   op: "bg-[#2f7bff]/25 text-[#0b1530] hover:bg-[#2f7bff]/35",
   ctl: "bg-[#0b1530]/10 text-[#26334f] hover:bg-[#0b1530]/16",
-  eq: "bg-[#f6871f] text-[#0b1530] hover:bg-[#ff9638] col-span-2",
+  eq: "rs-glass-warm col-span-2",
 };
 
 export function ScientificCalculator({

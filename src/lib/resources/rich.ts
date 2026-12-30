@@ -162,6 +162,15 @@ export function renderInline(text: string): string {
   return out + prose(source.slice(at));
 }
 
+/**
+ * An answer line. Some are saved as bare LaTeX ("\\ln 2"), which would show as typed. With no $ in it,
+ * a LaTeX command, or a power or index and no words, makes the whole line maths.
+ */
+export function renderAnswer(text: string): string {
+  const bare = !text.includes("$") && (/\\[A-Za-z,;! ]/.test(text) || (/[\^_]/.test(text) && !/[A-Za-z]{2}/.test(text)));
+  return renderInline(bare ? `$${text}$` : text);
+}
+
 /** The cells of one line. The bars of a size, as in $|AB|$, belong to the formula and not to the table. */
 function cellsOf(line: string): string[] {
   const kept = line.replace(/(?<!\\)\$(?:\\.|[^$\\])*\$/g, (maths) => maths.replaceAll("|", "\u0004"));

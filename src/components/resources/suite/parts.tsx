@@ -89,7 +89,7 @@ export function Num({ children, className = "" }: { children: ReactNode; classNa
 
 export const button = {
   primary:
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-[#f6871f] px-5 py-2.5 font-bold text-[#0b1530] transition-colors hover:bg-[#ff9638] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f2350] disabled:opacity-60",
+    "rs-glass-warm inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] disabled:opacity-60",
   glass:
     "rs-glass-go inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c47a8] disabled:opacity-60",
   quiet:
