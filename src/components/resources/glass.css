@@ -35,7 +35,7 @@
     inset 0 2px 0 rgb(255 255 255 / 0.65),
     0 12px 26px -12px rgb(28 71 168 / 0.7);
 }
-/* The one warm button on a page: "see the course", "see this pack". Soft apricot, never solid orange. */
+/* The warm button: "see the course", "enter the paper", "check my answer". Soft apricot, never solid orange. */
 .rs-glass-warm {
   color: #6b2d00;
   background-origin: border-box;
@@ -47,7 +47,7 @@
     0 10px 22px -12px rgb(190 92 10 / 0.5);
   transition: box-shadow 160ms, filter 160ms;
 }
-.rs-glass-warm:hover {
+.rs-glass-warm:hover:not(:disabled) {
   filter: brightness(0.97);
 }
 .rs-glass-box {

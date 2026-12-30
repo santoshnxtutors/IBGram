@@ -1856,7 +1856,7 @@ function MockSetGrid({
                             ? "rs-glass-go focus-visible:outline-[#1c47a8]"
                             : m.attempts.length
                               ? "border border-[#cbd5e3] bg-white text-[#0b1530] hover:bg-[#f4f8fe] focus-visible:outline-[#1c47a8]"
-                              : "bg-[#f6871f] text-[#0b1530] hover:bg-[#ff9638] focus-visible:outline-[#0f2350]"
+                              : "rs-glass-warm focus-visible:outline-[#1c47a8]"
                         }`}
                       >
                         <GraduationCap aria-hidden className="size-4" /> {action}
