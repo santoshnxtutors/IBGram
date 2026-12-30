@@ -197,14 +197,14 @@ function TryFirst({ s }: { s: ViewSection }) {
 
 const COMPARE_TONES = ["rs-tone-sky", "rs-tone-lilac", "rs-tone-mix"];
 
-/** One problem solved two or three ways. Three stand side by side only where each has room for its working. */
+/** One problem solved two or three ways. Side by side where there is room, one under the other on a phone. */
 function Compare({ s }: { s: ViewSection }) {
   const ways = s.ways ?? [];
   return (
     <>
-      <div className={`mt-4 grid gap-3 ${ways.length === 3 ? "@4xl:grid-cols-3" : "@2xl:grid-cols-2"}`}>
+      <div className={`mt-4 grid gap-3 ${ways.length === 3 ? "@2xl:grid-cols-3" : "@2xl:grid-cols-2"}`}>
         {ways.map((w, i) => (
-          <div key={i} className={`min-w-0 rounded-xl p-4 @lg:p-5 ${COMPARE_TONES[i]}`}>
+          <div key={i} className={`min-w-0 rounded-xl p-4 ${ways.length === 3 ? "" : "@lg:p-5"} ${COMPARE_TONES[i]}`}>
             <h4 className="font-bold text-[#0b1530]">{w.name}</h4>
             <ol className="mt-2 flex flex-col gap-2.5">
               {w.steps.map((x, k) => (
