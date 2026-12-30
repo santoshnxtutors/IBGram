@@ -68,6 +68,7 @@ import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard"
 import { FloatingCalculator } from "../FloatingCalculator";
 import { FormulaBooklet } from "../FormulaBooklet";
 import { PeriodicTable } from "../PeriodicTable";
+import { Powers } from "../Powers";
 import { SubjectProvider } from "../SubjectContext";
 import { GraphTool } from "../GraphTool";
 import { MathsLab } from "../lab/MathsLab";
@@ -1082,7 +1083,7 @@ function BankTab({
           <div>
             <Eyebrow>{paper ? "Paper 3 studio" : "Question bank"}{current?.year ? ` · ${yearLabel(current.year)}` : ""}</Eyebrow>
             <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-extrabold tracking-tight text-[#0b1530]">{current?.title}</h2>
-            {current?.keyIdeas && <p className="text-[#41506b]">{current.keyIdeas}</p>}
+            {current?.keyIdeas && <p className="text-[#41506b]"><Powers text={current.keyIdeas} /></p>}
             {current?.room && readIdea && (
               <button type="button" onClick={() => readIdea(current.path, null)} className={`${button.quiet} mr-2 mt-2`}>
                 <Lightbulb aria-hidden className="size-4 text-[#dd7006]" /> Learn this topic first
@@ -1549,7 +1550,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
                       <li key={s.key}>
                         <label className={`flex items-center gap-3 rounded-lg px-2 py-1.5 ${s.total ? "cursor-pointer hover:bg-[#f4f8fe]" : "opacity-60"}`}>
                           <input type="checkbox" disabled={!s.total} checked={!!picks[key]} onChange={() => togglePick(key, { topic: t.path, section: s.key })} className="size-4 accent-[#2f7bff]" />
-                          <span className="min-w-0 flex-1 text-sm font-semibold text-[#0b1530]">{s.title}</span>
+                          <span className="min-w-0 flex-1 text-sm font-semibold text-[#0b1530]"><Powers text={s.title} /></span>
                           <Dots angles={s.angles} />
                           <State total={s.total} tried={s.tried} share={s.share} mastered={s.mastered} />
                         </label>
@@ -1563,7 +1564,7 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
                                   <li key={u.key}>
                                     <label className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1 hover:bg-[#f4f8fe]">
                                       <input type="checkbox" checked={!!picks[uk]} onChange={() => togglePick(uk, { topic: t.path, section: u.key })} className="size-3.5 accent-[#2f7bff]" />
-                                      <span className="min-w-0 flex-1 text-sm text-[#41506b]">{u.title}</span>
+                                      <span className="min-w-0 flex-1 text-sm text-[#41506b]"><Powers text={u.title} /></span>
                                       <Dots angles={u.angles} />
                                       <State total={u.total} tried={u.tried} share={u.share} mastered={u.mastered} />
                                     </label>
@@ -1589,11 +1590,11 @@ function MasteryTab({ slug, dash, labels }: { slug: string; dash: Dashboard; lab
               <p className="mb-2 font-bold text-[#0b1530]">{k.title}</p>
               {k.subs.filter((s) => s.leaves.some((l) => l.total)).map((s) => (
                 <div key={s.slug} className="mb-2">
-                  <p className="px-2 text-xs font-semibold uppercase tracking-wide text-[#5d6b85]">{s.title}</p>
+                  <p className="px-2 text-xs font-semibold uppercase tracking-wide text-[#5d6b85]"><Powers text={s.title} /></p>
                   {s.leaves.filter((l) => l.total).map((l) => (
                     <label key={l.path} className={`flex items-center gap-3 rounded-lg px-2 py-1 ${l.total ? "cursor-pointer hover:bg-[#f4f8fe]" : "opacity-60"}`}>
                       <input type="checkbox" disabled={!l.total} checked={skills.has(l.path)} onChange={() => toggleSkill(l.path)} className="size-3.5 accent-[#2f7bff]" />
-                      <span className="min-w-0 flex-1 text-sm text-[#0b1530]">{l.title}</span>
+                      <span className="min-w-0 flex-1 text-sm text-[#0b1530]"><Powers text={l.title} /></span>
                       <span className="font-mono text-[11px] text-[#5d6b85]">{l.total || ""}</span>
                       <State total={l.total} tried={l.tried} share={l.share} mastered={l.mastered} />
                     </label>
