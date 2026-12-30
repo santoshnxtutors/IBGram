@@ -151,7 +151,7 @@ describe("Concept Room", () => {
     expect(roomErrors(r)).toEqual(["start: has an empty text"]);
   });
 
-  it("asks, compares two ways and hides a slip, and names a check nobody can answer", () => {
+  it("asks, compares two or three ways and hides a slip, and names a check nobody can answer", () => {
     const r = room();
     const options = [{ t: "$1$", say: "Too small." }, { t: "$2$", say: "Yes.", right: true }, { t: "$3$", say: "Too big." }];
     r.sections.unshift(
@@ -167,11 +167,18 @@ describe("Concept Room", () => {
     expect(view[2].ways?.map((w) => w.name)).toEqual(["Graph", "Algebra"]);
     expect(view[3]).toMatchObject({ wrong: 1, how: expect.stringContaining("Divide.") });
 
+    const compare = r.sections[2];
+    r.sections[2] = { ...compare, ways: ["Graph", "Algebra", "GDC"].map((name) => ({ name, steps: ["Draw."] })) } as Room["sections"][number];
+    expect(roomErrors(r)).toEqual([]);
+    expect(toViewRoom(r, { extended: true, trial: false }).sections[2].ways?.map((w) => w.name)).toEqual(["Graph", "Algebra", "GDC"]);
+    r.sections[2] = { ...compare, ways: ["1", "2", "3", "4"].map((name) => ({ name, steps: ["Draw."] })) } as Room["sections"][number];
+    expect(roomErrors(r).join()).toContain("compares two or three ways");
+
     r.sections[1] = { ...r.sections[1], check: [{ q: "Which?", options: options.map((o) => ({ ...o, right: true })) }] };
     r.sections[2] = { ...r.sections[2], ways: [{ name: "Only one", steps: ["Draw."] }] } as Room["sections"][number];
     r.sections[3] = { ...r.sections[3], wrong: 5 } as Room["sections"][number];
     const said = roomErrors(r).join("\n");
-    for (const part of ["one of them right", "compares two ways", "names no wrong line"]) expect(said).toContain(part);
+    for (const part of ["one of them right", "compares two or three ways", "names no wrong line"]) expect(said).toContain(part);
   });
 
   it("reads values off the graph", () => {

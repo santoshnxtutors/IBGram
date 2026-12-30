@@ -68,7 +68,7 @@ export type RoomSection = Base &
     | { kind: "idea" | "deeper" | "ready"; text: string; play?: Play; lab?: Lab }
     /** A problem to try before it is taught; then what students often do, and what each try shows. */
     | { kind: "try"; stem: string; tries: { did: string; shows: string }[]; now: string }
-    /** One problem solved two ways, side by side; `which` says when each is the better choice. */
+    /** One problem solved two or three ways, side by side; `which` says when each is the better choice. */
     | { kind: "compare"; stem: string; ways: { name: string; steps: string[] }[]; which: string }
     /** Wrong working: the student finds the line where it goes wrong (`wrong` counts from 0). */
     | { kind: "spot"; stem: string; lines: string[]; wrong: number; why: string; right: string }
@@ -173,7 +173,7 @@ export function roomErrors(room: Room): string[] {
     if (s.easy !== undefined && s.kind !== "idea" && s.kind !== "deeper") say("only an idea has a simpler text");
     if (s.three !== undefined && s.kind !== "idea" && s.kind !== "deeper") say("only an idea is explained three ways");
     if (s.kind === "finish" && !s.steps.some((x) => x.blank)) say("leaves nothing to finish");
-    if (s.kind === "compare" && s.ways.length !== 2) say("compares two ways");
+    if (s.kind === "compare" && s.ways.length !== 2 && s.ways.length !== 3) say("compares two or three ways");
     if (s.kind === "spot" && !s.lines[s.wrong]) say("names no wrong line");
     for (const c of s.check ?? []) if (c.options.length < 3 || c.options.filter((o) => o.right).length !== 1) say(`check "${c.q.slice(0, 40)}" needs three options or more, one of them right`);
     if ((s.kind === "idea" || s.kind === "deeper" || s.kind === "type") && s.play) playErrors(s.play).forEach(say);
