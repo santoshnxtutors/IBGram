@@ -22,6 +22,7 @@ import { FormulaBooklet } from "../FormulaBooklet";
 import { GraphTool } from "../GraphTool";
 import { PeriodicTable } from "../PeriodicTable";
 import { SubjectProvider } from "../SubjectContext";
+import { DrawnBelow, useWritten } from "../Written";
 import { Highlighter } from "./Highlighter";
 import { LevelGuide } from "./LevelGuide";
 import { ListContext } from "./list-context";
@@ -270,6 +271,7 @@ function Room({
   }, [answers, flags, pen, own]);
 
   const left = Math.max(0, Math.floor((live.endsAt - now) / 1000));
+  const drawnNotes = useWritten(notesOpen ? notes : "");
   const notesKey = `ibg-notes-${live.id}`;
 
   useEffect(() => {
@@ -417,7 +419,7 @@ function Room({
           <NotebookPen aria-hidden className="size-4" /> Notepad
         </button>
         <span
-          role="timer"
+          role="timer" suppressHydrationWarning
           aria-label={`Time left ${clock}`}
           className={`rounded-lg px-3 py-1 font-mono text-xl font-medium tabular-nums ${low ? "bg-[#f6871f] text-[#0b1530]" : "bg-white/80 ring-1 ring-[#2f7bff]/25"}`}
         >
@@ -570,6 +572,7 @@ function Room({
                   </button>
                 </div>
                 <textarea id="exam-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={10} className="w-full rounded-lg border border-[#cbd5e3] p-2.5 font-mono text-sm" placeholder="Rough working. Not marked, like rough paper in the exam: put the working that earns marks in the answer boxes. Stays on this device." />
+                {drawnNotes && <DrawnBelow lines={drawnNotes} />}
               </div>
             )}
           </aside>

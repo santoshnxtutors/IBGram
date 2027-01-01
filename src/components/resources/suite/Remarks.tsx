@@ -9,6 +9,7 @@ import type { ViewResult } from "@/lib/resources/questions";
 import { EMPTY, FEEL_WORDS, FEELS, inView, NOTE_MAX, nowDone, type Feel, type Remark, type RemarkItem, sureButWrong, VIEW_WORDS, WHY_WORDS, WHYS } from "@/lib/resources/remarks";
 import { isRevealed } from "@/lib/resources/reveal";
 
+import { DrawnBelow, useWritten, WrittenText } from "../Written";
 import { Highlighter } from "./Highlighter";
 import { ListContext } from "./list-context";
 import { button, Eyebrow, Panel } from "./parts";
@@ -29,6 +30,7 @@ export function RemarkBar({ id, mark = null, result = null }: { id: string; mark
   const list = useContext(ListContext);
   const [more, setMore] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
+  const drawn = useWritten(draft ?? "");
   const [error, setError] = useState<string | null>(null);
   const [coming, setComing] = useState(false);
   const [busy, start] = useTransition();
@@ -124,6 +126,7 @@ export function RemarkBar({ id, mark = null, result = null }: { id: string; mark
           <label className="min-w-0 flex-1 basis-64 text-[#41506b]">
             A note to yourself
             <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={NOTE_MAX} rows={2} autoFocus placeholder="What should you remember next time?" className="mt-1 block w-full rounded-lg border border-[#cbd5e3] bg-white px-3 py-2 text-[#0b1530]" />
+            {drawn && <DrawnBelow lines={drawn} />}
           </label>
           <button type="submit" className={button.glass} disabled={busy}>
             Save note
@@ -135,7 +138,7 @@ export function RemarkBar({ id, mark = null, result = null }: { id: string; mark
       ) : (
         now.note && (
           <p className="mt-2.5 rounded-lg bg-[#fff8e8] px-3 py-2 text-[#0b1530]">
-            {now.note}{" "}
+            <WrittenText text={now.note} />{" "}
             <button type="button" onClick={() => setDraft(now.note ?? "")} className="font-semibold text-[#1c47a8] hover:underline">
               Change
             </button>

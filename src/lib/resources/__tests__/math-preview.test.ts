@@ -1,7 +1,7 @@
 import katex from "katex";
 import { describe, expect, it } from "vitest";
 
-import { previewAnswer } from "../math-preview";
+import { keyLatex, previewAnswer } from "../math-preview";
 
 const latex = (s: string) => {
   const p = previewAnswer(s);
@@ -51,5 +51,18 @@ describe("previewAnswer", () => {
 
   it("shows an answer the way the marker reads it: a letter before a bracket is a product", () => {
     expect(previewAnswer("1/h(x+1)")).toEqual({ latex: "\\frac{1}{h}\\mathopen{} \\left(x + 1\\right)" });
+  });
+
+  it("keeps the brackets of a power under a fraction bar, and in an exponent", () => {
+    expect(previewAnswer("1/(x+1)^2")).toEqual({ latex: "\\frac{1}{{\\left(x + 1\\right)}^{2}}" });
+    expect(previewAnswer("2^(x+1)")).toEqual({ latex: "{2}^{x + 1}" });
+    expect(previewAnswer("e^((x+1)^2)")).toEqual({ latex: "{e}^{{\\left(x + 1\\right)}^{2}}" });
+  });
+
+  it("writes our own answer as a book does", () => {
+    expect(keyLatex("(2*x-5)*(3*x+4)")).toBe("\\left(2 x - 5\\right) \\left(3 x + 4\\right)");
+    expect(keyLatex("100*0.5^(t/8)")).toBe("100 \\times {0.5}^{\\frac{t}{8}}");
+    expect(keyLatex("-2e^{-x^2} + C")).toBe("-2 {e}^{-{x}^{2}} + C");
+    expect(keyLatex("2*(x")).toBeNull();
   });
 });

@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Flag, Lightbulb, Loader2, Minus, X } from "lucide-react";
 
 import type { ViewPartResult, ViewQuestion, ViewResult } from "@/lib/resources/questions";
 import { hasReveal, isRevealed, REVEAL_COPY, type RevealStage } from "@/lib/resources/reveal";
 
 import { formatChemInput } from "@/lib/resources/chem";
+import { readAnswer, readWritten } from "@/lib/resources/written-maths";
 
 import { MathKeys } from "./MathKeys";
 import { afterPress } from "./press";
 import { ReportMistake } from "./ReportMistake";
 import { Rich } from "./Rich";
+import { DrawnBelow, DrawnBox, GivenAnswer, useDrawn } from "./Written";
 import "./glass.css";
 
 /**
@@ -98,8 +100,8 @@ function PartInput({
 /**
  * A typed answer (a number, an expression, or working to self-mark), with the
  * maths keys under it while it is in use and a "Reads as" preview of what was
- * typed. Working (self-marked) gets the keys, including Chemistry, but no
- * preview: it is prose, not one expression.
+ * typed. Working (self-marked) is words and maths: its maths is drawn under it
+ * instead. Once they leave the box, the box itself shows the maths.
  */
 function TextPart({
   inputId,
@@ -122,8 +124,13 @@ function TextPart({
   const leaving = useRef<(() => void) | null>(null);
   useEffect(() => () => leaving.current?.(), []);
   const self = part.kind === "self";
+  const read = useMemo(() => (part.kind === "self" ? readWritten(value) : readAnswer(value, part.kind)), [value, part.kind]);
+  const lines = useDrawn(read);
+  const drawn = lines && !inUse ? lines : null;
+  const drawnLook = "w-full rounded-[var(--ac-radius-sm)] border border-[var(--ac-line-strong)] bg-[var(--ac-surface)] px-3.5 text-base leading-7 text-[var(--ac-ink)]";
   return (
     <div
+      className="relative"
       onFocus={() => {
         leaving.current?.();
         setInUse(true);
@@ -132,6 +139,7 @@ function TextPart({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) leaving.current = afterPress(() => setInUse(false));
       }}
     >
+      {drawn && self && <DrawnBox lines={drawn} field={ref} className={`${drawnLook} min-h-28 py-2`} />}
       {self ? (
         <textarea
           ref={(el) => {
@@ -145,11 +153,12 @@ function TextPart({
           rows={4}
           maxLength={400}
           placeholder="Work it out here or on paper. After you check, tick the mark-scheme lines you earned."
-          className={`${field} rs-ruled min-h-28 py-2 leading-7`}
+          className={drawn ? "sr-only" : `${field} rs-ruled min-h-28 py-2 leading-7`}
           style={{ borderColor: "var(--ac-line-strong)" }}
         />
       ) : (
         <div className="flex min-w-0 items-center gap-2">
+          {drawn && <DrawnBox lines={drawn} field={ref} className={`${drawnLook} flex min-h-11 min-w-0 flex-1 items-center py-1`} />}
           <input
             ref={(el) => {
               ref.current = el;
@@ -177,7 +186,7 @@ function TextPart({
             spellCheck={false}
             maxLength={400}
             placeholder={part.kind === "expr" ? "e.g. (x - 2)(x + 3)" : part.kind === "chem" ? "e.g. 2H2 + O2 -> 2H2O, charges as Fe^3+" : "Your answer"}
-            className={`${field} h-11 min-w-0 flex-1 ${part.kind === "expr" || part.kind === "chem" ? "font-mono" : "tabular-nums"}`}
+            className={drawn ? "sr-only" : `${field} h-11 min-w-0 flex-1 ${part.kind === "expr" || part.kind === "chem" ? "font-mono" : "tabular-nums"}`}
             style={{ borderColor: "var(--ac-line-strong)" }}
           />
           {part.unit && (
@@ -187,7 +196,8 @@ function TextPart({
           )}
         </div>
       )}
-      {!locked && <MathKeys field={ref} value={value} onChange={onChange} open={inUse} preview={!self} chem={part.kind === "chem"} />}
+      {self && inUse && lines && <DrawnBelow lines={lines} />}
+      {!locked && <MathKeys field={ref} value={value} onChange={onChange} open={inUse} preview={!self && !drawn} chem={part.kind === "chem"} />}
     </div>
   );
 }
@@ -248,7 +258,7 @@ function PartOutcome({
                 <Rich as="span" html={options[choice]} />
               </span>
             ) : r.given.trim() ? (
-              <span className="font-mono">{r.given}</span>
+              <GivenAnswer given={r.given} kind={r.kind} />
             ) : (
               <em>nothing</em>
             )}

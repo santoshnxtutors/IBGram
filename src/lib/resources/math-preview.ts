@@ -44,6 +44,7 @@ const SYMBOLS: Record<string, string> = {
   β: "\\beta",
   γ: "\\gamma",
   Δ: "\\Delta",
+  "∠": "\\angle",
   λ: "\\lambda",
   μ: "\\mu",
   σ: "\\sigma",
@@ -80,6 +81,7 @@ function normalise(input: string): string {
     .replace(/cos⁻¹/g, "acos")
     .replace(/tan⁻¹/g, "atan")
     .replace(/\*\*/g, "^")
+    .replace(/([\^_])\{([^{}]*)\}/g, "$1($2)")
     .replace(/[−‒–—]/g, "-")
     .replace(/×/g, "*")
     .replace(/⋅/g, "·")
@@ -119,11 +121,18 @@ function tokenize(s: string): Tok[] {
   return out;
 }
 
+/** Units that are never a product of letters, and speeds, densities and the like, which are not fractions to work out. */
+const UNIT = /^(?:cm|mm|km|kg|ml|mol)$/;
+const PER = /^(?:(?:m|cm|km)\/(?:s|h)|kg\/m|g\/(?:cm|ml|mol)|N\/(?:m|kg|C)|J\/(?:kg|s|C|mol)|C\/s)$/;
+
 /** Letters that name a function in a student's own writing: 1/f(x) has the whole f(x) under the bar. */
 const CALLS = /^[fghFGHPE]$/;
 
-/** `calls`: read "f(x)" as a function. The preview of an answer leaves it off, because the marker reads a product there. */
-function reader(toks: Tok[], calls: boolean) {
+/**
+ * `own`: the student's own writing, where f(x) is a function and m/s is a unit. The preview of an answer leaves it off,
+ * because it shows what the marker reads: a product there.
+ */
+function reader(toks: Tok[], own: boolean) {
   let i = 0;
   const peek = () => toks[i];
   const isSym = (v: string) => peek()?.k === "sym" && peek()?.v === v;
@@ -181,27 +190,30 @@ function reader(toks: Tok[], calls: boolean) {
   };
 
   // power := atom ('^' unary)? postfix*
+  // A bracket straight under a fraction bar or in an exponent is shown without its brackets, (x+1)/(x-2), but only when
+  // it stands there alone: 1/(x+1)^2 keeps them.
   const power = (strip: boolean): string => {
-    let base = atom(strip);
+    let base = atom();
+    const start = i;
     if (isSym("^")) {
       take();
       const exp = unary(true);
       base = `{${base}}^{${exp}}`;
     }
     while (isSym("!") || isSym("°") || isSym("'")) base += { "!": "!", "°": "^{\\circ}", "'": "'" }[take().v];
-    return base;
+    return strip && i === start ? unwrap(base) : base;
   };
 
   // "u_1", "log_2", "u_(n+1)": a small number or letter below the line.
   const below = (): string => {
     if (!isSym("_")) return "";
     take();
-    return `_{${atom(true)}}`;
+    return `_{${unwrap(atom())}}`;
   };
 
   const group = (open: string, close: string): string => {
     const was = given;
-    given = calls && open === "(" && toks[i - 1]?.v === "P";
+    given = own && open === "(" && toks[i - 1]?.v === "P";
     take();
     let inside = sum();
     if (given && isSym("|")) {
@@ -219,15 +231,13 @@ function reader(toks: Tok[], calls: boolean) {
     return inside;
   };
 
-  // A bracket straight under a fraction bar or an exponent is shown without the brackets: (x+1)/(x-2) reads as a stacked fraction.
-  const atom = (strip: boolean): string => {
+  const atom = (): string => {
     const t = peek();
     if (!t) throw new ReadError("The answer stops too early.");
     if (t.k === "num") return take().v;
     if (t.k === "sym") {
       if (t.v === "(") {
-        const inside = group("(", ")");
-        return strip ? inside : `\\left(${inside}\\right)`;
+        return `\\left(${group("(", ")")}\\right)`;
       }
       if (t.v === "|") {
         const was = closesAbs;
@@ -245,7 +255,10 @@ function reader(toks: Tok[], calls: boolean) {
       throw new ReadError(`"${t.v}" does not belong here.`);
     }
     // A word: a function, sqrt/cbrt/abs, pi, or letters (variables).
+    const afterNumber = toks[i - 1]?.k === "num";
     const w = take().v;
+    if (own && afterNumber && isSym("/") && PER.test(`${w}/${toks[i + 1]?.v}`)) return (take(), `\\,\\text{${w}/${take().v}}`);
+    if (UNIT.test(w) && (own || afterNumber)) return `\\,\\text{${w}}`;
     const lower = w.toLowerCase();
     if (lower === "sqrt" || lower === "cbrt" || lower === "abs") {
       if (!isSym("(")) throw new ReadError(`${lower} needs brackets, like ${lower}(x).`);
@@ -258,7 +271,7 @@ function reader(toks: Tok[], calls: boolean) {
       // "sin^2 x": the power stands on the name, and the argument comes after it.
       if (isSym("^")) {
         take();
-        name += `^{${isSym("-") ? (take(), `-${atom(true)}`) : atom(true)}}`;
+        name += `^{${isSym("-") ? (take(), `-${unwrap(atom())}`) : unwrap(atom())}}`;
       }
       if (!isSym("(")) {
         // "sin x", "log 5": one factor as the argument.
@@ -269,7 +282,7 @@ function reader(toks: Tok[], calls: boolean) {
     if (lower === "pi") return "\\pi";
     if (lower === "or" || lower === "and") throw new ReadError("");
     let name = (w.length > 1 ? w.split("").join(" ") : w) + below();
-    if (!calls || !CALLS.test(w)) return name;
+    if (!own || !CALLS.test(w)) return name;
     while (isSym("'")) name += take().v;
     return isSym("(") ? `${name}\\mathopen{}\\left(${group("(", ")")}\\right)` : name;
   };
@@ -288,10 +301,10 @@ function reader(toks: Tok[], calls: boolean) {
 }
 
 /** One side of a relation, or one value in a list. */
-function readExpression(text: string, calls: boolean): string {
+function readExpression(text: string, own: boolean): string {
   const toks = tokenize(text);
   if (toks.length === 0) return "";
-  const r = reader(toks, calls);
+  const r = reader(toks, own);
   const latex = r.sum();
   if (!r.done()) {
     const left = r.rest();
@@ -302,9 +315,9 @@ function readExpression(text: string, calls: boolean): string {
 }
 
 /** A whole relation: "x = 5", "2x + 1 ≤ 7", "y = mx + c". */
-function readRelation(text: string, calls = false): string {
+function readRelation(text: string, own = false): string {
   const parts = text.split(/([=<>≤≥≠≈⊥∥∈])/);
-  return parts.map((p, k) => (k % 2 ? ` ${RELATIONS[p]} ` : readExpression(p, calls))).join("");
+  return parts.map((p, k) => (k % 2 ? ` ${RELATIONS[p]} ` : readExpression(p, own))).join("");
 }
 
 /** The values of a list, and what stands between them. A comma inside brackets belongs to a point, not to the list. */
@@ -327,6 +340,18 @@ function splitList(text: string): string[] {
 export function latexOf(run: string): string | null {
   try {
     return readRelation(normalise(run), true).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Our own stored answer, "2*x*(x-5)", as it stands in a book: a star before a letter or a bracket is not written.
+ * Null when it cannot be read.
+ */
+export function keyLatex(expr: string): string | null {
+  try {
+    return readRelation(normalise(expr).replace(/\*\s*(?=[A-Za-zπ√(|])/g, " ")).trim() || null;
   } catch {
     return null;
   }

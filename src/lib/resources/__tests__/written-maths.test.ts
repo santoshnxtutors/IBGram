@@ -2,7 +2,7 @@ import katex from "katex";
 import { describe, expect, it } from "vitest";
 
 import { previewAnswer } from "../math-preview";
-import { readWritten } from "../written-maths";
+import { readAnswer, readWritten } from "../written-maths";
 
 /** Words as they are, maths between ‹ and ›. */
 const shown = (text: string) =>
@@ -73,5 +73,34 @@ describe("the preview under an answer", () => {
     expect(tex("y = 1/f'(x)")).toBe("y = \\frac{1}{f'\\mathopen{}\\left(x\\right)}");
     // A blank to fill in is not maths.
     expect(tex("The answer is ____")).toBe("[The answer is ____]");
+  });
+});
+
+describe("what a student writes every day", () => {
+  const tex = (line: string) => readWritten(line).flat().map((p) => ("latex" in p ? `‹${p.latex}›` : p.text)).join("");
+  it("keeps short products whole", () => {
+    expect(tex("b^2 - 4ac = 0")).toBe("‹{b}^{2} - 4 a c = 0›");
+    expect(tex("ax^2 + bx + c = 0")).toBe("‹{a x}^{2} + b x + c = 0›");
+    expect(tex("v = u + at")).toBe("‹v = u + a t›");
+    expect(tex("x = (-b ± √(b^2 - 4ac))/(2a)")).toBe("‹x = \\frac{-b \\pm \\sqrt{{b}^{2} - 4 a c}}{2 a}›");
+    expect(tex("so x = 4 as it is, at 10am")).toBe("so ‹x = 4› as it is, at 10am");
+  });
+  it("writes a speed as a unit, and leaves formulas, addresses and part names", () => {
+    expect(tex("v = 12 m/s")).toBe("‹v = 12 \\,\\text{m/s}›");
+    expect(tex("CO2 and 2H2O, see https://a.b/c")).toBe("CO2 and 2H2O, see https://a.b/c");
+    expect(tex("(a) x = 5")).toBe("(a) ‹x = 5›");
+    expect(tex("the nth term")).toBe("the nth term");
+  });
+});
+
+describe("a typed answer", () => {
+  const tex = (value: string, kind: "num" | "expr" | "chem" | "self") => readAnswer(value, kind).map((l) => l.map((p) => ("latex" in p ? `‹${p.latex}›` : p.text)).join(""));
+  it("is drawn the way the marker reads it", () => {
+    expect(tex("(x+1)/(x-2)", "expr")).toEqual(["‹\\frac{x + 1}{x - 2}›"]);
+    expect(tex("1/f(x)", "expr")).toEqual(["‹\\frac{1}{f}\\mathopen{} \\left(x\\right)›"]);
+    expect(tex("x = 5 or x = -8", "num")).toEqual(["‹x = 5\\ \\text{or}\\ x = -8›"]);
+  });
+  it("stays as typed when it is a plain number, words, chemistry or not finished", () => {
+    for (const [value, kind] of [["7", "num"], ["5 cm", "num"], ["yes", "num"], ["no solution", "expr"], ["(x+1", "expr"], ["2H2O", "chem"], ["", "expr"]] as const) expect(tex(value, kind)).toEqual([]);
   });
 });

@@ -348,7 +348,7 @@ function MyRemarks({ items, practise, many }: { items: RemarkItem[]; practise: (
                         <Powers text={[r.detail, r.max ? `best ${r.best ?? 0} of ${r.max} marks` : "not tried yet", r.triedAt && `last tried ${day(r.triedAt)}`].filter(Boolean).join(" · ")} />
                       </span>
                       <RemarkTags r={r} />
-                      {r.note && <span className="mt-1 block break-words text-sm text-[#0b1530]">{`“${r.note}”`}</span>}
+                      {r.note && <span className="mt-1 block break-words text-sm text-[#0b1530]">“<WrittenText text={r.note} />”</span>}
                     </span>
                     <button type="button" className={button.quiet} aria-label={`Try this ${g.name} question`} onClick={() => practise(g.name, [runItem(r)])}>
                       {r.max ? "Try it again" : "Try it"}
