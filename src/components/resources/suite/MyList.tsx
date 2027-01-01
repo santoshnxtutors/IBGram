@@ -20,6 +20,7 @@ import { type Said, SAID_WORDS, SAIDS, type WritingItem } from "@/lib/resources/
 
 import { Powers } from "../Powers";
 import { Rich } from "../Rich";
+import { WrittenText } from "../Written";
 import { QuestionCard, type PartAnswers, type PartTicks } from "../QuestionCard";
 import { ListContext as Context, type Place, type Plan } from "./list-context";
 import { button, Empty, ErrorNote, Eyebrow, Panel } from "./parts";
@@ -408,7 +409,7 @@ function MyWriting({ items, openNotes }: { items: WritingItem[]; openNotes: (top
                         {w.said && <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${SAID_LOOK[w.said]}`}>{SAID_WORDS[w.said]}</span>}
                       </p>
                       {w.ask && <Rich html={w.ask} className="text-[#0b1530]" />}
-                      <p className={`max-h-56 overflow-y-auto rounded-lg px-3 py-2 break-words whitespace-pre-wrap ${w.ask ? "bg-[#f3f7fe]" : "bg-[#fffaf0]"} ${w.text ? "text-[#0b1530]" : "text-[#5d6b85]"}`}>{w.text || "Nothing written: done on paper."}</p>
+                      <p className={`max-h-56 overflow-y-auto rounded-lg px-3 py-2 break-words whitespace-pre-wrap ${w.ask ? "bg-[#f3f7fe]" : "bg-[#fffaf0]"} ${w.text ? "text-[#0b1530]" : "text-[#5d6b85]"}`}>{w.text ? <WrittenText text={w.text} /> : "Nothing written: done on paper."}</p>
                       <button type="button" onClick={() => openNotes(w.topic, w.section)} aria-label={`Open ${w.part} in the notes`} className="mt-auto self-start font-semibold text-[#1c47a8] hover:underline">
                         {w.ask ? "Open it beside ours" : "Open it in the notes"}
                       </button>

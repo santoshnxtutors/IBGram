@@ -48,4 +48,8 @@ describe("previewAnswer", () => {
     expect(previewAnswer("  42 ")).toBeNull();
     expect(previewAnswer("-3.5")).toBeNull();
   });
+
+  it("shows an answer the way the marker reads it: a letter before a bracket is a product", () => {
+    expect(previewAnswer("1/h(x+1)")).toEqual({ latex: "\\frac{1}{h}\\mathopen{} \\left(x + 1\\right)" });
+  });
 });
