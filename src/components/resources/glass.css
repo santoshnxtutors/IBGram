@@ -91,6 +91,33 @@
     background-image: linear-gradient(90deg, rgb(79 178 232 / 0.17) 50%, rgb(160 118 214 / 0.14) 50%);
   }
 }
+/* A number that a picture gives, in the letters of the maths beside it. */
+.rs-value {
+  font-family: KaTeX_Main, serif;
+  font-size: 1.1em;
+  white-space: nowrap;
+}
+.rs-value i {
+  font-family: KaTeX_Math, serif;
+}
+/* A page of an idea turns in from the side it comes from. */
+.rs-turn {
+  animation: rs-turn 280ms ease-out;
+}
+.rs-turn[data-back] {
+  --rs-from: -18px;
+}
+@keyframes rs-turn {
+  from {
+    opacity: 0;
+    transform: translateX(var(--rs-from, 18px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-turn {
+    animation: none;
+  }
+}
 /* A soft light behind the page: glass needs something to let through. It fades before it meets an edge. */
 .rs-glass-page {
   background-image:
