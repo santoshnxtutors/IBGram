@@ -1,6 +1,7 @@
 import { evaluate, parse } from "@/lib/studio/maths";
 
 import { type ConceptMap, type SectionIndex, termWriter } from "./concept-map";
+import { type DeepPage, KEEP, pageErrors, pageTexts, viewPage } from "./deep-pages";
 import { diagramErrors, replaceDiagrams } from "./diagram";
 import { readout, valueOf, withParams, type Play } from "./room-graph";
 import { type Lab, labErrors } from "./lab";
@@ -57,9 +58,10 @@ const WAYS = ["see", "why", "numbers", "same"] as const;
 
 /**
  * `stage` opens a new part of the room ("Understand", "Do") and holds until the next one.
+ * `pages`: the same idea deeper and deeper, in the box of the three ways, which is always its first page.
  * `easy`: an idea's text again in fewer, simpler words. `deep`: read after the text, by those who want the reasons and more examples.
  */
-type Base = { id: string; title: string; extended?: boolean; skills?: string[]; drill?: string; stage?: string; check?: Check[]; three?: ThreeWays; easy?: string; deep?: string };
+type Base = { id: string; title: string; extended?: boolean; skills?: string[]; drill?: string; stage?: string; check?: Check[]; three?: ThreeWays; pages?: DeepPage[]; easy?: string; deep?: string };
 export type RoomSection = Base &
   (
     /** The whole idea before any detail: what it is, how it goes (`flow`, a few short steps) and the one point to keep. */
@@ -117,7 +119,7 @@ function playErrors(play: Play): string[] {
 
 /** Every rich text of a section, for checking. */
 export function textsOf(s: RoomSection): string[] {
-  return [...ownTexts(s), ...(s.three ? WAYS.map((k) => s.three?.[k] ?? "") : []), ...[s.easy, s.deep].filter((t) => t !== undefined), ...(s.check ?? []).flatMap((c) => [c.q, ...c.options.flatMap((o) => [o.t, o.say])])];
+  return [...ownTexts(s), ...(s.three ? WAYS.map((k) => s.three?.[k] ?? "") : []), ...(s.pages ?? []).flatMap(pageTexts), ...[s.easy, s.deep].filter((t) => t !== undefined), ...(s.check ?? []).flatMap((c) => [c.q, ...c.options.flatMap((o) => [o.t, o.say])])];
 }
 
 function ownTexts(s: RoomSection): string[] {
@@ -172,6 +174,8 @@ export function roomErrors(room: Room): string[] {
     for (const t of textsOf(s)) for (const e of [...texErrors(t ?? ""), ...diagramErrors(t ?? "")]) say(e);
     if (s.easy !== undefined && s.kind !== "idea" && s.kind !== "deeper") say("only an idea has a simpler text");
     if (s.three !== undefined && s.kind !== "idea" && s.kind !== "deeper") say("only an idea is explained three ways");
+    if (s.pages && !s.three) say("deeper pages follow the three ways");
+    pageErrors(s.pages ?? []).forEach(say);
     if (s.kind === "finish" && !s.steps.some((x) => x.blank)) say("leaves nothing to finish");
     if (s.kind === "compare" && s.ways.length !== 2 && s.ways.length !== 3) say("compares two or three ways");
     if (s.kind === "spot" && !s.lines[s.wrong]) say("names no wrong line");
@@ -218,6 +222,8 @@ export type ViewSection = Pick<Base, "id" | "title" | "extended" | "drill" | "sk
   easy?: string;
   deep?: string;
   three?: ThreeWays;
+  /** Texts as HTML. */
+  pages?: DeepPage[];
 };
 export type ViewRoom = { title: string; minutes: number; big: string; sections: ViewSection[]; more: number };
 
@@ -234,8 +240,11 @@ function viewSection(s: RoomSection, write: Write): ViewSection {
   // The simple text is read instead of the full one, so it explains its words afresh; the deep one is read after it.
   // The three ways stand above the text, so they explain a word first.
   const three = s.three && { see: w(s.three.see), why: w(s.three.why), numbers: w(s.three.numbers), same: w(s.three.same) };
+  // The text below explains its words whether the deeper pages were opened or not.
+  const inPages = new Set(seen);
+  const pages = s.pages?.map((p) => viewPage(p, (text) => write(text, inPages)));
   const view = ownView(s, base, w);
-  return checked({ ...view, ...(three && { three }), ...(s.easy && { easy: write(s.easy, new Set()) }), ...(s.deep && { deep: w(s.deep) }) });
+  return checked({ ...view, ...(three && { three }), ...(pages && { pages }), ...(s.easy && { easy: write(s.easy, new Set()) }), ...(s.deep && { deep: w(s.deep) }) });
 }
 
 function ownView(s: RoomSection, base: ViewSection, w: (text: string) => string): ViewSection {
@@ -352,5 +361,6 @@ export function placesOf(s: RoomSection): Record<string, string | null> {
         return {};
     }
   };
-  return { [NOTE]: null, ...asked() };
+  const keep = s.pages?.find((p) => p.keep)?.keep;
+  return { [NOTE]: null, ...asked(), ...(keep && { [KEEP]: plain(keep.ask) }) };
 }

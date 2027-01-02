@@ -6,6 +6,7 @@ import { Fragment, useContext, useEffect, useMemo, useRef, useState, useTransiti
 import { masterySetAction, roomAction, typeQuestionsAction } from "@/app/(dashboard)/student/resources/suite-actions";
 import type { ViewConcept } from "@/lib/resources/concept-map";
 import type { ViewQuestion } from "@/lib/resources/questions";
+import { type Level, LEVELS } from "@/lib/resources/deep-pages";
 import type { ThreeWays, ViewRoom, ViewSection } from "@/lib/resources/room";
 import type { TopicView } from "@/lib/resources/suite-dashboard";
 import type { CourseLabels } from "@/lib/resources/programme";
@@ -14,6 +15,7 @@ import { LabInNote } from "../lab/MathsLab";
 import { Rich } from "../Rich";
 import { ConceptPath, pickTerm, TermCard } from "./ConceptPath";
 import { TypeBody, TypeHead, TypeList, TypeRun } from "./ExamType";
+import { IdeaBook } from "./IdeaBook";
 import { ListContext } from "./list-context";
 import { button, ErrorNote, Num, Panel } from "./parts";
 import { RoomGraph } from "./RoomGraph";
@@ -294,8 +296,8 @@ function Limits({ items }: { items: NonNullable<ViewSection["items"]> }) {
 }
 
 /** How much of the notes to read. The student's choice, kept on this device, and theirs to change in any part. */
-const DEPTHS = ["simple", "full", "deep"] as const;
-type Depth = (typeof DEPTHS)[number];
+const DEPTHS = LEVELS;
+type Depth = Level;
 const DEPTH_WORDS: Record<Depth, string> = { simple: "Simple", full: "Full", deep: "In depth" };
 const DEPTH_KEY = "ibg_notes_depth";
 
@@ -343,8 +345,8 @@ const WAYS = [
   { key: "numbers", name: "Numbers", Icon: Calculator, tone: "rs-tone-mix" },
 ] as const;
 
-/** One idea three ways. Side by side where there is room, so that they can be compared; one at a time on a phone. */
-function Ways({ t, title }: { t: ThreeWays; title: string }) {
+/** One idea three ways. Side by side where there is room, so that they can be compared; one at a time on a phone. `inBook`: the box around it is blue already. */
+function Ways({ t, title, inBook }: { t: ThreeWays; title: string; inBook?: boolean }) {
   const [one, setOne] = useState<(typeof WAYS)[number]["key"]>("see");
   return (
     <section aria-label={`Three ways to understand: ${title}`} className="@container mt-4">
@@ -357,7 +359,7 @@ function Ways({ t, title }: { t: ThreeWays; title: string }) {
       </div>
       <div className="rs-tight grid gap-3 @5xl:grid-cols-3">
         {WAYS.map(({ key, name, Icon, tone }) => (
-          <div key={key} className={`min-w-0 ${tone} rounded-2xl p-4 ${one === key ? "" : "@max-5xl:hidden"}`}>
+          <div key={key} className={`min-w-0 ${inBook ? "@5xl:rounded-2xl @5xl:bg-white/70 @5xl:p-4 @5xl:ring-1 @5xl:ring-[#3892c8]/18" : `${tone} rounded-2xl p-4`} ${one === key ? "" : "@max-5xl:hidden"}`}>
             <h4 className="rs-tone-head flex items-center gap-2 font-bold text-[#14397f] @max-5xl:sr-only">
               <Icon aria-hidden className="size-4 shrink-0" /> {name}
             </h4>
@@ -429,7 +431,12 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
       </div>
       {s.type && <TypeHead t={s.type} />}
       {s.type && <h4 className="mt-7 text-lg font-bold text-[#0b1530]">{`Model question (${s.type.marks} ${s.type.marks === 1 ? "mark" : "marks"})`}</h4>}
-      {s.three && <Ways t={s.three} title={s.title} />}
+      {s.three && !s.pages && <Ways t={s.three} title={s.title} />}
+      {s.three && s.pages && (
+        <IdeaBook pages={s.pages} title={s.title} level={depth}>
+          <Ways t={s.three} title={s.title} inBook />
+        </IdeaBook>
+      )}
       {/* A line of text cannot use a wide screen, so its quick checks stand beside it. */}
       <div className="@container">
         <div className={reads && checks ? (s.kind === "ready" ? "" : "@4xl:grid @4xl:grid-cols-[minmax(0,66ch)_minmax(19rem,1fr)] @4xl:items-start @4xl:gap-x-7") : ""}>
@@ -484,7 +491,15 @@ function Section({ s, depth: all, n, badge, onDrill, busy, ideas, onIdea, onChec
           </ul>
         </div>
       )}
-      {depth === "deep" && s.deep && (
+      {depth === "deep" && s.deep && s.pages && (
+        <details className="rs-tone-sky group mt-6 rounded-xl">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-bold text-[#14397f] sm:px-6 [&::-webkit-details-marker]:hidden">
+            <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" /> More to know
+          </summary>
+          <Rich html={s.deep} className="max-w-[72ch] px-4 pb-4 text-[17px] leading-relaxed sm:px-6 sm:pb-6 [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />
+        </details>
+      )}
+      {depth === "deep" && s.deep && !s.pages && (
         <div className="rs-tone-sky mt-6 rounded-xl p-4 sm:p-6">
           <p className="text-sm font-bold text-[#14397f]">In depth</p>
           <Rich html={s.deep} className="mt-2 max-w-[72ch] text-[17px] leading-relaxed [&_:is(td,th)]:[overflow-wrap:normal] [&_:is(td,th)]:[word-break:normal]" />

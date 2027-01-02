@@ -9,6 +9,7 @@ import { isBlank, NOTE, placeKey, type Said, SAID_WORDS, SAIDS, WRITING_MAX } fr
 import { MathKeys } from "../MathKeys";
 import { afterPress } from "../press";
 import { Rich } from "../Rich";
+import { DrawnBelow, DrawnBox, useWritten } from "../Written";
 import { ListContext } from "./list-context";
 
 /**
@@ -138,7 +139,10 @@ function Status({ pen }: { pen: Pen }) {
   ) : null;
 }
 
-/** The lined box, its maths keys while it is in use, and whether the words are safe. */
+/**
+ * The lined box, its maths keys while it is in use, and whether the words are safe. Maths is drawn under the box as it
+ * is typed, and in the box itself once they have left it; the words they typed stay as they are, one press away.
+ */
 function Box({ pen, label, placeholder, rows = 2, autoFocus = false }: { pen: Pen; label: string; placeholder: string; rows?: number; autoFocus?: boolean }) {
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -146,8 +150,11 @@ function Box({ pen, label, placeholder, rows = 2, autoFocus = false }: { pen: Pe
   // The keys close, and the words are sent, only when a press is over: both can move what was being pressed.
   const leaving = useRef<(() => void) | null>(null);
   useEffect(() => () => leaving.current?.(), []);
+  const written = useWritten(pen.text);
+  const drawn = !!written && !inUse;
   return (
     <div
+      className="relative"
       onFocus={() => {
         leaving.current?.();
         setInUse(true);
@@ -166,6 +173,7 @@ function Box({ pen, label, placeholder, rows = 2, autoFocus = false }: { pen: Pe
         </label>
         <Status pen={pen} />
       </div>
+      {drawn && <DrawnBox lines={written} field={field} className="mt-1 max-h-96 overflow-y-auto rounded-lg border border-[#c9d8f0] bg-white px-3 py-1.5 text-base leading-7 text-[#0b1530]" />}
       <textarea
         ref={field}
         id={id}
@@ -175,9 +183,10 @@ function Box({ pen, label, placeholder, rows = 2, autoFocus = false }: { pen: Pe
         maxLength={WRITING_MAX}
         autoFocus={autoFocus}
         placeholder={placeholder}
-        className="rs-ruled mt-1 block field-sizing-content max-h-96 w-full rounded-lg border border-[#c9d8f0] bg-white px-3 py-0 text-base leading-7 text-[#0b1530] outline-none placeholder:text-[#6a7894] focus:border-[#1c47a8] focus:ring-2 focus:ring-[#1c47a8]/20"
-        style={{ minHeight: `${rows * 1.75 + 0.125}rem`, backgroundAttachment: "local" }}
+        className={drawn ? "sr-only" : "rs-ruled mt-1 block field-sizing-content max-h-96 w-full rounded-lg border border-[#c9d8f0] bg-white px-3 py-0 text-base leading-7 text-[#0b1530] outline-none placeholder:text-[#6a7894] focus:border-[#1c47a8] focus:ring-2 focus:ring-[#1c47a8]/20"}
+        style={drawn ? undefined : { minHeight: `${rows * 1.75 + 0.125}rem`, backgroundAttachment: "local" }}
       />
+      {inUse && written && <DrawnBelow lines={written} />}
       {inUse && <MathKeys field={field} value={pen.text} onChange={pen.type} open preview={false} />}
     </div>
   );

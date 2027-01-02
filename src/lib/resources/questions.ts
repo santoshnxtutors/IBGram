@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 
+import { keyLatex } from "./math-preview";
 import type { PartReveal } from "./reveal";
 import { renderAnswer, renderInline, renderRich } from "./rich";
 import {
@@ -249,12 +250,15 @@ export function toViewResult(result: QuestionResult, question: Question): ViewRe
     ...result,
     parts: result.parts.map((part) => {
       const source = question.parts.find((p) => p.label === part.label);
+      const key = part.expected !== null && source?.kind === "expr" && !source.display ? keyLatex(part.expected) : null;
       const expected =
         part.expected === null
           ? null
-          : source?.kind === "expr" && !source.display
-            ? `<code>${part.expected.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c)}</code>`
-            : renderAnswer(part.expected);
+          : key
+            ? renderInline(`$${key}$`)
+            : source?.kind === "expr" && !source.display
+              ? `<code>${part.expected.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c)}</code>`
+              : renderAnswer(part.expected);
       const { solution, scheme, expected: _drop, ...rest } = part;
       void _drop;
       return {
