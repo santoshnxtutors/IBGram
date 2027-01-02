@@ -412,6 +412,23 @@ describe("Concept room", () => {
       expect(actions.roomAction).toHaveBeenLastCalledWith("m", topics[1].path);
     });
 
+    it("opens another topic at its start, not as far down as the last one was read", async () => {
+      const { topics } = two();
+      const jump = vi.fn();
+      window.HTMLElement.prototype.scrollIntoView = jump;
+      actions.roomAction.mockResolvedValue({ ok: true, room: view });
+      course();
+      await tab(/Concept room/);
+      const starts = () => jump.mock.contexts.filter((el) => (el as HTMLElement).hasAttribute("data-work")).length;
+      expect(starts()).toBe(0);
+      const place = vi.spyOn(window.HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: -4000 } as DOMRect);
+      await pick(topics[1].title);
+      expect(starts()).toBe(1);
+      await pick(topics[0].title);
+      expect(starts()).toBe(2);
+      place.mockRestore();
+    });
+
     it("is kept for each tab, and a topic asked for wins", async () => {
       const { topics } = two();
       actions.roomAction.mockResolvedValue({ ok: true, room: view });

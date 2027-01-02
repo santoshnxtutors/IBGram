@@ -680,6 +680,16 @@ function TopicLayout({
   const [slim, setSlim] = useStoredFlag("ibg_topics_small");
   const now = topics.find((t) => t.path === current);
   const full = useContext(FullScreen);
+  // Another topic opens at its start, not as far down as the last one was read. On a phone that is below the list.
+  const work = useRef<HTMLDivElement>(null);
+  const last = useRef(current);
+  useEffect(() => {
+    if (last.current === current) return;
+    last.current = current;
+    // Near the start it is set too: that also stops a scroll that is still running to the old place.
+    const top = work.current?.getBoundingClientRect().top ?? 0;
+    if (top < 120 || top > window.innerHeight / 2) work.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
+  }, [current]);
   return (
     // One tree for both views: going full screen moves nothing, so a half-typed answer or an open hint stays.
     <div className={`grid items-start gap-5 ${full.on || bare ? "grid-cols-[minmax(0,1fr)]" : slim ? "lg:grid-cols-[3rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]"}`}>
@@ -701,7 +711,6 @@ function TopicLayout({
                   onPick={(path) => {
                     onPick(path);
                     full.setTopics(false);
-                    window.scrollTo({ top: 0 });
                   }}
                   meta={meta}
                   badge={badge}
@@ -733,7 +742,10 @@ function TopicLayout({
           <TopicList topics={topics} current={current} onPick={onPick} meta={meta} badge={badge} lower={lower} />
         </Panel>
       )}
-      <div className="flex min-w-0 flex-col gap-4">{children}</div>
+      {/* As tall as the screen from the first moment, so the start can be reached while a topic still loads. */}
+      <div ref={work} data-work className="flex min-h-screen min-w-0 scroll-mt-20 flex-col gap-4">
+        {children}
+      </div>
     </div>
   );
 }
